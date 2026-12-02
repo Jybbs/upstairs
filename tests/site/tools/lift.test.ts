@@ -259,7 +259,7 @@ describe.concurrent('lift', () => {
       const repo     = await Repo.seeded(scratch)
       const manifest = JSON.parse(SEEDED['package.json'])
       await repo.commit({
-        '.mise/config.toml' : SEEDED['.mise/config.toml'].replace('[tools]', '[tools]\nbun = "1.4.5"'),
+        '.mise/config.toml' : SEEDED['.mise/config.toml'].replace('[tools]', '[tools]\nbun = "1.4.6"'),
         'package.json' : `${JSON.stringify({
           ...manifest, devDependencies: { '@types/bun': '1.4.4', ...manifest.devDependencies }
         }, null, 2)}\n`
@@ -267,7 +267,7 @@ describe.concurrent('lift', () => {
       const bun = (table: string) => table.split('\n').filter(row => / (@types\/)?bun /.test(row))
       expect(bun(await repo.lift())).toEqual([
         expect.stringMatching(/^bun +@types\/bun +1\.4\.4 +1\.4\.5$/),
-        expect.stringMatching(/^mise +bun +1\.4\.5 +1\.4\.5$/)
+        expect.stringMatching(/^mise +bun +1\.4\.6 +1\.4\.5$/)
       ])
       expect(bun(await repo.lift('--hold', 'bun', 'Waits')).map(row => row.endsWith('Waits')))
         .toEqual([true, true])

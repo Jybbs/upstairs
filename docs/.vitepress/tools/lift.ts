@@ -566,9 +566,10 @@ export class LiveRegistries implements Registries {
   }
 
   /**
-   * Each tool of the project's config with the request it pins and the
-   * release `mise upgrade --bump` would write over it, which is the request
-   * again where it has none.
+   * Each tool of the project's config that `mise outdated` lists as behind
+   * its newest release, with the request it pins and the release
+   * `mise upgrade --bump` would write over it, which is the request again
+   * where it has none.
    */
   async tools() {
     const outdated: Record<string, { bump: string | null, requested: string }> =
