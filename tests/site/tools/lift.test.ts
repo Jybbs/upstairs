@@ -254,7 +254,7 @@ describe.concurrent('lift', () => {
     expect(JSON.parse(await repo.read('package.json')).devDependencies['@types/bun']).toBe('1.4.5')
   })
 
-  it('keeps a tool already at its newest release in the set of a package that lags, so a hold on it holds the set',
+  it('shows no row for a tool above the floor of its set, whose hold still holds the set',
     async ({ expect, scratch }) => {
       const repo     = await Repo.seeded(scratch)
       const manifest = JSON.parse(SEEDED['package.json'])
@@ -266,11 +266,10 @@ describe.concurrent('lift', () => {
       })
       const bun = (table: string) => table.split('\n').filter(row => / (@types\/)?bun /.test(row))
       expect(bun(await repo.lift())).toEqual([
-        expect.stringMatching(/^bun +@types\/bun +1\.4\.4 +1\.4\.5$/),
-        expect.stringMatching(/^mise +bun +1\.4\.6 +1\.4\.5$/)
+        expect.stringMatching(/^bun +@types\/bun +1\.4\.4 +1\.4\.5$/)
       ])
       expect(bun(await repo.lift('--hold', 'bun', 'Waits')).map(row => row.endsWith('Waits')))
-        .toEqual([true, true])
+        .toEqual([true])
       await Bun.write(join(scratch, lift.HOLDS), '')
       await repo.lift('--write')
       expect(await repo.read('.mise/config.toml')).toContain('bun = "1.4.6"')

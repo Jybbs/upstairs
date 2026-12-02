@@ -667,8 +667,8 @@ class Pins {
         const members = this.pins.filter(other => names.includes(other.name))
         members.forEach(member => seen.add(member.name))
         const version = members.map(member => member.newest).toSorted(semver.order)[0]
-        const moved   = members.map(member => member.at(version))
-        if (!moved.some(member => member.behind)) return []
+        const moved   = members.map(member => member.at(version)).filter(member => member.behind)
+        if (!moved.length) return []
         return [new Lift(moved, members.map(member => this.holds[member.name]).find(Boolean))]
       })
   }
