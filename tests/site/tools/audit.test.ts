@@ -1,15 +1,21 @@
-import { join } from 'node:path'
+import { realpath } from 'node:fs/promises'
+import { join }     from 'node:path'
 
-import { describe } from 'vitest'
+import { $ }                             from 'bun'
+import { describe, expect, it as plain } from 'vitest'
 
+import { findingsOf }            from '../../../docs/.vitepress/tools/audit.ts'
+import { ROOT }                  from '../common/reads.ts'
 import { it as scratched }       from '../common/scratch.ts'
 import { type TaskRun, runTask } from '../common/tasks.ts'
 
 const ANOTHER   = 'GHSA-0000-0000-0000'
 const BUN       = ['audit']
+const TOOLS     = [['ls', '--current', '--json'], ['run', 'docs/.vitepress/tools/audit.ts']]
 const DENY      = ['deny', '--locked', '--manifest-path', 'rust/Cargo.toml']
 const LIFTED    = 'GHSA-1111-1111-1111'
 const PATCHED   = 'GHSA-3h5v-q93c-6h6q'
+const RUST      = 'rust@1.100.0 is a tool the audit cannot check, so list it in AUDIT_UNCHECKED beside its reason'
 const UNPATCHED = 'GHSA-fc5q-39xc-vjpf'
 
 /**
@@ -59,9 +65,69 @@ const run = (
   STAND_IN_REMOTE : dir
 }, args, exit)
 
+/**
+ * Writes the `mise ls --current --json` report the stand-in prints, listing
+ * each of `names` as a tool at 1.8.2 that `.mise/config.toml` pins.
+ */
+const pinned = async (scratch: string, ...names: string[]) => {
+  const source = { path: join(await realpath(scratch), '.mise/config.toml') }
+  await Bun.write(join(scratch, 'ls.json'), JSON.stringify(
+    Object.fromEntries(names.map(name => [name, [{ source, version: '1.8.2' }]]))
+  ))
+}
+
 describe.concurrent('lock:audit', () => {
   it('runs the plain audit given an empty list', async ({ expect, scratch }) =>
-    expect(await run(scratch, '')).toMatchObject({ calls: [BUN, ...CARGO], code: 0, stderr: '' }))
+    expect(await run(scratch, '')).toMatchObject({ calls: [...TOOLS, BUN, ...CARGO], code: 0, stderr: '' }))
+
+  it('audits only the tools the project config pins, whichever path the checkout is reached by',
+    async ({ expect, scratch }) => {
+      const config = join(await realpath(scratch), '.mise/config.toml')
+      const tool   = (path: string, version: string) => [{ source: { path }, version }]
+      await Bun.write(join(scratch, 'ls.json'), JSON.stringify({
+        jq   : tool(config, '1.8.2'),
+        node : tool('/Users/someone/.config/mise/config.toml', '20.0.0')
+      }))
+      expect(await run(scratch, '')).toMatchObject({
+        calls: [TOOLS[0], ['audit', '--json', 'jq@1.8.2'], TOOLS[1], BUN, ...CARGO],
+        code: 0
+      })
+    })
+
+  it('hands audit.ts the reports mise audit prints where it exits 1 for an advisory it found',
+    async ({ expect, scratch }) => {
+      const found = { aliases: [], fixed: [], id: 'CVE-2026-0001', summary: 'A flaw', tool: 'jq', version: '1.8.2' }
+      await pinned(scratch, 'jq')
+      const unchecked = { tool: 'zizmor', version: '1.33.1' }
+      await Bun.write(join(scratch, 'audit/jq@1.8.2.json'), JSON.stringify({ unchecked: [unchecked], vulnerabilities: [found] }))
+      expect(await run(scratch, '', [], [0, 1, 0])).toMatchObject({
+        calls : [TOOLS[0], ['audit', '--json', 'jq@1.8.2'], TOOLS[1], BUN, ...CARGO],
+        code  : 0
+      })
+      expect(JSON.parse(await Bun.file(join(scratch, 'calls.stdin')).text()))
+        .toEqual({ unchecked: [unchecked], vulnerabilities: [found] })
+    })
+
+  it('fails where mise audit exits 1 for a tool with an empty report, however many advisories another tool has',
+    async ({ expect, scratch }) => {
+      await pinned(scratch, 'node', 'jq')
+      await Bun.write(join(scratch, 'audit/node@1.8.2.json'), JSON.stringify({
+        unchecked       : [],
+        vulnerabilities : [{ aliases: [], fixed: [], id: 'CVE-2026-0001', summary: 'A flaw', tool: 'node', version: '1.8.2' }]
+      }))
+      await Bun.write(join(scratch, 'audit/jq@1.8.2.json'), JSON.stringify({ unchecked: [], vulnerabilities: [] }))
+      expect(await run(scratch, 'CVE-2026-0001 A flaw', [], [0, 1, 1])).toMatchObject({
+        calls : [TOOLS[0], ['audit', '--json', 'node@1.8.2'], ['audit', '--json', 'jq@1.8.2']],
+        code  : 1
+      })
+    })
+
+  it('passes --ignore for an advisory ID that is no GHSA ID without asking gh about it',
+    async ({ expect, scratch }) =>
+      expect(await run(scratch, 'CVE-2023-30581 A flaw')).toMatchObject({
+        calls: [...TOOLS, [...BUN, '--ignore=CVE-2023-30581'], ...CARGO],
+        code: 0
+      }))
 
   it(
     'reads each listed advisory and passes --ignore for each no release patches, ahead of further arguments',
@@ -73,6 +139,7 @@ describe.concurrent('lock:audit', () => {
           calls  : [
             ['api', `/advisories/${UNPATCHED}`],
             ['api', `/advisories/${ANOTHER}`],
+            ...TOOLS,
             [...BUN, `--ignore=${ANOTHER}`, `--ignore=${UNPATCHED}`, '--json'],
             ...CARGO
           ]
@@ -102,11 +169,72 @@ describe.concurrent('lock:audit', () => {
       .toMatchObject({ calls: [['api', '/advisories/GHSA-xxxx-xxxx-xxxx']], code: 1 }))
 
   it.for<[string, number[], string[][]]>([
-    ['bun audit', [3], [BUN]],
-    ['the first cargo-deny check', [0, 3], [BUN, CARGO[0]]]
+    ['the tool audit', [0, 3], TOOLS],
+    ['bun audit', [0, 0, 3], [...TOOLS, BUN]],
+    ['the first cargo-deny check', [0, 0, 0, 3], [...TOOLS, BUN, CARGO[0]]]
   ])(
     'exits with the status of %s where it fails, running nothing after it',
     async ([, exit, calls], { expect, scratch }) =>
       expect(await run(scratch, '', [], exit)).toMatchObject({ calls, code: 3 })
   )
+})
+
+describe('findingsOf', () => {
+  const audit = {
+    unchecked       : [{ tool: 'rust', version: '1.100.0' }],
+    vulnerabilities : [{
+      aliases : ['GHSA-aaaa-aaaa-aaaa'],
+      fixed   : [],
+      id      : 'CVE-2026-0001',
+      summary : 'A flaw',
+      tool    : 'jq',
+      version : '1.8.2'
+    }]
+  }
+  const FLAW  = 'jq@1.8.2 has the advisory CVE-2026-0001, A flaw, so lift the tool or list the advisory '
+              + 'in AUDIT_IGNORE beside its reason'
+
+  plain.for<[string, string, string, string[]]>([
+    ['an advisory and a tool nothing names', '', '', [FLAW, RUST]],
+    ['only the tool where AUDIT_IGNORE lists the advisory by its ID', 'CVE-2026-0001 A flaw\n', '', [RUST]],
+    ['only the tool where AUDIT_IGNORE lists the advisory by an alias', 'GHSA-aaaa-aaaa-aaaa A flaw\n', '', [RUST]],
+    ['only the advisory where AUDIT_UNCHECKED names the tool', '', 'rust Not looked up\n', [FLAW]],
+    ['nothing where each is listed', 'CVE-2026-0001 A flaw', 'rust Not looked up', []]
+  ])('reports %s', ([, ignore, unchecked, findings]) =>
+    expect(findingsOf(audit, ignore, unchecked)).toEqual(findings))
+
+  plain('reports an advisory summary on one line, a carriage return and a line break folded into spaces', () =>
+    expect(findingsOf(
+      { ...audit, unchecked: [], vulnerabilities: [{ ...audit.vulnerabilities[0], summary: 'A flaw\r\r**Note:**\nmore ' }] },
+      '',
+      ''
+    )).toEqual([
+      'jq@1.8.2 has the advisory CVE-2026-0001, A flaw **Note:** more, so lift the tool or list the advisory '
+      + 'in AUDIT_IGNORE beside its reason'
+    ]))
+
+  plain('reports a listed advisory a release patches, naming the tool and the release to lift to', () =>
+    expect(findingsOf(
+      { ...audit, vulnerabilities: [{ ...audit.vulnerabilities[0], fixed: ['1.8.3', '1.9.0'] }] },
+      'CVE-2026-0001 A flaw',
+      'rust Not looked up'
+    )).toEqual([
+      'a release patching CVE-2026-0001, so delete its line from AUDIT_IGNORE in .mise/config.toml and lift jq to 1.8.3'
+    ]))
+})
+
+scratched('exits 1 naming each finding the audit holds', async ({ scratch }) => {
+  const stdin = new Response(JSON.stringify({
+    unchecked       : [{ tool: 'rust', version: '1.100.0' }, { tool: 'zizmor', version: '1.33.1' }],
+    vulnerabilities : [{ aliases: [], fixed: [], id: 'CVE-2026-0001', summary: 'A flaw', tool: 'jq', version: '1.8.2' }]
+  }))
+  const run   = await $`bun run ${join(ROOT, 'docs/.vitepress/tools/audit.ts')} < ${stdin}`
+    .cwd(scratch)
+    .env({ ...process.env, AUDIT_IGNORE: 'CVE-2026-0001 A flaw', AUDIT_UNCHECKED: 'rust Not looked up' })
+    .nothrow()
+    .quiet()
+  expect([run.exitCode, run.stderr.toString()]).toEqual([
+    1,
+    'lock:audit found zizmor@1.33.1 is a tool the audit cannot check, so list it in AUDIT_UNCHECKED beside its reason\n'
+  ])
 })
