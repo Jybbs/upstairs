@@ -21,4 +21,17 @@ describe('the miniature of the first screen', () => {
     expect([wrapper.findAll('.locator-raised').length, wrapper.findAll('.locator-solid').length])
       .toEqual([raised, solid])
   })
+
+  it.each(PARTS)('keeps the strip\'s marks above its line and inside its outline with %s raised', part => {
+    const [x, y, width, height] = CONTROLS.strip.outline
+    const marks = mount(Locator, { props: { part } }).findAll('.locator-ridges path')
+      .flatMap(path => [...path.attributes('d')!.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, px, py]) => [+px, +py]))
+    expect(marks.length).toBeGreaterThan(0)
+    for (const [px, py] of marks) {
+      expect(py).toBeGreaterThan(y)
+      expect(py).toBeLessThanOrEqual(y + height - 4)
+      expect(px).toBeGreaterThan(x)
+      expect(px).toBeLessThan(x + width)
+    }
+  })
 })

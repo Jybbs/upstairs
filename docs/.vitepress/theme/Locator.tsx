@@ -8,9 +8,17 @@ import { CONTROLS, GRID, type Part } from '../lib/site/guide.ts'
  */
 const DOTS = [[200, 40], [228, 70], [170, 86], [250, 30], [236, 52], [150, 60]] as const
 /**
- * Where each pin of the miniature's strip stands along it.
+ * The ridges of the miniature's strip, each from where it leaves the line to
+ * its width and its height above the line.
  */
-const PINS = [70, 90, 108, 130, 150, 176, 200, 226, 248] as const
+const RIDGES = [
+  [56, 26, 5], [78, 34, 9], [108, 22, 4], [126, 40, 7], [162, 28, 8], [186, 24, 4], [206, 36, 6],
+  [238, 24, 3]
+] as const
+/**
+ * The row of the strip's line in the miniature.
+ */
+const GROUND = 108
 
 /**
  * Draws the first screen in miniature, the map with the readout, the strip,
@@ -73,7 +81,14 @@ export default defineComponent(
         <rect x="54" y="44" width="16" height="12" rx="1" class={tone('readout')} />
         <path d="M54 62v4m7-4v4m7-4v4m7-4v4m7-4v4m7-4v4" class={line('readout')} />
         {box('strip')}
-        <path d={PINS.map((x, at) => `M${x} 104v${at % 2 ? 5 : -5}`).join('')} class={line('strip')} />
+        <g class="locator-ridges">
+          <path
+            d={RIDGES.map(([x, width, height]) =>
+              `M${x} ${GROUND}L${x + width / 2} ${GROUND - height}L${x + width} ${GROUND}Z`).join('')}
+            class={tone('strip')}
+          />
+          <path d={`M52 ${GROUND}L268 ${GROUND}`} class={line('strip')} />
+        </g>
         {box('list')}
         <path d="M52 132H268M52 142H268M52 152H268" class={on('list') ? 'stroke-u' : 'stroke-rule'} />
       </svg>
