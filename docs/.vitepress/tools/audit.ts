@@ -26,7 +26,7 @@ export const findingsOf = (audit: Audit, ignore?: string, unchecked?: string): s
     ...audit.vulnerabilities
       .filter(vulnerability => !listed(vulnerability))
       .map(({ id, summary, tool, version }) =>
-        `${tool}@${version} has the advisory ${id}, ${summary}, so lift the tool or list the advisory in AUDIT_IGNORE beside its reason`),
+        `${tool}@${version} has the advisory ${id}, ${summary.replace(/\s+/g, ' ').trim()}, so lift the tool or list the advisory in AUDIT_IGNORE beside its reason`),
     ...audit.vulnerabilities
       .filter(vulnerability => listed(vulnerability) && vulnerability.fixed.length)
       .map(({ fixed, id, tool }) =>

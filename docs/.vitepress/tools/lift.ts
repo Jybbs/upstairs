@@ -476,11 +476,9 @@ export class LiveRegistries implements Registries {
       : `${lower.slice(0, 2)}/${lower.slice(2, 4)}`
     const text     = await fetched(`https://index.crates.io/${prefix}/${lower}`)
     const releases = text.split('\n').filter(Boolean).map(line => JSON.parse(line) as CrateRelease)
-    return released(
-      name,
-      releases.filter(release => !release.yanked && !release.vers.includes('-'))
-        .map(release => [release.vers, release.pubtime])
-    )
+    const stable   = releases.filter(release => !release.yanked && !release.vers.includes('-'))
+    if (!stable.length) throw new Error(`${name} has no stable release`)
+    return released(name, stable.map(release => [release.vers, release.pubtime]))
   }
 
   /**

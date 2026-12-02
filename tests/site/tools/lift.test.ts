@@ -473,7 +473,7 @@ describe('LiveRegistries', () => {
       { pubtime: '2026-11-01T00:00:00Z', vers: '0.3.0-rc.1', yanked: false },
       { pubtime: '2026-11-02T00:00:00Z', vers: '0.2.0', yanked: true }
     ])
-    await expect(new lift.LiveRegistries('.').crate('sgp4')).rejects.toThrow('sgp4 has no release')
+    await expect(new lift.LiveRegistries('.').crate('sgp4')).rejects.toThrow('sgp4 has no stable release')
   })
 
   test('fails by the address and status a registry answers', async () => {

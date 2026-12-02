@@ -98,13 +98,14 @@ describe.concurrent('lock:audit', () => {
     async ({ expect, scratch }) => {
       const found = { aliases: [], fixed: [], id: 'CVE-2026-0001', summary: 'A flaw', tool: 'jq', version: '1.8.2' }
       await pinned(scratch, 'jq')
-      await Bun.write(join(scratch, 'audit/jq@1.8.2.json'), JSON.stringify({ unchecked: [], vulnerabilities: [found] }))
+      const unchecked = { tool: 'zizmor', version: '1.33.1' }
+      await Bun.write(join(scratch, 'audit/jq@1.8.2.json'), JSON.stringify({ unchecked: [unchecked], vulnerabilities: [found] }))
       expect(await run(scratch, '', [], [0, 1, 0])).toMatchObject({
         calls : [TOOLS[0], ['audit', '--json', 'jq@1.8.2'], TOOLS[1], BUN, ...CARGO],
         code  : 0
       })
       expect(JSON.parse(await Bun.file(join(scratch, 'calls.stdin')).text()))
-        .toEqual({ unchecked: [], vulnerabilities: [found] })
+        .toEqual({ unchecked: [unchecked], vulnerabilities: [found] })
     })
 
   it('fails where mise audit exits 1 for a tool with an empty report, however many advisories another tool has',
@@ -201,6 +202,16 @@ describe('findingsOf', () => {
     ['nothing where each is listed', 'CVE-2026-0001 A flaw', 'rust Not looked up', []]
   ])('reports %s', ([, ignore, unchecked, findings]) =>
     expect(findingsOf(audit, ignore, unchecked)).toEqual(findings))
+
+  plain('reports an advisory summary on one line, a carriage return and a line break folded into spaces', () =>
+    expect(findingsOf(
+      { ...audit, unchecked: [], vulnerabilities: [{ ...audit.vulnerabilities[0], summary: 'A flaw\r\r**Note:**\nmore ' }] },
+      '',
+      ''
+    )).toEqual([
+      'jq@1.8.2 has the advisory CVE-2026-0001, A flaw **Note:** more, so lift the tool or list the advisory '
+      + 'in AUDIT_IGNORE beside its reason'
+    ]))
 
   plain('reports a listed advisory a release patches, naming the tool and the release to lift to', () =>
     expect(findingsOf(
