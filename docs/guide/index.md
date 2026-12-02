@@ -24,12 +24,12 @@ The search at the foot of the readout finds a place or a satellite by name, and 
 </template>
 <template #strip>
 
-The strip covers the hour from five minutes before the present, with a ridge for each pass in the list that rises or sets inside the window. Drag along it, or use the arrow and page keys on it, to move through the window and pause the time there, and its round button runs the rest of the hour at {{ lapse }} times real speed.
+The strip covers the hour from five minutes before the present, with a ridge for each pass in the list that rises or sets inside the window. Drag along it, or use its left, right, and Page keys, to move through the window and pause the time there, and its round button runs the rest of the hour at {{ lapse }} times real speed.
 
 </template>
 <template #list>
 
-The list holds the passes each satellite makes in the window, so one rising twice takes two rows, up to the first 200 by highest point. Each row gives the time of its highest point, its name, which way it crosses, and how high it climbs, and choosing a row moves the time to that highest point and describes the satellite above the list.
+The list holds the window's first 200 passes by the time of their highest point, and a satellite rising twice takes two rows. Each row gives the time of its highest point, its name, which way it crosses, and how high it climbs, and choosing a row moves the time to that highest point and describes the satellite above the list.
 
 </template>
 </GuideFigures>
@@ -70,11 +70,11 @@ Pressing the place the readout names opens the spot chooser, where the map slide
 
 ## The Time Strip
 
-Each pass shows as a ridge above the line that peaks higher the higher the pass climbs, and a lower ridge stands in front of a higher one. Pointing at a ridge raises it and shows its name on a tip, a press chooses it, and the up and down arrows raise the next ridge to peak later or earlier, which Enter chooses. The left and right arrows move the time a minute and the Page keys ten. The round button, pressed while the time is paused or the hour runs, returns the time to the present. Where the device asks for reduced motion, the time holds still instead, the round button moves it five minutes on, and the tag beside the count says how far the time stands from the present and returns it to the present when pressed. Once the present passes the end of the window while the time follows it, the window opens again five minutes before the present.
+Each ridge rises above the line to its pass's highest point, and a lower ridge stands in front of a higher one. Pointing at a ridge raises it and shows its name on a tip, a press chooses it, and the up and down arrows raise the next ridge to peak later or earlier, which Enter chooses. The left and right arrows move the time a minute and the Page keys ten. The round button, pressed while the time is paused or the hour runs, returns the time to the present. Where the device asks for reduced motion, the time holds still instead, the round button moves it five minutes on, and the tag beside the count says how far the time stands from the present and returns it to the present when pressed. Once the present passes the end of the window while the time follows it, the window opens again five minutes before the present.
 
 ## The Pass List
 
-List, among the filters, switches the list between the passes crossing the map as it is framed and those anywhere in the sky over the spot. Beside the map, the list opens on the next pass to reach its highest point, and a line over its foot says the list runs on below while rows remain to scroll to. Once 200 passes fill the list, a line after its last row gives how many more it leaves out, and raising At least, or zooming the map in while the list follows the map, narrows both the list and the strip. The rail between the map and the column folds the column away and opens it again.
+List, among the filters, switches the list between the passes crossing the map as it is framed and those anywhere in the sky over the spot. Beside the map, the list opens on the next pass to reach its highest point, and a line at its foot says the list runs on below while rows remain to scroll to. Where more than 200 passes match, a line beneath the rows gives how many it leaves out, and raising At least, or zooming the map in while the list follows the map, narrows both the list and the strip. The rail between the map and the column folds the column away and opens it again.
 
 ## The Filters
 
