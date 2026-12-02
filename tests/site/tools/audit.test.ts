@@ -1,15 +1,20 @@
 import { join } from 'node:path'
 
-import { describe } from 'vitest'
+import { $ }                 from 'bun'
+import { describe, expect, it as plain } from 'vitest'
 
+import { findingsOf }            from '../../../docs/.vitepress/tools/audit.ts'
+import { ROOT }                  from '../common/reads.ts'
 import { it as scratched }       from '../common/scratch.ts'
 import { type TaskRun, runTask } from '../common/tasks.ts'
 
 const ANOTHER   = 'GHSA-0000-0000-0000'
 const BUN       = ['audit']
+const TOOLS     = [['ls', '--current', '--json'], ['audit', '--json'], ['run', 'docs/.vitepress/tools/audit.ts']]
 const DENY      = ['deny', '--locked', '--manifest-path', 'rust/Cargo.toml']
 const LIFTED    = 'GHSA-1111-1111-1111'
 const PATCHED   = 'GHSA-3h5v-q93c-6h6q'
+const RUST      = 'rust@1.100.0 is a tool the audit cannot check, so list it in AUDIT_UNCHECKED beside its reason'
 const UNPATCHED = 'GHSA-fc5q-39xc-vjpf'
 
 /**
@@ -61,7 +66,7 @@ const run = (
 
 describe.concurrent('lock:audit', () => {
   it('runs the plain audit given an empty list', async ({ expect, scratch }) =>
-    expect(await run(scratch, '')).toMatchObject({ calls: [BUN, ...CARGO], code: 0, stderr: '' }))
+    expect(await run(scratch, '')).toMatchObject({ calls: [...TOOLS, BUN, ...CARGO], code: 0, stderr: '' }))
 
   it(
     'reads each listed advisory and passes --ignore for each no release patches, ahead of further arguments',
@@ -73,6 +78,7 @@ describe.concurrent('lock:audit', () => {
           calls  : [
             ['api', `/advisories/${UNPATCHED}`],
             ['api', `/advisories/${ANOTHER}`],
+            ...TOOLS,
             [...BUN, `--ignore=${ANOTHER}`, `--ignore=${UNPATCHED}`, '--json'],
             ...CARGO
           ]
@@ -102,11 +108,49 @@ describe.concurrent('lock:audit', () => {
       .toMatchObject({ calls: [['api', '/advisories/GHSA-xxxx-xxxx-xxxx']], code: 1 }))
 
   it.for<[string, number[], string[][]]>([
-    ['bun audit', [3], [BUN]],
-    ['the first cargo-deny check', [0, 3], [BUN, CARGO[0]]]
+    ['the tool audit', [0, 0, 3], TOOLS],
+    ['bun audit', [0, 0, 0, 3], [...TOOLS, BUN]],
+    ['the first cargo-deny check', [0, 0, 0, 0, 3], [...TOOLS, BUN, CARGO[0]]]
   ])(
     'exits with the status of %s where it fails, running nothing after it',
     async ([, exit, calls], { expect, scratch }) =>
       expect(await run(scratch, '', [], exit)).toMatchObject({ calls, code: 3 })
   )
+})
+
+describe('findingsOf', () => {
+  const audit = {
+    unchecked       : [{ tool: 'rust', version: '1.100.0' }],
+    vulnerabilities : [{
+      aliases : ['GHSA-aaaa-aaaa-aaaa'],
+      id      : 'CVE-2026-0001',
+      summary : 'A flaw',
+      tool    : 'jq',
+      version : '1.8.2'
+    }]
+  }
+  const FLAW  = 'jq@1.8.2 has the advisory CVE-2026-0001, A flaw, so lift the tool or list the advisory '
+              + 'in AUDIT_IGNORE beside its reason'
+
+  plain.for<[string, string, string, string[]]>([
+    ['an advisory and a tool nothing names', '', '', [FLAW, RUST]],
+    ['only the tool where AUDIT_IGNORE lists the advisory by its ID', 'CVE-2026-0001 A flaw\n', '', [RUST]],
+    ['only the tool where AUDIT_IGNORE lists the advisory by an alias', 'GHSA-aaaa-aaaa-aaaa A flaw\n', '', [RUST]],
+    ['only the advisory where AUDIT_UNCHECKED names the tool', '', 'rust Not looked up\n', [FLAW]],
+    ['nothing where each is listed', 'CVE-2026-0001 A flaw', 'rust Not looked up', []]
+  ])('reports %s', ([, ignore, unchecked, findings]) =>
+    expect(findingsOf(audit, ignore, unchecked)).toEqual(findings))
+})
+
+scratched('exits 1 naming each finding the audit holds', async ({ scratch }) => {
+  const stdin = new Response(JSON.stringify({ unchecked: [{ tool: 'rust', version: '1.100.0' }], vulnerabilities: [] }))
+  const run   = await $`bun run ${join(ROOT, 'docs/.vitepress/tools/audit.ts')} < ${stdin}`
+    .cwd(scratch)
+    .env({ ...process.env, AUDIT_IGNORE: '', AUDIT_UNCHECKED: '' })
+    .nothrow()
+    .quiet()
+  expect([run.exitCode, run.stderr.toString()]).toEqual([
+    1,
+    `lock:audit found ${RUST}\n`
+  ])
 })
