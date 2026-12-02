@@ -2,13 +2,13 @@ name        : Provision
 description : Install mise at the floor `.mise/config.toml` sets and the tools a job names, at the versions `.mise/mise.lock` pins
 
 inputs:
-  mbx:
-    default     : 'false'
-    description : Whether to restore the mbx compiler cache for `rust/`, which only a job that publishes nothing may do
-
   cache:
     default     : 'true'
     description : Whether to restore the tool cache at all
+
+  mbx:
+    default     : 'false'
+    description : Whether to restore the mbx compiler cache for `rust/`, which only a job that publishes nothing may do
 
   save:
     default     : 'false'
