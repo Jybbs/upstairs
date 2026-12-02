@@ -2,6 +2,10 @@ name        : Provision
 description : Install mise at the floor `.mise/config.toml` sets and the tools a job names, at the versions `.mise/mise.lock` pins
 
 inputs:
+  mbx:
+    default     : 'false'
+    description : Whether to restore the mbx compiler cache for `rust/`, which only a job that publishes nothing may do
+
   cache:
     default     : 'true'
     description : Whether to restore the tool cache at all
@@ -30,3 +34,8 @@ runs:
       env  : { MISE_CARGO_HOME: "${{ steps.floor.outputs.data }}/cargo", MISE_RUSTUP_HOME: "${{ steps.floor.outputs.data }}/rustup" }
       uses : jdx/mise-action@924e7c586e33d7d4bae9c14e26c5d22e2beb6e78
       with : { cache: "${{ inputs.cache }}", cache_key: "provision-${{ steps.floor.outputs.label }}-{{default}}", cache_key_prefix: mise-v2, cache_max_age_days: '0', cache_save: "${{ inputs.save }}", install_args: "${{ inputs.tools }}", version: "${{ steps.floor.outputs.version }}" }
+
+    - name : Restore the mbx cache
+      if   : inputs.mbx == 'true'
+      uses : jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd
+      with : { working-directory: rust }

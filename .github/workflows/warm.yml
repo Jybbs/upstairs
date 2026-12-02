@@ -28,11 +28,11 @@ jobs:
       matrix:
         include:
           - { name: 🔥 Bun,                                                    tools: &bun bun }
-          - { name: 🔥 Bun and Rust,                                           tools: bun rust }
-          - { name: "🔥 Bun, cargo-about, Lychee, Rust, and wasm-bindgen",     tools: bun github:EmbarkStudios/cargo-about lychee rust github:wasm-bindgen/wasm-bindgen }
-          - { name: "🔥 Bun, cargo-about, jq, Lychee, Rust, and wasm-bindgen", tools: bun github:EmbarkStudios/cargo-about jq lychee rust github:wasm-bindgen/wasm-bindgen }
-          - { name: "🔥 Bun, cargo-deny, and Rust",                            tools: bun cargo-deny rust }
-          - { name: 🔥 Rust,                                                   tools: rust }
+          - { name: 🔥 Bun and Rust,                                           tools: bun mr-boxington rust }
+          - { name: "🔥 Bun, cargo-about, Lychee, Rust, and wasm-bindgen",     tools: bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen }
+          - { name: "🔥 Bun, cargo-about, jq, Lychee, Rust, and wasm-bindgen", tools: bun github:EmbarkStudios/cargo-about jq lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen }
+          - { name: "🔥 Bun, cargo-deny, and Rust",                            tools: bun cargo-deny mr-boxington rust }
+          - { name: 🔥 Rust,                                                   tools: mr-boxington rust }
           - { name: 🔥 Zizmor,                                                 tools: zizmor }
 
     steps:
@@ -45,9 +45,24 @@ jobs:
         uses : $/.github/actions/provision
         with : { save: 'true', tools: "${{ matrix.tools }}" }
 
+  crate:
+    name            : 🔥 Crate
+    runs-on         : *runner
+    timeout-minutes : *timeout
+
+    steps:
+      - *checkout
+
+      - name : Provision
+        uses : $/.github/actions/provision
+        with : { mbx: 'true', save: 'true', tools: "mr-boxington rust github:wasm-bindgen/wasm-bindgen" }
+
+      - name : Compile the crate through each task CI runs
+        run  : mise run crate:lint ::: crate:test ::: crate:compile
+
   prune:
     name            : 🧹 Prune
-    needs           : [save]
+    needs           : [crate, save]
     permissions     : { actions: write }
     runs-on         : *runner
     timeout-minutes : *timeout
@@ -67,7 +82,7 @@ jobs:
   logbook:
     name            : 📓 Logbook
     if              : always()
-    needs           : [prune, save]
+    needs           : [crate, prune, save]
     permissions     : { actions: read }
     runs-on         : *runner
     timeout-minutes : *timeout
