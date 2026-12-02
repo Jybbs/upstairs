@@ -206,31 +206,20 @@ describe.concurrent('lift', () => {
         mise     rust                              1.99.1   1.100.0"
       `))
 
-  it('lists beside the table each release the window holds back with the time it clears',
-    async ({ expect, scratch }) => {
-      const repo = await Repo.seeded(scratch)
-      const pack  = async () => ({ newest: '0.19.1', waiting: [{ clears: '2026-12-04T10:00:00.000Z', version: '0.19.3' }] })
-      const packs = async () => new Map([...await repo.registries.packs(), ['katex', { held: true, newest: '0.19.1' }]])
-      const text  = await lift.lift([], repo.root, { ...repo.registries, pack, packs }, repo.run)
+  it.for([[], ['--try']])('lists beneath the table of lifts %j each release the window holds back',
+    async (args, { expect, scratch }) => {
+      const repo    = await Repo.seeded(scratch)
+      const waiting = [{ clears: '2026-12-04T10:00:00.000Z', version: '0.19.3' }]
+      const pack    = async () => ({ newest: '0.19.1', waiting })
+      const packs   = async () =>
+        new Map([...await repo.registries.packs(), ['katex', { held: true, newest: '0.19.1' }]])
+      const text    = await lift.lift(args, repo.root, { ...repo.registries, pack, packs }, repo.run)
       expect(text.split('\n').slice(-3)).toEqual([
         '',
         'SOURCE  PIN    WAITING  CLEARS',
         'bun     katex  0.19.3   2026-12-04T10:00:00.000Z'
       ])
       expect(text).not.toMatch(/katex +0\.19\.1 +0\.19\.\d/)
-    })
-
-  it('lists the held-back releases beneath the trial table under --try',
-    async ({ expect, scratch }) => {
-      const repo = await Repo.seeded(scratch)
-      const pack  = async () => ({ newest: '0.19.1', waiting: [{ clears: '2026-12-04T10:00:00.000Z', version: '0.19.3' }] })
-      const packs = async () => new Map([...await repo.registries.packs(), ['katex', { held: true, newest: '0.19.1' }]])
-      const text  = await lift.lift(['--try'], repo.root, { ...repo.registries, pack, packs }, repo.run)
-      expect(text.split('\n').slice(-3)).toEqual([
-        '',
-        'SOURCE  PIN    WAITING  CLEARS',
-        'bun     katex  0.19.3   2026-12-04T10:00:00.000Z'
-      ])
     })
 
   it('records a hold, which holds the pin linked to the one named out of a trial',
@@ -430,6 +419,31 @@ describe.concurrent('lift', () => {
     expect(await repo.read(workflow)).toContain(`github/codeql-action/init@${LIFTED}`)
   })
 
+  it('names an action pinned with no version comment by its short commit', async ({ expect, scratch }) => {
+    const repo = await Repo.seeded(scratch)
+    await repo.commit({
+      '.github/workflows/scan.yml': `jobs:\n  scan:\n    steps:\n      - uses : actions/checkout@${CHECKOUT}\n`
+    })
+    const actions = async () => new Map([['actions/checkout', 'v7.0.2']])
+    const table   = await lift.lift([], scratch, { ...repo.registries, actions }, repo.run)
+    expect(table.split('\n').filter(row => row.includes('actions/checkout')).map(row => row.split(/\s{2,}/)))
+      .toEqual([['actions', 'actions/checkout', CHECKOUT.slice(0, 7), 'v7.0.2']])
+  })
+
+  it('moves an action through pinact held to the window in days and to its own repository',
+    async ({ expect, scratch }) => {
+    const repo = await Repo.seeded(scratch)
+    const commands: string[][] = []
+    const run: lift.Run = async (command, cwd, env) => {
+      if (command[0] === 'pinact') commands.push(command)
+      return repo.run(command, cwd, env)
+    }
+    await lift.lift(['--write'], scratch, repo.registries, run)
+    expect(commands).toEqual([
+      ['pinact', 'run', '--update', '--min-age', '3', '--include', '^\\x6adx\\/mise\\x2daction(/|$)']
+    ])
+  })
+
   it('writes nothing where the lifts passing alone fail together, naming the check',
     async ({ expect, scratch }) => {
       const repo  = await Repo.seeded(scratch, { 'lock:check': ['0.19.2', '1.100.0'] })
@@ -576,12 +590,15 @@ describe('LiveRegistries', () => {
       `+       - uses : github/codeql-action/init@${LIFTED} # v4.2.0`,
       ''
     ].join('\n')))
-    expect(await registries.actions()).toEqual(new Map([['jdx/mise-action', 'v5.4.0'], ['github/codeql-action', 'v4.2.0']]))
+    expect(await registries.actions())
+      .toEqual(new Map([['jdx/mise-action', 'v5.4.0'], ['github/codeql-action', 'v4.2.0']]))
   })
 
   test('reads no action to move where pinact exits 0, and fails with what a failing run printed', async () => {
-    expect(await new lift.LiveRegistries('.', ran(0, 'INF skip release due to cooldown')).actions()).toEqual(new Map())
-    await expect(new lift.LiveRegistries('.', ran(1, 'HTTP 404')).actions()).rejects.toThrow('failed with HTTP 404')
+    const quiet = new lift.LiveRegistries('.', ran(0, 'INF skip release due to cooldown'))
+    expect(await quiet.actions()).toEqual(new Map())
+    await expect(new lift.LiveRegistries('.', ran(1, 'HTTP 404')).actions())
+      .rejects.toThrow('failed with HTTP 404')
   })
 
   test('asks pinact for the diff of an update held to the window in days', async () => {
@@ -619,14 +636,15 @@ describe('LiveRegistries', () => {
       ['rust', { current: '1.100.0', newest: '1.100.1' }],
       ['zizmor', { current: '1.33.1', newest: '1.33.1' }]
     ]))
-    await expect(new lift.LiveRegistries('.', ran(1, 'HTTP 404')).tools()).rejects.toThrow('failed with HTTP 404')
+    await expect(new lift.LiveRegistries('.', ran(1, 'HTTP 404')).tools())
+      .rejects.toThrow('failed with HTTP 404')
   })
 })
 
 describe('the window', () => {
   const read = async <T>(path: string) => Bun.TOML.parse(await Bun.file(join(ROOT, path)).text()) as T
 
-  test('sets the window in bunfig.toml, for Cargo, and for mise to the span lift holds releases back', async () => {
+  test('sets the window in bunfig.toml, for Cargo, and for mise to the span lift uses', async () => {
     const { install }              = await read<{ install: { minimumReleaseAge: number } }>('bunfig.toml')
     const { env, settings, tools } = await read<Record<string, Record<string, string>>>('.mise/config.toml')
     expect(install.minimumReleaseAge).toBe(lift.WINDOW)
@@ -639,7 +657,8 @@ describe('the window', () => {
     const pinned: string[] = []
     for (const path of globSync(['.github/workflows/*.yml', '.github/actions/*/action.yml'], { cwd: ROOT })) {
       const lines = (await Bun.file(join(ROOT, path)).text()).split('\n')
-      pinned.push(...lines.filter(line => /@[0-9a-f]{40}(?! +# v?\d)/.test(line)).map(line => `${path}: ${line.trim()}`))
+      const bare = lines.filter(line => /@[0-9a-f]{40}(?! +# v?\d)/.test(line))
+      pinned.push(...bare.map(line => `${path}: ${line.trim()}`))
     }
     expect(pinned).toEqual([])
   })

@@ -102,7 +102,7 @@ const DEPENDENCY_KEYS = ['dependencies', 'devDependencies'] as const
  */
 const EDITS = {
   actions: async (tree, { name }, run, env) => {
-    await must(['pinact', 'run', '--update', '--min-age', DAYS, '--include', `^${RegExp.escape(name)}(/|$)`], tree, run, env)
+    await must([...PINACT, '--include', `^${RegExp.escape(name)}(/|$)`], tree, run, env)
   },
 
   bun: async (tree, { current, lowered, name, newest }, run, env) => {
@@ -157,6 +157,11 @@ export const WINDOW = 259_200
  */
 const DAYS = String(WINDOW / 86_400)
 /**
+ * The `pinact` command moving each action to its newest release inside the
+ * window, to which a caller adds the flag choosing between writing and a diff.
+ */
+const PINACT = ['pinact', 'run', '--update', '--min-age', DAYS]
+/**
  * The reader listing every pin a source declares beside its newest release.
  */
 const READERS = {
@@ -178,10 +183,12 @@ const READERS = {
     const managed  = new Set(DEPENDENCY_KEYS.flatMap(key => Object.keys(manifest[key] ?? {})))
     return Promise.all([...pins].map(async ([name, current]) => {
       const row = outdated.get(name)
-      const { newest, waiting } = managed.has(name)
-        ? { newest: row?.newest ?? current, waiting: row?.held ? (await registries.pack(name, current)).waiting : [] }
-        : await registries.pack(name, current)
-      return new Pin('bun', name, current, newest, waiting)
+      if (!managed.has(name)) {
+        const { newest, waiting } = await registries.pack(name, current)
+        return new Pin('bun', name, current, newest, waiting)
+      }
+      const waiting = row?.held ? (await registries.pack(name, current)).waiting : []
+      return new Pin('bun', name, current, row?.newest ?? current, waiting)
     }))
   },
 
@@ -495,7 +502,7 @@ export class LiveRegistries implements Registries {
    * pinact exits 1 on.
    */
   async actions() {
-    const { exitCode, output } = await this.run(['pinact', 'run', '--update', '--min-age', DAYS, '--diff'], this.root)
+    const { exitCode, output } = await this.run([...PINACT, '--diff'], this.root)
     if (exitCode && !/^\+/m.test(output)) throw new Error(`pinact run failed with ${output.trim()}`)
     return new Map(Array.from(output.matchAll(CHANGED), ([, name, tag]) => [name, tag]))
   }
@@ -547,7 +554,8 @@ export class LiveRegistries implements Registries {
       .map(line => line.split('|').slice(1, -1).map(cell => cell.trim()))
       .filter(([name]) => name !== 'Package')
     return new Map(rows.map(([name, , , latest]) => [
-      name.replace(/ \((?:dev|optional|peer)\)$/, ''), { held: latest.endsWith('*'), newest: latest.replace(/ \*$/, '') }
+      name.replace(/ \((?:dev|optional|peer)\)$/, ''),
+      { held: latest.endsWith('*'), newest: latest.replace(/ \*$/, '') }
     ]))
   }
 
