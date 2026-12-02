@@ -271,6 +271,10 @@ describe.concurrent('lift', () => {
       ])
       expect(bun(await repo.lift('--hold', 'bun', 'Waits')).map(row => row.endsWith('Waits')))
         .toEqual([true, true])
+      await Bun.write(join(scratch, lift.HOLDS), '')
+      await repo.lift('--write')
+      expect(await repo.read('.mise/config.toml')).toContain('bun = "1.4.6"')
+      expect(JSON.parse(await repo.read('package.json')).devDependencies['@types/bun']).toBe('1.4.5')
     })
 
   it('lifts a package under overrides alone from the registry, running no bun update on it',
