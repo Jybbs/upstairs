@@ -88,6 +88,7 @@ const LABEL_GAP     = 15
 const LABEL_LENGTH  = 100
 const MAIN          = "github.ref == 'refs/heads/main'"
 const MATRIX_TOOLS  = '${{ matrix.tools }}'
+const MBX_ACTION    = 'jdx/mr-boxington-action@'
 const NODE          = /\n(?=\S)/
 const PIN           = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/
 const PINNED        = ['dependencies', 'devDependencies', 'overrides'] as const
@@ -510,15 +511,19 @@ export class Repository {
    * Each job restoring the `mbx` cache that `MBX` does not name for its
    * workflow, and each job `MBX` names that restores none, reading the value
    * each provision step's `mbx` input resolves to, the default the provision
-   * action declares where the step passes none.
+   * action declares where the step passes none, and any step running the
+   * `mbx` action itself.
    */
   private get mbxProblems(): string[] {
     const fallback = this.actions
-      .find(({ path }) => path.endsWith(`${PROVISION}/action.yml`))?.inputs?.mbx?.default
+      .find(({ path }) => path.endsWith(`${PROVISION.slice(1)}/action.yml`))?.inputs?.mbx?.default
     const restoring = this.workflows.flatMap(({ jobs, path }) => Object.entries(jobs)
-      .flatMap(([id, job]) => provisionsOf(job)
-        .filter(({ mbx, row }) => restoresMbx(mbx ?? fallback, row))
-        .map(({ row }) => ({ job: row?.name ?? job.name ?? id, path }))))
+      .flatMap(([id, job]) => [
+        ...provisionsOf(job).filter(({ mbx, row }) => restoresMbx(mbx ?? fallback, row)).map(({ row }) => row),
+        ...(job.steps ?? []).some(step => step.uses?.startsWith(MBX_ACTION))
+          ? rowsOf(job).length ? rowsOf(job) : [undefined]
+          : []
+      ].map(row => ({ job: row?.name ?? job.name ?? id, path }))))
     return [
       ...new Set(restoring
         .filter(({ job, path }) => !Object.entries(MBX)

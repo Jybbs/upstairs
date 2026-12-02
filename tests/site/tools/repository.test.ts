@@ -1,4 +1,4 @@
-import { basename, join } from 'node:path'
+import { basename, join, relative } from 'node:path'
 
 import { beforeAll, describe, expect, it } from 'vitest'
 
@@ -174,7 +174,7 @@ describe('Repository', () => {
   it('reads the mbx default the provision action declares for a step passing none', () => {
     const reset = ({ actions }: repository.Repository) => ({
       actions: actions.map(action => action.path.endsWith('provision/action.yml')
-        ? { ...action, inputs: { ...action.inputs, mbx: { default: 'true' } } }
+        ? { ...action, inputs: { ...action.inputs, mbx: { default: 'true' } }, path: relative(ROOT, action.path) }
         : action)
     })
     expect(variant(reset).problems)
@@ -457,6 +457,13 @@ describe('Repository', () => {
         'added.yml restores the mbx cache in 🔥 Crate, a job that may not',
         '.github/workflows/warm.yml restores no mbx cache in 🔥 Crate'
       ]
+    ],
+    [
+      'a Deploy job running the mbx action itself',
+      rejob({
+        steps: [{ uses: 'jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd' }]
+      }, DEPLOY, 'press'),
+      `${join(ROOT, DEPLOY)} restores the mbx cache in 📰 Press, a job that may not`
     ],
     [
       'a CI condition leaving a row out',
