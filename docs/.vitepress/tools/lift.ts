@@ -201,8 +201,14 @@ const READERS = {
     }))
   },
 
-  mise: async (_, registries) =>
-    [...await registries.tools()].map(([name, { current, newest }]) => new Pin('mise', name, current, newest))
+  mise: async (root, registries) => {
+    const { tools } = await tomlOf<{ tools: Record<string, Requirement> }>(root, MANIFESTS.mise)
+    const lags      = await registries.tools()
+    return Object.entries(tools).map(([name, requirement]) => {
+      const current = versionOf(requirement)
+      return new Pin('mise', name, current, lags.get(name)?.newest ?? current)
+    })
+  }
 } satisfies Record<Source, Read>
 /**
  * A line of pinact's diff that writes an action's new commit and version

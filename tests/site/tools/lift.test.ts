@@ -81,10 +81,10 @@ const registriesAt = (root: string): lift.Registries => ({
   tools: async () => {
     const { tools } = Bun.TOML.parse(await Bun.file(join(root, '.mise/config.toml')).text()) as
       { tools: Record<string, string | { version: string }> }
-    return new Map(Object.entries(tools).map(([name, requirement]) => {
-      const current = typeof requirement === 'string' ? requirement : requirement.version
-      return [name, { current, newest: past(name, current) ? NEWEST[name] : current }]
-    }))
+    return new Map(Object.entries(tools)
+      .map(([name, requirement]) => [name, typeof requirement === 'string' ? requirement : requirement.version] as const)
+      .filter(([name, current]) => past(name, current))
+      .map(([name, current]) => [name, { current, newest: NEWEST[name] }]))
   }
 })
 
@@ -206,8 +206,8 @@ describe.concurrent('lift', () => {
         mise     rust                              1.99.1   1.100.0"
       `))
 
-  it.for([[], ['--try']])('lists beneath the table of lifts %j each release the window holds back',
-    async (args, { expect, scratch }) => {
+  it.for([{ args: [] }, { args: ['--try'] }])('lists beneath the table of lifts under $args each release the window holds back',
+    async ({ args }, { expect, scratch }) => {
       const repo    = await Repo.seeded(scratch)
       const waiting = [{ clears: '2026-12-04T10:00:00.000Z', version: '0.19.3' }]
       const pack    = async () => ({ newest: '0.19.1', waiting })
@@ -253,6 +253,44 @@ describe.concurrent('lift', () => {
     expect(await repo.read('.mise/config.toml')).toContain('bun = "1.4.5"')
     expect(JSON.parse(await repo.read('package.json')).devDependencies['@types/bun']).toBe('1.4.5')
   })
+
+  it('keeps a tool already at its newest release in the set of a package that lags, so a hold on it holds the set',
+    async ({ expect, scratch }) => {
+      const repo     = await Repo.seeded(scratch)
+      const manifest = JSON.parse(SEEDED['package.json'])
+      await repo.commit({
+        '.mise/config.toml' : SEEDED['.mise/config.toml'].replace('[tools]', '[tools]\nbun = "1.4.5"'),
+        'package.json' : `${JSON.stringify({
+          ...manifest, devDependencies: { '@types/bun': '1.4.4', ...manifest.devDependencies }
+        }, null, 2)}\n`
+      })
+      const bun = (table: string) => table.split('\n').filter(row => / (@types\/)?bun /.test(row))
+      expect(bun(await repo.lift())).toEqual([
+        expect.stringMatching(/^bun +@types\/bun +1\.4\.4 +1\.4\.5$/),
+        expect.stringMatching(/^mise +bun +1\.4\.5 +1\.4\.5$/)
+      ])
+      expect(bun(await repo.lift('--hold', 'bun', 'Waits')).map(row => row.endsWith('Waits')))
+        .toEqual([true, true])
+    })
+
+  it('lifts a package under overrides alone from the registry, running no bun update on it',
+    async ({ expect, scratch }) => {
+      const repo     = await Repo.seeded(scratch)
+      const manifest = JSON.parse(SEEDED['package.json'])
+      await repo.commit({
+        'package.json': `${JSON.stringify({ ...manifest, overrides: { ...manifest.overrides, ws: '8.23.0' } }, null, 2)}\n`
+      })
+      const registries = { ...repo.registries, pack: async () => ({ newest: '8.23.1', waiting: [] }) }
+      const updated: string[][] = []
+      const run: lift.Run = async (command, cwd, env) => {
+        if (command[0] === 'bun') updated.push(command)
+        return repo.run(command, cwd, env)
+      }
+      expect(await lift.lift([], scratch, registries, run)).toMatch(/^bun +ws +8\.23\.0 +8\.23\.1/m)
+      await lift.lift(['--write'], scratch, registries, run)
+      expect(JSON.parse(await repo.read('package.json')).overrides.ws).toBe('8.23.1')
+      expect(updated.flat()).not.toContain('ws')
+    })
 
   it('lifts and holds each tied package set as one pin, at the lowest newest among its members',
     async ({ expect, scratch }) => {
