@@ -41,7 +41,9 @@ export const READS: Record<string, string[]> = {
     '.mise/tasks/repo/ci.toml'
   ],
   'tests/site/tools/prune.test.ts'              : ['.mise/tasks/gha/prune'],
-  'tests/site/tools/reel.test.ts'               : ['.github/reel-*.gif'],
+  'tests/site/tools/reel.test.ts'               : [
+    '.github/reel-*.gif', 'node_modules/maplibre-gl/src/ui/handler_inertia.ts'
+  ],
   'tests/site/tools/served.test.ts'             : ['tests/site/fixtures/catalog.bin'],
   'tests/site/tools/sync.test.ts'               : ['tests/site/fixtures/settings.toml'],
 

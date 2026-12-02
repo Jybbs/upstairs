@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { join }     from 'node:path'
 
 import sharp                    from 'sharp'
@@ -55,6 +55,24 @@ describe('holding the pixels that barely move', () => {
 })
 
 describe('the reel', () => {
+  it('keeps only the trace’s bound among its waits', () =>
+    expect(Object.keys(reel.REEL.waits)).toEqual(['tracing']))
+
+  it('releases the drag past maplibre-gl’s inertia cutoff, then waits for the map to idle', async () => {
+    const calls  = [] as string[]
+    const cutoff = Number(/BUFFER_CUTOFF = (\d+)/.exec(
+      readFileSync(join(ROOT, 'node_modules/maplibre-gl/src/ui/handler_inertia.ts'), 'utf8')
+    )![1])
+    const page   = {
+      clock           : { runFor: async (ms: number) => { calls.push(`runFor ${ms > cutoff ? 'past' : 'within'}`) } },
+      mouse           : { down: async () => { calls.push('down') }, move: async () => { calls.push('move') },
+                          up: async () => { calls.push('up') } },
+      waitForFunction : async () => { calls.push('idle') }
+    }
+    await reel.drag(page as never)
+    expect(calls).toEqual(['move', 'down', 'move', 'runFor past', 'up', 'idle'])
+  })
+
   it('scales the band to the reel’s width', () => expect(reel.reelHeightOf()).toBe(341))
 
   it.each(NAMES)('ships the %s reel looping forever at 50 frames a second', async scheme => {
