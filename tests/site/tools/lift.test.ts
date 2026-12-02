@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { $ }                                     from 'bun'
+import { $ }                                                 from 'bun'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import * as lift from '../../../docs/.vitepress/tools/lift.ts'
@@ -395,6 +395,17 @@ describe('LiveRegistries', () => {
     ])
     expect(await new lift.LiveRegistries('.').crate(name)).toEqual({ newest: '0.2.131', waiting: [] })
     expect(fetch).toHaveBeenCalledWith(`https://index.crates.io/${path}`)
+  })
+
+  test('takes a crate release published exactly one window ago', async () => {
+    indexed([
+      { pubtime: '2026-11-28T00:00:00Z', vers: '1.0.0', yanked: false },
+      { pubtime: '2026-11-28T00:00:01Z', vers: '1.0.1', yanked: false }
+    ])
+    expect(await new lift.LiveRegistries('.').crate('sgp4')).toEqual({
+      newest  : '1.0.0',
+      waiting : [{ clears: '2026-12-01T00:00:01.000Z', version: '1.0.1' }]
+    })
   })
 
   test('holds back each crate release younger than the window, naming when it clears', async () => {

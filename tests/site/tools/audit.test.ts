@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 
-import { $ }                 from 'bun'
+import { $ }                             from 'bun'
 import { describe, expect, it as plain } from 'vitest'
 
 import { findingsOf }            from '../../../docs/.vitepress/tools/audit.ts'
