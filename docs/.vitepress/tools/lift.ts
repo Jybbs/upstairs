@@ -123,7 +123,7 @@ const EDITS = {
 
   mise: async (tree, { current, lowered, name, newest }, run, env) => {
     if (lowered) await editLine(join(tree, MANIFESTS.mise), name, current, newest)
-    else await must(['mise', 'upgrade', '--bump', '--no-global', name], tree, run, env)
+    else await must(['mise', 'lock', `${name}@${newest}`], tree, run, env)
   }
 } satisfies Record<Source, Edit>
 /**
@@ -436,7 +436,14 @@ export class Bench {
     try {
       const catalog = Bun.file(join(this.root, catalogFile))
       if (await catalog.exists()) await Bun.write(join(tree, catalogFile), catalog)
-      for (const pin of lifts.flatMap(lift => lift.pins)) await pin.writeInto(tree, this.run, this.env)
+      for (const pin of lifts.flatMap(lift => lift.pins)) {
+        try {
+          await pin.writeInto(tree, this.run, this.env)
+        } catch (error) {
+          console.error(`${(error as Error).message}\nin ${tree}`)
+          return [`write ${pin.name}`]
+        }
+      }
       const failures = await this.failures(tree)
       if (write && !failures.length) await this.copyChanges(tree)
       return failures

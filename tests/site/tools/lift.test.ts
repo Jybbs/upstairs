@@ -89,11 +89,11 @@ const registriesAt = (root: string): lift.Registries => ({
 })
 
 /**
- * Writes `NEWEST` for each pin named by the command `upgrade` into the files
+ * Writes `NEWEST` for each pin named by the write `command` into the files
  * of the tree at `cwd`, as the tool the command runs would.
  */
 const upgraded = async (cwd: string, command: string[]) => {
-  const name  = command.at(-1)!
+  const name  = command.at(-1)!.split('@')[0]
   const write = async (path: string, edit: (text: string) => string) =>
     Bun.write(join(cwd, path), edit(await Bun.file(join(cwd, path)).text()))
   if (command[0] === 'mise') {
@@ -147,7 +147,7 @@ class Repo {
    * last argument sits in one of the trial's manifests.
    */
   readonly run: lift.Run = async (command, cwd, env) => {
-    if (command[0] === 'bun' || command[0] === 'pinact' || command[1] === 'upgrade') {
+    if (command[0] === 'bun' || command[0] === 'pinact' || (command[1] === 'lock' && command.length > 2)) {
       await upgraded(cwd, command)
       return { exitCode: 0, output: '' }
     }
@@ -275,6 +275,18 @@ describe.concurrent('lift', () => {
       await repo.lift('--write')
       expect(await repo.read('.mise/config.toml')).toContain('bun = "1.4.6"')
       expect(JSON.parse(await repo.read('package.json')).devDependencies['@types/bun']).toBe('1.4.5')
+    })
+
+  it('names the pin whose write command fails and still prints the table of every lift',
+    async ({ expect, scratch }) => {
+      const repo = await Repo.seeded(scratch)
+      const run: lift.Run = async (command, cwd, env) =>
+        command[0] === 'mise' && command[1] === 'lock' && command.length > 2
+          ? { exitCode: 1, output: 'No lockfile URL found' }
+          : repo.run(command, cwd, env)
+      const table = await lift.lift(['--try'], scratch, repo.registries, run)
+      expect(table).toMatch(/^mise +rust .* fails write rust$/m)
+      expect(table).toMatch(/^cargo /m)
     })
 
   it('lifts a package under overrides alone from the registry, running no bun update on it',
