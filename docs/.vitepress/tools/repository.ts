@@ -199,7 +199,7 @@ const rowsOf = (job: Job) => job.strategy?.matrix?.include ?? []
  * with `:::` so each runs beside the others and a dependency they share runs
  * once.
  */
-const tasksOf = (row: Row) => row.task?.split(/\s*:::\s*/) ?? []
+export const tasksOf = (row: Row) => row.task?.split(/\s*:::\s*/) ?? []
 
 /**
  * The parse tree of `expr` without the source positions of its tokens, so two

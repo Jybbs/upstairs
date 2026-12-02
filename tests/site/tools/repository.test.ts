@@ -91,7 +91,7 @@ describe('Repository', () => {
   it('reads the gate the ruleset requires and one row per check', () => {
     expect(base.gates).toEqual(['📓 Logbook'])
     expect(base.problems).toEqual([])
-    expect(base.rows.flatMap(row => row.task?.split(' ::: ') ?? []).sort()).toEqual([...base.sweep].sort())
+    expect(base.rows.flatMap(repository.tasksOf).sort()).toEqual([...base.sweep].sort())
   })
 
   it('reads the labels of each issue template, a Markdown one from its frontmatter', () =>
@@ -170,7 +170,12 @@ describe('Repository', () => {
     ],
     [
       'restores tools a Warm row saves',
-      { steps: [{ uses: PROVISION, with: { tools: 'bun github:EmbarkStudios/cargo-about lychee rust github:wasm-bindgen/wasm-bindgen' } }] }
+      {
+        steps: [{
+          uses : PROVISION,
+          with : { tools: 'bun github:EmbarkStudios/cargo-about lychee rust github:wasm-bindgen/wasm-bindgen' }
+        }]
+      }
     ]
   ])('reports nothing for a job that %s', (_, added) =>
     expect(variant(job(added)).problems).toEqual(base.problems))
@@ -348,7 +353,9 @@ describe('Repository', () => {
     ],
     [
       'a matrix row running one task of several that .mise/tasks/ does not declare',
-      job({ strategy: { matrix: { include: [{ name: 'a', task: 'site:test ::: site:tset', tools: 'bun' }] } } }),
+      job({
+        strategy: { matrix: { include: [{ name: 'a', task: 'site:test ::: site:tset', tools: 'bun' }] } }
+      }),
       'added.yml runs mise run site:tset, which .mise/tasks/ does not declare'
     ],
     [
@@ -532,7 +539,8 @@ describe('Repository', () => {
       '.github/settings.toml leaves immutable-releases off'
     ]
   ])('reports %s', (_, change, problem) =>
-    expect(variant(change).problems.filter(found => !base.problems.includes(found))).toEqual([problem].flat()))
+    expect(variant(change).problems.filter(found => !base.problems.includes(found)))
+      .toEqual([problem].flat()))
 })
 
 describe('parseFile', () => {
