@@ -77,7 +77,8 @@
   "overrides": {
     "glob": "14.0.6",
     "katex": "0.19.1",
-    "minimatch": "11.0.9"
+    "minimatch": "11.0.9",
+    "ws": "8.23.0"
   },
   "knip": {
     "entry": [
