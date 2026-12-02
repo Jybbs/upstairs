@@ -1,4 +1,5 @@
-import { join } from 'node:path'
+import { globSync } from 'node:fs'
+import { join }     from 'node:path'
 
 import { $ }                                                 from 'bun'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -23,11 +24,11 @@ const NEWEST: Record<string, string> = {
   'vitepress': '2.0.0-alpha.21', 'vitest': '5.1.2', 'wasm-bindgen': '0.2.131', 'zizmor': '1.31.9'
 }
 const SEEDED = {
-  '.github/actions/provision/action.yml': `runs:\n  steps:\n    - uses : jdx/mise-action@${MISE}\n`,
+  '.github/actions/provision/action.yml': `runs:\n  steps:\n    - uses : jdx/mise-action@${MISE} # v5.2.7\n`,
 
   '.github/workflows/ci.yml': [
-    'jobs:', '  check:', '    steps:', `      - uses : actions/checkout@${CHECKOUT}`,
-    `      - uses : jdx/mise-action@${MISE}`, `      - uses : jdx/mise-action@${MISE}`, ''
+    'jobs:', '  check:', '    steps:', `      - uses : actions/checkout@${CHECKOUT} # v7.0.1`,
+    `      - uses : jdx/mise-action@${MISE} # v5.2.7`, `      - uses : jdx/mise-action@${MISE} # v5.2.7`, ''
   ].join('\n'),
 
   '.mise/config.toml': [
@@ -50,38 +51,88 @@ const SEEDED = {
   ].join('\n')
 }
 /**
- * Reads the newest release `NEWEST` records for `name`.
- */
-const newest = async (name: string) => NEWEST[name]
-/**
  * Reads the newest release `NEWEST` records for `name` as a release the
  * window holds nothing back from.
  */
 const released = async (name: string): Promise<lift.Released> => ({ newest: NEWEST[name], waiting: [] })
 /**
- * The registries a case reads in place of the live ones, where only
+ * The newest release `NEWEST` records for `name`, where it stands past `current`.
+ */
+const past = (name: string, current: string) => name in NEWEST && Bun.semver.order(NEWEST[name], current) > 0
+
+/**
+ * The registries a case reads in place of the live ones, answering from the
+ * manifests of the repository at `root` as the tools would, where only
  * `github/codeql-action` and `jdx/mise-action` stand behind their newest
  * releases.
  */
-const REGISTRIES: lift.Registries = {
-  action: async (repository, commit) => ['github/codeql-action', 'jdx/mise-action'].includes(repository)
-    ? { commits: { current: commit, newest: LIFTED }, current: 'v5.2.7', newest: 'v5.2.9' }
-    : { commits: { current: commit, newest: commit }, current: 'v7.0.1', newest: 'v7.0.1' },
+const registriesAt = (root: string): lift.Registries => ({
+  actions: async () => new Map(['github/codeql-action', 'jdx/mise-action'].map(name => [name, 'v5.2.9'])),
+  crate  : released,
+  pack   : released,
 
-  crate : released,
-  pack  : released,
-  tool  : newest
+  packs: async () => {
+    const manifest = JSON.parse(await Bun.file(join(root, 'package.json')).text())
+    return new Map(Object.entries<string>({ ...manifest.dependencies, ...manifest.devDependencies })
+      .filter(([name, current]) => past(name, current))
+      .map(([name]) => [name, { held: false, newest: NEWEST[name] }]))
+  },
+
+  tools: async () => {
+    const { tools } = Bun.TOML.parse(await Bun.file(join(root, '.mise/config.toml')).text()) as
+      { tools: Record<string, string | { version: string }> }
+    return new Map(Object.entries(tools).map(([name, requirement]) => {
+      const current = typeof requirement === 'string' ? requirement : requirement.version
+      return [name, { current, newest: past(name, current) ? NEWEST[name] : current }]
+    }))
+  }
+})
+
+/**
+ * Writes `NEWEST` for each pin named by the command `upgrade` into the files
+ * of the tree at `cwd`, as the tool the command runs would.
+ */
+const upgraded = async (cwd: string, command: string[]) => {
+  const name  = command.at(-1)!
+  const write = async (path: string, edit: (text: string) => string) =>
+    Bun.write(join(cwd, path), edit(await Bun.file(join(cwd, path)).text()))
+  if (command[0] === 'mise') {
+    await write('.mise/config.toml', text => text.split('\n')
+      .map(line => line.startsWith(`"${name}"`) || line.startsWith(`${name} `)
+        ? line.replace(/"(\d[^"]*)"/, `"${NEWEST[name]}"`)
+        : line)
+      .join('\n'))
+  } else if (command[0] === 'bun') {
+    await write('package.json', text => {
+      const manifest = JSON.parse(text)
+      for (const key of ['dependencies', 'devDependencies']) if (key in manifest && name in manifest[key]) {
+        manifest[key][name] = NEWEST[name]
+      }
+      return JSON.stringify(manifest, null, 2)
+    })
+  } else {
+    const include = new RegExp(name)
+    const pinned  = /([\w.-]+\/[\w.-]+)((?:\/[\w.-]+)*@)[0-9a-f]{40} # \S+/g
+    for (const path of await Array.fromAsync(new Bun.Glob('.github/**/*.yml').scan({ cwd, dot: true }))) {
+      await write(path, text => text.replace(pinned, (line, repository, rest) =>
+        include.test(repository) ? `${repository}${rest}${LIFTED} # v5.2.9` : line))
+    }
+  }
 }
 
 /**
  * A scratch repository holding `SEEDED` in one commit, where a trial's `mise`
  * calls go to a stand-in recording each and failing a check where the tree it
- * runs in holds a text the case names, while `git` runs for real.
+ * runs in holds a text the case names, and each upgrade command writes the
+ * newest release into the tree, while `git` runs for real.
  */
 class Repo {
   readonly calls: string[][] = []
+  readonly registries: lift.Registries
 
-  constructor(readonly root: string, readonly failing: Record<string, string[]> = {}) {}
+  constructor(readonly root: string, readonly failing: Record<string, string[]> = {}) {
+    this.registries = registriesAt(root)
+  }
 
   static async seeded(dir: string, failing?: Record<string, string[]>): Promise<Repo> {
     const repo = new Repo(dir, failing)
@@ -91,11 +142,15 @@ class Repo {
   }
 
   /**
-   * Runs `git` for real and answers every `mise` call, exiting 1 where every
-   * text `failing` lists beside the call's last argument sits in one of the
-   * trial's manifests.
+   * Runs `git` for real, applies each upgrade command, and answers every other
+   * `mise` call, exiting 1 where every text `failing` lists beside the call's
+   * last argument sits in one of the trial's manifests.
    */
   readonly run: lift.Run = async (command, cwd, env) => {
+    if (command[0] === 'bun' || command[0] === 'pinact' || command[1] === 'upgrade') {
+      await upgraded(cwd, command)
+      return { exitCode: 0, output: '' }
+    }
     if (command[0] !== 'mise') return lift.shell(command, cwd, env)
     this.calls.push(command)
     const texts = await Promise.all(Object.keys(SEEDED).map(path => Bun.file(join(cwd, path)).text()))
@@ -117,7 +172,7 @@ class Repo {
   }
 
   lift(...args: string[]): Promise<string> {
-    return lift.lift(args, this.root, REGISTRIES, this.run)
+    return lift.lift(args, this.root, this.registries, this.run)
   }
 
   read(path: string): Promise<string> {
@@ -154,10 +209,9 @@ describe.concurrent('lift', () => {
   it('lists beside the table each release the window holds back with the time it clears',
     async ({ expect, scratch }) => {
       const repo = await Repo.seeded(scratch)
-      const pack = async (name: string) => name === 'katex'
-        ? { newest: '0.19.1', waiting: [{ clears: '2026-12-04T10:00:00.000Z', version: '0.19.3' }] }
-        : released(name)
-      const text = await lift.lift([], repo.root, { ...REGISTRIES, pack }, repo.run)
+      const pack  = async () => ({ newest: '0.19.1', waiting: [{ clears: '2026-12-04T10:00:00.000Z', version: '0.19.3' }] })
+      const packs = async () => new Map([...await repo.registries.packs(), ['katex', { held: true, newest: '0.19.1' }]])
+      const text  = await lift.lift([], repo.root, { ...repo.registries, pack, packs }, repo.run)
       expect(text.split('\n').slice(-3)).toEqual([
         '',
         'SOURCE  PIN    WAITING  CLEARS',
@@ -169,10 +223,9 @@ describe.concurrent('lift', () => {
   it('lists the held-back releases beneath the trial table under --try',
     async ({ expect, scratch }) => {
       const repo = await Repo.seeded(scratch)
-      const pack = async (name: string) => name === 'katex'
-        ? { newest: '0.19.1', waiting: [{ clears: '2026-12-04T10:00:00.000Z', version: '0.19.3' }] }
-        : released(name)
-      const text = await lift.lift(['--try'], repo.root, { ...REGISTRIES, pack }, repo.run)
+      const pack  = async () => ({ newest: '0.19.1', waiting: [{ clears: '2026-12-04T10:00:00.000Z', version: '0.19.3' }] })
+      const packs = async () => new Map([...await repo.registries.packs(), ['katex', { held: true, newest: '0.19.1' }]])
+      const text  = await lift.lift(['--try'], repo.root, { ...repo.registries, pack, packs }, repo.run)
       expect(text.split('\n').slice(-3)).toEqual([
         '',
         'SOURCE  PIN    WAITING  CLEARS',
@@ -272,7 +325,7 @@ describe.concurrent('lift', () => {
   it('runs every command of a trial under the scratch homes', async ({ expect, scratch }) => {
     const repo  = await Repo.seeded(scratch)
     const homes = new Set<string | undefined>()
-    await lift.lift(['--try'], scratch, REGISTRIES, async (command, cwd, env) => {
+    await lift.lift(['--try'], scratch, repo.registries, async (command, cwd, env) => {
       if (command[0] === 'mise') homes.add(env?.MISE_DATA_DIR)
       return repo.run(command, cwd, env)
     })
@@ -295,7 +348,7 @@ describe.concurrent('lift', () => {
       if (command[0] === 'mise') found.add(await Bun.file(join(cwd, 'docs/public/catalog.bin')).exists())
       return repo.run(command, cwd, env)
     }
-    await lift.lift(['--try'], scratch, REGISTRIES, run)
+    await lift.lift(['--try'], scratch, repo.registries, run)
     expect([...found]).toEqual([true])
   })
 
@@ -370,7 +423,7 @@ describe.concurrent('lift', () => {
     const repo     = await Repo.seeded(scratch)
     const workflow = '.github/workflows/scan.yml'
     await repo.commit({
-      [workflow]: `jobs:\n  scan:\n    steps:\n      - uses : github/codeql-action/init@${CODEQL}\n`
+      [workflow]: `jobs:\n  scan:\n    steps:\n      - uses : github/codeql-action/init@${CODEQL} # v5.2.7\n`
     })
     expect((await repo.lift()).split('\n')[1]).toMatch(/^actions +github\/codeql-action /)
     await repo.lift('--write')
@@ -510,31 +563,84 @@ describe('LiveRegistries', () => {
       .rejects.toThrow('https://registry.npmjs.org/-/package/missing/dist-tags answered 404')
   })
 
-  test.each([
-    ['the most specific tag naming the pinned commit', 'v7\nv7.0.1\n', 'v7.0.1'],
-    ['the short commit where no tag names it', '', CHECKOUT.slice(0, 7)]
-  ])('reads an action as %s beside its latest release', async (_, tags, current) => {
-    const answers: Record<string, string> = { '.sha': `${LIFTED}\n`, '.tag_name': 'v7.0.2\n' }
-    const run: lift.Run = async command => ({ exitCode: 0, output: answers[command.at(-1)!] ?? tags })
-    expect(await new lift.LiveRegistries('.', run).action('actions/checkout', CHECKOUT))
-      .toEqual({ commits: { current: CHECKOUT, newest: LIFTED }, current, newest: 'v7.0.2' })
+  const ran = (exitCode: number, output: string): lift.Run => async () => ({ exitCode, output })
+
+  test('reads the version each action pinact would move to from the lines its diff adds', async () => {
+    const registries = new lift.LiveRegistries('.', ran(1, [
+      'INF skip release due to cooldown tag=v5.5.0',
+      '.github/actions/provision/action.yml:31',
+      `-       uses : jdx/mise-action@${MISE} # v5.3.0`,
+      `+       uses : jdx/mise-action@${LIFTED} # v5.4.0`,
+      '.github/workflows/scan.yml:12',
+      `-       - uses : github/codeql-action/init@${CODEQL} # v4.1.0`,
+      `+       - uses : github/codeql-action/init@${LIFTED} # v4.2.0`,
+      ''
+    ].join('\n')))
+    expect(await registries.actions()).toEqual(new Map([['jdx/mise-action', 'v5.4.0'], ['github/codeql-action', 'v4.2.0']]))
   })
 
-  test('reads a tool through mise latest and fails with what a failing command printed', async () => {
-    const run: lift.Run = async command => command[1] === 'latest'
-      ? { exitCode: 0, output: '1.100.0\n' }
-      : { exitCode: 1, output: 'HTTP 404' }
-    const registries = new lift.LiveRegistries('.', run)
-    expect(await registries.tool('rust')).toBe('1.100.0')
-    await expect(registries.action('gone/away', CHECKOUT)).rejects.toThrow('failed with HTTP 404')
+  test('reads no action to move where pinact exits 0, and fails with what a failing run printed', async () => {
+    expect(await new lift.LiveRegistries('.', ran(0, 'INF skip release due to cooldown')).actions()).toEqual(new Map())
+    await expect(new lift.LiveRegistries('.', ran(1, 'HTTP 404')).actions()).rejects.toThrow('failed with HTTP 404')
+  })
+
+  test('asks pinact for the diff of an update held to the window in days', async () => {
+    const run = vi.fn<lift.Run>(async () => ({ exitCode: 0, output: '' }))
+    await new lift.LiveRegistries('.', run).actions()
+    expect(run).toHaveBeenCalledWith(['pinact', 'run', '--update', '--min-age', '3', '--diff'], '.')
+  })
+
+  test('reads each package bun outdated lists with its newest release and whether the window holds one back',
+    async () => {
+      const registries = new lift.LiveRegistries('.', ran(0, [
+        'bun outdated v1.4.5 (a7733435c)',
+        '|--------------------------------------------------------------------------------|',
+        '| Package                         | Current      | Update       | Latest         |',
+        '|---------------------------------|--------------|--------------|----------------|',
+        '| maplibre-gl                     | 6.19.0       | 6.19.0       | 6.20.0         |',
+        '|---------------------------------|--------------|--------------|----------------|',
+        '| @cloudflare/workers-types (dev) | 5.20261124.1 | 5.20261124.1 | 5.20261129.1 * |',
+        '|--------------------------------------------------------------------------------|',
+        'Note: The * indicates that version isn\'t true latest due to minimum release age',
+        ''
+      ].join('\n')))
+      expect(await registries.packs()).toEqual(new Map([
+        ['@cloudflare/workers-types', { held: true, newest: '5.20261129.1' }],
+        ['maplibre-gl', { held: false, newest: '6.20.0' }]
+      ]))
+    })
+
+  test('reads each tool mise outdated lists with its request and the release a bump writes', async () => {
+    const registries = new lift.LiveRegistries('.', ran(0, JSON.stringify({
+      rust   : { bump: '1.100.1', requested: '1.100.0' },
+      zizmor : { bump: null, requested: '1.33.1' }
+    })))
+    expect(await registries.tools()).toEqual(new Map([
+      ['rust', { current: '1.100.0', newest: '1.100.1' }],
+      ['zizmor', { current: '1.33.1', newest: '1.33.1' }]
+    ]))
+    await expect(new lift.LiveRegistries('.', ran(1, 'HTTP 404')).tools()).rejects.toThrow('failed with HTTP 404')
   })
 })
 
-test('sets the window in bunfig.toml and for Cargo to the span lift holds releases back', async () => {
-  const bunfig = Bun.TOML.parse(await Bun.file(join(ROOT, 'bunfig.toml')).text()) as
-    { install: { minimumReleaseAge: number } }
-  const mise   = Bun.TOML.parse(await Bun.file(join(ROOT, '.mise/config.toml')).text()) as
-    { env: Record<string, string> }
-  expect(bunfig.install.minimumReleaseAge).toBe(lift.WINDOW)
-  expect(mise.env.CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE).toBe(`${lift.WINDOW / 86_400} days`)
+describe('the window', () => {
+  const read = async <T>(path: string) => Bun.TOML.parse(await Bun.file(join(ROOT, path)).text()) as T
+
+  test('sets the window in bunfig.toml, for Cargo, and for mise to the span lift holds releases back', async () => {
+    const { install }              = await read<{ install: { minimumReleaseAge: number } }>('bunfig.toml')
+    const { env, settings, tools } = await read<Record<string, Record<string, string>>>('.mise/config.toml')
+    expect(install.minimumReleaseAge).toBe(lift.WINDOW)
+    expect(env.CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE).toBe(`${lift.WINDOW / 86_400} days`)
+    expect(settings.minimum_release_age).toBe(`${lift.WINDOW / 86_400}d`)
+    expect(tools).toHaveProperty('pinact')
+  })
+
+  test('comments the version of every action pinned by commit', async () => {
+    const pinned: string[] = []
+    for (const path of globSync(['.github/workflows/*.yml', '.github/actions/*/action.yml'], { cwd: ROOT })) {
+      const lines = (await Bun.file(join(ROOT, path)).text()).split('\n')
+      pinned.push(...lines.filter(line => /@[0-9a-f]{40}(?! +# v?\d)/.test(line)).map(line => `${path}: ${line.trim()}`))
+    }
+    expect(pinned).toEqual([])
+  })
 })
