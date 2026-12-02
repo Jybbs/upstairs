@@ -22,16 +22,18 @@ describe('the miniature of the first screen', () => {
       .toEqual([raised, solid])
   })
 
-  it.each(PARTS)('keeps the strip\'s marks above its line and inside its outline with %s raised', part => {
+  it.each(PARTS)('raises the strip\'s ridges to differing heights from its line with %s raised', part => {
     const [x, y, width, height] = CONTROLS.strip.outline
-    const marks = mount(Locator, { props: { part } }).findAll('.locator-ridges path')
-      .flatMap(path => [...path.attributes('d')!.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, px, py]) => [+px, +py]))
-    expect(marks.length).toBeGreaterThan(0)
-    for (const [px, py] of marks) {
-      expect(py).toBeGreaterThan(y)
-      expect(py).toBeLessThanOrEqual(y + height - 4)
-      expect(px).toBeGreaterThan(x)
-      expect(px).toBeLessThan(x + width)
-    }
+    const [ridges, line] = mount(Locator, { props: { part } }).findAll('.locator-ridges path')
+      .map(path => [...path.attributes('d')!.matchAll(/([\d.]+) ([\d.]+)/g)].map(([, px, py]) => [+px, +py]))
+    const ground = line[0][1]
+    const peaks  = ridges.filter((_, at) => at % 3 === 1).map(([, py]) => py)
+    expect(line.map(([, py]) => py)).toEqual([ground, ground])
+    expect(ridges.filter((_, at) => at % 3 !== 1).every(([, py]) => py === ground)).toBe(true)
+    expect(ground).toBeLessThan(y + height)
+    expect(Math.max(...peaks)).toBeLessThan(ground)
+    expect(Math.min(...peaks)).toBeGreaterThan(y)
+    expect(new Set(peaks).size).toBeGreaterThan(1)
+    expect([...ridges, ...line].every(([px]) => px > x && px < x + width)).toBe(true)
   })
 })
