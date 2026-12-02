@@ -466,6 +466,14 @@ describe('Repository', () => {
       `${join(ROOT, DEPLOY)} restores the mbx cache in 📰 Press, a job that may not`
     ],
     [
+      'each matrix row of a job running the mbx action itself',
+      job({
+        steps    : [{ uses: 'jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd' }],
+        strategy : { matrix: { include: [{ name: 'a', tools: 'bun' }, { name: 'b', tools: 'bun' }] } }
+      }),
+      ['a', 'b'].map(name => `added.yml restores the mbx cache in ${name}, a job that may not`)
+    ],
+    [
       'a CI condition leaving a row out',
       rembx(`\${{ ${CI_MBX.replace("matrix.task == 'crate:test' || ", '')} }}`, CI, 'check'),
       `${CI} restores no mbx cache in 🪚 Suite`
