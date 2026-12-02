@@ -2,7 +2,7 @@ import { $, Glob, TOML, YAML }              from 'bun'
 import { basename, dirname, extname, join } from 'node:path'
 import { isDeepStrictEqual }                from 'node:util'
 
-import { Lexer, Parser }       from '@actions/expressions'
+import { data, Evaluator, Lexer, Parser } from '@actions/expressions'
 import { Logical }             from '@actions/expressions/ast'
 import { TokenType }           from '@actions/expressions/lexer'
 import { differenceEuclidean } from 'culori'
@@ -45,7 +45,7 @@ export interface Ruleset {
 interface Step {
   run?  : string
   uses? : string
-  with? : { cache?: string, save?: string, tools?: string }
+  with? : { cache?: string, mbx?: string, save?: string, tools?: string }
 }
 
 interface Template {
@@ -112,6 +112,15 @@ const GUARDS = {
   }
 }
 /**
+ * The jobs that may restore the `mbx` cache, by the workflow holding them, each
+ * named as its matrix row or, with no matrix, as the job, and each required to
+ * restore it. A job of any other workflow, `🛰️ Deploy` among them, may not.
+ */
+const MBX = {
+  '.github/workflows/ci.yml'   : ['📎 Clippy', '🪚 Suite', '🏗️ Build'],
+  '.github/workflows/warm.yml' : ['🔥 Crate']
+}
+/**
  * The triggers each workflow runs on, by its path, `🛰️ Draft` running on every
  * push to `main` and by hand.
  */
@@ -145,8 +154,8 @@ export const commandsOf = (spec: string) => ['help', ...spec.split(NODE).flatMap
  * Parses `condition`, unwrapped from a `${{ }}` spanning all of it, as GitHub's
  * expression parser reads a job's `if`, throwing where it cannot.
  */
-const conditionOf = (condition: string) => new Parser(
-  new Lexer(condition.replace(EXPRESSION, '$1')).lex().tokens, ['github', 'inputs', 'needs', 'vars'], statuses
+const conditionOf = (condition: string, contexts = ['github', 'inputs', 'needs', 'vars']) => new Parser(
+  new Lexer(condition.replace(EXPRESSION, '$1')).lex().tokens, contexts, statuses
 ).parse()
 
 /**
@@ -183,14 +192,31 @@ const pathsOf = async (root: string, pattern: string) =>
   (await Array.fromAsync(new Glob(pattern).scan(root))).sort().map(path => join(root, path))
 
 /**
- * Lists the tool set each provision step of `job` installs, one entry per
- * matrix row where the step reads the row's tools, beside the inputs it passes.
+ * Lists each provision step of `job`, one entry per matrix row where the job
+ * has a matrix or the step reads the row's tools, beside the inputs it passes,
+ * the tool set it installs, and the row.
  */
 const provisionsOf = (job: Job) => (job.steps ?? [])
   .filter(step => step.uses?.endsWith(PROVISION))
-  .flatMap(({ with: inputs = {} }) =>
-    (inputs.tools === MATRIX_TOOLS ? rowsOf(job).map(row => row.tools) : [inputs.tools])
-      .map(tools => ({ ...inputs, tools })))
+  .flatMap(({ with: inputs = {} }) => {
+    const rows = rowsOf(job)
+    const read = inputs.tools === MATRIX_TOOLS
+    return (read || rows.length ? rows : [undefined])
+      .map(row => ({ ...inputs, row, tools: read ? row?.tools : inputs.tools }))
+  })
+
+/**
+ * Whether a provision step passing `mbx` restores the cache, the input being
+ * the string `'true'` once any `${{ }}` in it is evaluated against `row`.
+ */
+const restoresMbx = (mbx: unknown, row?: Row) => {
+  const text = String(mbx ?? 'false')
+  return (EXPRESSION.test(text)
+    ? new Evaluator(
+      conditionOf(text, ['matrix']), JSON.parse(JSON.stringify({ matrix: row }), data.reviver) as data.Dictionary
+    ).evaluate().coerceString()
+    : text) === 'true'
+}
 
 const rowsOf = (job: Job) => job.strategy?.matrix?.include ?? []
 
@@ -227,8 +253,9 @@ export const wordOf = (name: string) => name.split(' ').at(-1) ?? ''
  * toggles of the repository settings, beside the commands the running mise
  * ships. It reports where two of them disagree, where a label, a package, an
  * action, a matrix row, or a workflow breaks a rule of its own, where a
- * publishing job is missing or runs under another condition, where a draft
- * pull request runs a job, where a task alias repeats one of mise's own
+ * publishing job is missing or runs under another condition, where a job
+ * restores the `mbx` cache that may not or one that must restores none, where
+ * a draft pull request runs a job, where a task alias repeats one of mise's own
  * commands, and where the settings leave immutable releases off.
  */
 export class Repository {
@@ -309,6 +336,8 @@ export class Repository {
    *   activity types, holding a job whose condition does not end on the draft
    *   check, or sharing a concurrency group between a draft run and a ready one
    * - A `GUARDS` job missing or running under another condition
+   * - A job outside `MBX` restoring the `mbx` cache, or a job `MBX` names
+   *   restoring none
    * - A task alias matching a command or command alias the running mise lists
    * - A settings file leaving `immutable-releases` off or undeclared
    * - A `TRIGGERS` workflow running on triggers other than the ones it gives
@@ -317,7 +346,7 @@ export class Repository {
     return [
       ...this.aliasProblems, ...this.categoryProblems, ...this.draftProblems, ...this.endingProblems,
       ...this.gateProblems, ...this.guardProblems, ...this.guideProblems, ...this.labelProblems,
-      ...this.packageProblems, ...this.pinProblems, ...this.rowProblems, ...this.sweepProblems,
+      ...this.mbxProblems, ...this.packageProblems, ...this.pinProblems, ...this.rowProblems, ...this.sweepProblems,
       ...this.taskProblems, ...this.templateProblems, ...this.toggleProblems, ...this.toolProblems,
       ...this.triggerProblems
     ]
@@ -462,6 +491,27 @@ export class Repository {
    */
   private get manifests(): Workflow[] {
     return [...this.workflows, ...this.actions]
+  }
+
+  /**
+   * Each job restoring the `mbx` cache that `MBX` does not name for its
+   * workflow, and each job `MBX` names that restores none, reading the value
+   * each provision step's `mbx` input resolves to.
+   */
+  private get mbxProblems(): string[] {
+    const restoring = this.workflows.flatMap(({ jobs, path }) => Object.entries(jobs)
+      .flatMap(([id, job]) => provisionsOf(job)
+        .filter(({ mbx, row }) => restoresMbx(mbx, row))
+        .map(({ row }) => ({ job: row?.name ?? job.name ?? id, path }))))
+    return [
+      ...new Set(restoring
+        .filter(({ job, path }) => !Object.entries(MBX)
+          .some(([file, names]) => path.endsWith(file) && names.includes(job)))
+        .map(({ job, path }) => `${path} restores the mbx cache in ${job}, a job that may not`)),
+      ...Object.entries(MBX).flatMap(([file, names]) => names
+        .filter(name => !restoring.some(({ job, path }) => job === name && path.endsWith(file)))
+        .map(name => `${file} restores no mbx cache in ${name}`))
+    ]
   }
 
   private get packageProblems(): string[] {
