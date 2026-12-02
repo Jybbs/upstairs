@@ -190,14 +190,12 @@ describe.concurrent('lift', () => {
           }
         }, null, 2)}\n`
       })
-      const tied = (table: string) =>
-        table.split('\n').filter(row => /@zag-js|vitest/.test(row)).map(row => row.split(/\s{2,}/).slice(1))
-      expect(tied(await repo.lift())).toEqual([
+      const tied = (table: string) => table.split('\n').filter(row => /@zag-js|vitest/.test(row))
+      expect(tied(await repo.lift()).map(row => row.split(/\s{2,}/).slice(1))).toEqual([
         ['@vitest/coverage-istanbul', '5.1.0', '5.1.1'], ['vitest', '5.1.0', '5.1.1'],
         ['@zag-js/dialog', '1.49.0', '1.49.1'], ['@zag-js/tabs', '1.49.0', '1.49.1']
       ])
-      expect((await repo.lift('--hold', '@zag-js/tabs', 'Waits')).split('\n')
-        .filter(row => /@zag-js|vitest/.test(row)).map(row => row.endsWith('Waits')))
+      expect(tied(await repo.lift('--hold', '@zag-js/tabs', 'Waits')).map(row => row.endsWith('Waits')))
         .toEqual([false, false, true, true])
       await Bun.write(join(scratch, lift.HOLDS), '')
       await repo.lift('--write')
