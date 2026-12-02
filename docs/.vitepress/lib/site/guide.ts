@@ -34,7 +34,7 @@ export const CONTROLS = {
   },
 
   strip: {
-    caption : 'The time strip, a pin per pass',
+    caption : 'The time strip, a ridge per pass',
     outline : [48, 96, 224, 16],
     title   : 'The Time Strip'
   },
