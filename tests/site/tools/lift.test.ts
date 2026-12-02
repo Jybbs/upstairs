@@ -165,6 +165,20 @@ describe.concurrent('lift', () => {
       expect(text).not.toMatch(/katex +0\.19\.1 +0\.19\.\d/)
     })
 
+  it('lists the held-back releases beneath the trial table under --try',
+    async ({ expect, scratch }) => {
+      const repo = await Repo.seeded(scratch)
+      const pack = async (name: string) => name === 'katex'
+        ? { newest: '0.19.1', waiting: [{ clears: '2026-12-04T10:00:00.000Z', version: '0.19.3' }] }
+        : released(name)
+      const text = await lift.lift(['--try'], repo.root, { ...REGISTRIES, pack }, repo.run)
+      expect(text.split('\n').slice(-3)).toEqual([
+        '',
+        'SOURCE  PIN    WAITING  CLEARS',
+        'bun     katex  0.19.3   2026-12-04T10:00:00.000Z'
+      ])
+    })
+
   it('records a hold, which holds the pin linked to the one named out of a trial',
     async ({ expect, scratch }) => {
       const repo  = await Repo.seeded(scratch)
@@ -438,7 +452,9 @@ describe('LiveRegistries', () => {
       JSON.stringify({ time: {
         'created'        : '2020-01-01T00:00:00Z',
         '1.6.3'          : '2026-11-20T00:00:00Z',
+        '1.6.4-rc.1'     : '2026-11-22T00:00:00Z',
         '1.6.4'          : '2026-11-30T00:00:00Z',
+        '1.6.5'          : '2026-11-01T00:00:00Z',
         '2.0.0-alpha.21' : '2026-11-25T00:00:00Z',
         '2.0.0-alpha.22' : '2026-11-30T00:00:00Z',
         'modified'       : '2026-11-30T00:00:00Z'

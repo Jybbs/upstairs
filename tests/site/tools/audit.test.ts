@@ -1,4 +1,5 @@
-import { join } from 'node:path'
+import { realpath } from 'node:fs/promises'
+import { join }     from 'node:path'
 
 import { $ }                             from 'bun'
 import { describe, expect, it as plain } from 'vitest'
@@ -68,6 +69,31 @@ describe.concurrent('lock:audit', () => {
   it('runs the plain audit given an empty list', async ({ expect, scratch }) =>
     expect(await run(scratch, '')).toMatchObject({ calls: [...TOOLS, BUN, ...CARGO], code: 0, stderr: '' }))
 
+  it('audits only the tools the project config pins, whichever path the checkout is reached by',
+    async ({ expect, scratch }) => {
+      const config = join(await realpath(scratch), '.mise/config.toml')
+      const tool   = (path: string, version: string) => [{ source: { path }, version }]
+      await Bun.write(join(scratch, 'ls.json'), JSON.stringify({
+        jq   : tool(config, '1.8.2'),
+        node : tool('/Users/someone/.config/mise/config.toml', '20.0.0')
+      }))
+      expect(await run(scratch, '')).toMatchObject({
+        calls: [TOOLS[0], ['audit', '--json', 'jq@1.8.2'], TOOLS[2], BUN, ...CARGO],
+        code: 0
+      })
+    })
+
+  it('runs audit.ts on the report where mise audit exits 1 for an advisory it found',
+    async ({ expect, scratch }) =>
+      expect(await run(scratch, '', [], [0, 1, 0])).toMatchObject({ calls: [...TOOLS, BUN, ...CARGO], code: 0 }))
+
+  it('passes --ignore for an advisory ID that is no GHSA ID without asking gh about it',
+    async ({ expect, scratch }) =>
+      expect(await run(scratch, 'CVE-2023-30581 A flaw')).toMatchObject({
+        calls: [...TOOLS, [...BUN, '--ignore=CVE-2023-30581'], ...CARGO],
+        code: 0
+      }))
+
   it(
     'reads each listed advisory and passes --ignore for each no release patches, ahead of further arguments',
     async ({ expect, scratch }) =>
@@ -123,6 +149,7 @@ describe('findingsOf', () => {
     unchecked       : [{ tool: 'rust', version: '1.100.0' }],
     vulnerabilities : [{
       aliases : ['GHSA-aaaa-aaaa-aaaa'],
+      fixed   : [],
       id      : 'CVE-2026-0001',
       summary : 'A flaw',
       tool    : 'jq',
@@ -140,6 +167,15 @@ describe('findingsOf', () => {
     ['nothing where each is listed', 'CVE-2026-0001 A flaw', 'rust Not looked up', []]
   ])('reports %s', ([, ignore, unchecked, findings]) =>
     expect(findingsOf(audit, ignore, unchecked)).toEqual(findings))
+
+  plain('reports a listed advisory a release patches, naming the tool and the release to lift to', () =>
+    expect(findingsOf(
+      { ...audit, vulnerabilities: [{ ...audit.vulnerabilities[0], fixed: ['1.8.3', '1.9.0'] }] },
+      'CVE-2026-0001 A flaw',
+      'rust Not looked up'
+    )).toEqual([
+      'a release patching CVE-2026-0001, so delete its line from AUDIT_IGNORE in .mise/config.toml and lift jq to 1.8.3'
+    ]))
 })
 
 scratched('exits 1 naming each finding the audit holds', async ({ scratch }) => {
