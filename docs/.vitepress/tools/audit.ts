@@ -18,8 +18,8 @@ const namesOf = (list = '') => new Set(list.split('\n').map(line => line.split(/
 /**
  * Returns each advisory in `audit` that `ignore` lists neither by its ID nor by
  * an alias, each listed one a release patches or its tool's newest release no
- * longer reports, and each tool it lists as not
- * checked that `unchecked` does not name.
+ * longer reports, and each tool it lists as not checked that `unchecked` does
+ * not name.
  */
 export const findingsOf = (audit: Audit, ignore?: string, unchecked?: string): string[] => {
   const ignored = namesOf(ignore)
