@@ -54,6 +54,7 @@ interface Template {
 }
 
 export interface Workflow {
+  inputs?      : Record<string, { default?: string }>
   jobs         : Record<string, Job>
   on           : Record<string, (Record<string, unknown> & { types?: string[] }) | null>
   path         : string
@@ -96,6 +97,7 @@ const READY_TYPE    = 'ready_for_review'
 const ROW_KEYS      = new Set(['name', 'task', 'tools'])
 const TASK_RUN      = /\bmise run (\w[\w:-]*)/g
 const WORD          = /^[\w-]+$/
+const WRAPPED       = /^\$\{\{\s*(.*?)\s*\}\}$/s
 const colorDistance = differenceEuclidean('oklab')
 const statuses      = ['always', 'cancelled', 'failure', 'success']
   .map(name => ({ maxArgs: 0, minArgs: 0, name }))
@@ -206,16 +208,25 @@ const provisionsOf = (job: Job) => (job.steps ?? [])
   })
 
 /**
- * Whether a provision step passing `mbx` restores the cache, the input being
- * the string `'true'` once any `${{ }}` in it is evaluated against `row`.
+ * Whether a provision step passing `mbx` restores the cache, meaning the input,
+ * once a `${{ }}` spanning all of it is evaluated against `row`, equals `'true'`
+ * with case ignored, as the action's `inputs.mbx == 'true'` compares it. An
+ * expression that `row` alone cannot settle counts as restoring.
  */
 const restoresMbx = (mbx: unknown, row?: Row) => {
-  const text = String(mbx ?? 'false')
-  return (EXPRESSION.test(text)
-    ? new Evaluator(
-      conditionOf(text, ['matrix']), JSON.parse(JSON.stringify({ matrix: row ?? {} }), data.reviver) as data.Dictionary
-    ).evaluate().coerceString()
-    : text) === 'true'
+  const text       = String(mbx)
+  const expression = WRAPPED.exec(text)?.[1]
+  try {
+    return (expression === undefined
+      ? text
+      : new Evaluator(
+        conditionOf(expression, ['matrix']),
+        JSON.parse(JSON.stringify({ matrix: row ?? {} }), data.reviver) as data.Dictionary
+      ).evaluate().coerceString()
+    ).toLowerCase() === 'true'
+  } catch {
+    return true
+  }
 }
 
 const rowsOf = (job: Job) => job.strategy?.matrix?.include ?? []
@@ -280,8 +291,10 @@ export class Repository {
   static async read(root = '.'): Promise<Repository> {
     const at = (path: string) => join(root, path)
     return new Repository(
-      await Promise.all((await pathsOf(root, '.github/actions/*/action.yml')).map(async path =>
-        ({ jobs: { [basename(dirname(path))]: (await parseFile(path)).runs }, on: {}, path }))),
+      await Promise.all((await pathsOf(root, '.github/actions/*/action.yml')).map(async path => {
+        const { inputs, runs } = await parseFile(path)
+        return { inputs, jobs: { [basename(dirname(path))]: runs }, on: {}, path }
+      })),
       (await parseFile(at(FILES.release))).changelog.categories,
       commandsOf(await $`mise usage`.cwd(root).text()),
       await Bun.file(at(FILES.guide)).text(),
@@ -496,12 +509,15 @@ export class Repository {
   /**
    * Each job restoring the `mbx` cache that `MBX` does not name for its
    * workflow, and each job `MBX` names that restores none, reading the value
-   * each provision step's `mbx` input resolves to.
+   * each provision step's `mbx` input resolves to, the default the provision
+   * action declares where the step passes none.
    */
   private get mbxProblems(): string[] {
+    const fallback = this.actions
+      .find(({ path }) => path.endsWith(`${PROVISION}/action.yml`))?.inputs?.mbx?.default
     const restoring = this.workflows.flatMap(({ jobs, path }) => Object.entries(jobs)
       .flatMap(([id, job]) => provisionsOf(job)
-        .filter(({ mbx, row }) => restoresMbx(mbx, row))
+        .filter(({ mbx, row }) => restoresMbx(mbx ?? fallback, row))
         .map(({ row }) => ({ job: row?.name ?? job.name ?? id, path }))))
     return [
       ...new Set(restoring
