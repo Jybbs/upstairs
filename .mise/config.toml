@@ -19,7 +19,6 @@ rust A core tool that `mise audit` lists as not checked, since OSV.dev holds no 
 """
 BUN_INSTALL_CACHE_DIR                 = "{{config_root}}/.cache/bun"
 CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE = "3 days"
-CARGO_TARGET_DIR                      = "{{config_root}}/.cache/cargo"
 NODE_COMPILE_CACHE                    = "{{config_root}}/.cache/node"
 NPM_CONFIG_IGNORE_SCRIPTS             = "1"
 
@@ -40,6 +39,7 @@ cargo-deny                         = { os = ["linux", "macos/arm64", "windows"],
 "github:wasm-bindgen/wasm-bindgen" = "0.2.130"
 jq                                 = "1.8.2"
 lychee                             = "0.24.2"
+mr-boxington                       = "1.31.0"
 pinact                             = "5.0.2"
-rust                               = { components = "clippy,rustfmt", profile = "minimal", targets = "wasm32-unknown-unknown", version = "1.100.0" }
+rust                               = { components = "clippy,rustfmt", mr_boxington = true, profile = "minimal", targets = "wasm32-unknown-unknown", version = "1.100.0" }
 zizmor                             = "1.33.1"

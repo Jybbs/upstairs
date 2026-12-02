@@ -12,4 +12,4 @@ cargo build \
 wasm-bindgen \
   --out-dir rust/pkg \
   --target web \
-  "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/orbit.wasm"
+  rust/target/wasm32-unknown-unknown/release/orbit.wasm
