@@ -33,16 +33,16 @@ const GITHUB = new URL('../../../.github/', import.meta.url)
 /**
  * The README's preview, the home map at `spot` with its time running at the
  * lapse speed from `lead` milliseconds past `start`, each frame a screenshot of
- * `band` at `density` taken after the page's clock runs on by `step`
- * milliseconds, scaled to `width` pixels and played for `step` milliseconds.
+ * `band` at `density` taken once the map draws a frame after the page's clock
+ * runs on by `step` milliseconds, scaled to `width` pixels and played for
+ * `step` milliseconds.
  * Every frame is written on one palette quantized from every `palette.every`th
  * frame, holding `palette.colors` colors, at most 255 so the transparent entry
  * fits among the 256 a GIF palette holds. The map is dragged `pan.by` pixels
- * sideways in `pan.steps` moves before the first frame, a frame takes up to
- * `tries` screenshots past its first to settle, and each wait is in
- * milliseconds. The readout sets its clock in the time zone `zone` and the
- * locale `locale`, so the reel shows the spot's local time wherever it is
- * recorded.
+ * sideways in `pan.steps` moves before the first frame, and `waits.tracing` is
+ * the milliseconds the trace may take before the reel fails. The readout sets
+ * its clock in the time zone `zone` and the locale `locale`, so the reel shows
+ * the spot's local time wherever it is recorded.
  */
 export const REEL = {
   band     : { height: 496, width: 1280, x: 0, y: 64 },
@@ -57,9 +57,8 @@ export const REEL = {
   spot     : '42.36,-71.06',
   start    : Date.parse('2026-11-07T02:50:00Z'),
   step     : 20,
-  tries    : 8,
   viewport : { height: 720, width: 1280 },
-  waits    : { frame: 60, load: 4000, pan: 300, shot: 80, tiles: 3000, tracing: 90_000 },
+  waits    : { tracing: 90_000 },
   width    : 880,
   zone     : 'America/New_York'
 }
@@ -72,22 +71,51 @@ const RGBA = 4
  */
 const SCHEMES_SHOWN = { day: 'light', night: 'dark' } as const satisfies Record<SchemeName, string>
 
+/**
+ * Waits for the map to read `data-idle` as `true`, which it does once its tiles,
+ * layers, and moves have finished, and which Playwright's own polling reads
+ * under the faked page clock.
+ */
+const idle = (page: Page) =>
+  page.waitForFunction(() => document.querySelector('[data-map]')?.getAttribute('data-idle') === 'true',
+    null)
+
+/**
+ * Milliseconds of page clock past the last move, more than the 160 of
+ * `BUFFER_CUTOFF` in maplibre-gl 6.19.0's `handler_inertia.ts`, past which a
+ * release drains every recorded move, leaves fewer than the two entries the
+ * velocity needs, and so starts no inertia.
+ */
+const INERTIA_MS = 200
+
 const drag = async (page: Page, reel: typeof REEL) => {
   const { height, width } = reel.viewport
   await page.mouse.move(width / 2, height / 2)
   await page.mouse.down()
   await page.mouse.move(width / 2 + reel.pan.by, height / 2, { steps: reel.pan.steps })
-  await page.waitForTimeout(reel.waits.pan)
+  await page.clock.runFor(INERTIA_MS)
   await page.mouse.up()
+  await idle(page)
 }
+
+/**
+ * Returns the count of frames the map has drawn.
+ */
+const drawnOf = (page: Page) =>
+  page.evaluate(() => (document.querySelector('[data-map]') as { drawn?: number } | null)?.drawn ?? 0)
 
 const record = async (page: Page, reel: typeof REEL) => {
   const frames: Buffer[] = []
   await page.click('button[aria-label^="Run the rest"]')
   for (let frame = 0; frame < reel.frames; frame++) {
+    const drawn = await drawnOf(page)
     await page.clock.runFor(reel.step)
-    await page.waitForTimeout(reel.waits.frame)
-    const shot = await steadyShotOf(page, reel)
+    await page.waitForFunction(
+      before => ((document.querySelector('[data-map]') as { drawn?: number } | null)?.drawn ?? 0) > before,
+      drawn
+    )
+    await idle(page)
+    const shot = await page.screenshot({ clip: reel.band })
     frames.push(await sharp(shot).resize(reel.width, reelHeightOf(reel)).ensureAlpha().raw().toBuffer())
   }
   return frames
@@ -98,7 +126,7 @@ const record = async (page: Page, reel: typeof REEL) => {
  * the committed catalog.
  */
 const recordReel = async (scheme: SchemeName, site: string, reel = REEL) => {
-  const browser = await chromium.launch({ channel: 'chromium' })
+  const browser = await chromium.launch({ args: ['--mute-audio'], channel: 'chromium' })
   const context = await browser.newContext({
     colorScheme       : SCHEMES_SHOWN[scheme],
     deviceScaleFactor : reel.density,
@@ -111,32 +139,16 @@ const recordReel = async (scheme: SchemeName, site: string, reel = REEL) => {
   await page.clock.install({ time: reel.start })
   await page.goto(`${site}#${reel.spot}`)
   await page.waitForSelector('main canvas')
-  await page.waitForTimeout(reel.waits.load)
   await page.waitForFunction(() => !/tracing/i.test(document.body.innerText), null, {
     timeout: reel.waits.tracing
   })
+  await idle(page)
   await drag(page, reel)
-  await page.waitForTimeout(reel.waits.tiles)
   await page.clock.pauseAt(reel.start + reel.lead)
   const frames = await record(page, reel)
   await browser.close()
   const gif = reelGifOf(heldFramesOf(frames, reel), { height: reelHeightOf(reel), width: reel.width }, reel)
   await writeFile(new URL(reelFileOf(scheme), GITHUB), gif)
-}
-
-/**
- * Takes screenshots of the band `waits.shot` apart until two in a row match,
- * returning the last one taken once `tries` run out.
- */
-const steadyShotOf = async (page: Page, reel: typeof REEL) => {
-  let shot = await page.screenshot({ clip: reel.band })
-  for (let attempt = 0; attempt < reel.tries; attempt++) {
-    await page.waitForTimeout(reel.waits.shot)
-    const next = await page.screenshot({ clip: reel.band })
-    if (next.equals(shot)) break
-    shot = next
-  }
-  return shot
 }
 
 /**

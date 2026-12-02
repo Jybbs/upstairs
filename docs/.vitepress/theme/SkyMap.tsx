@@ -55,6 +55,7 @@ export default defineComponent(
     const panels  = shallowRef<HTMLElement[]>([])
     const phone   = usePhone()
     const pin     = ref<{ x: number, y: number } | null>(null)
+    const root    = ref<HTMLElement & { drawn?: number }>()
     const upper   = ref<HTMLCanvasElement>()
 
     const { isDark } = useData()
@@ -62,13 +63,20 @@ export default defineComponent(
 
     let contourTiles: string
     let demTiles: string
+    let drawn  = 0
     let map: maplibregl.Map
     let overlay: Overlay
     let synced = 0
 
+    /**
+     * Sets the root's `drawn` to the count of frames the overlay has drawn, a
+     * number so a frame allocates nothing, and its `data-idle` to `true` once
+     * the map has finished its tiles, layers, and moves.
+     */
     const frames = useRafFn(({ delta, timestamp }) => {
       sky.advance(delta / 1000)
       overlay.draw(sky.seconds)
+      root.value!.drawn = ++drawn
       if (timestamp - synced > SYNC_MS) {
         synced = timestamp
         sky.tally()
@@ -354,10 +362,13 @@ export default defineComponent(
       map.on('move', aimed)
       map.on('movestart', () => { lifted.value = sky.choosing.value === 'open' })
       map.on('movestart', settle.stop)
+      map.on('movestart', () => { root.value!.dataset.idle = 'false' })
+      map.on('render', () => { root.value!.dataset.idle = 'false' })
       map.on('moveend', refreshFrame)
       map.on('moveend', rested)
       map.on('moveend', settle.start)
       map.on('idle', refreshFrame)
+      map.on('idle', () => { root.value!.dataset.idle = 'true' })
       map.on('idle', settle.start)
       map.on('resize', fit)
       if (!props.backdrop) followPointer()
@@ -474,7 +485,7 @@ export default defineComponent(
     })
 
     return () => (
-      <div class="absolute inset-0 overflow-hidden bg-page" style={{ cursor: cursor.value }} data-map>
+      <div ref={root} class="absolute inset-0 overflow-hidden bg-page" style={{ cursor: cursor.value }} data-map>
         <div ref={frame} class="size-full [&_.maplibregl-canvas]:cursor-[inherit]!" />
         {pin.value && (
           <div

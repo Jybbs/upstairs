@@ -55,6 +55,9 @@ describe('holding the pixels that barely move', () => {
 })
 
 describe('the reel', () => {
+  it('keeps only the trace’s bound among its waits', () =>
+    expect(Object.keys(reel.REEL.waits)).toEqual(['tracing']))
+
   it('scales the band to the reel’s width', () => expect(reel.reelHeightOf()).toBe(341))
 
   it.each(NAMES)('ships the %s reel looping forever at 50 frames a second', async scheme => {
