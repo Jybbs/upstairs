@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "advisories"
-#MISE description = "Fail on an advisory against a tool `.mise/config.toml` pins or a package `bun.lock` resolves, save one `AUDIT_IGNORE` lists that no release patches, on a listed advisory once a release patches it, a tool's only where `mise audit` names a fixed version, on a pinned tool the audit cannot check unless `AUDIT_UNCHECKED` names it, or on an advisory, yanked crate, license, version, or source `rust/.cargo/deny.toml` denies for a crate `rust/Cargo.lock` resolves"
+#MISE description = "Fail on an advisory against a tool `.mise/config.toml` pins or a package `bun.lock` resolves, save one `AUDIT_IGNORE` lists that no release patches, on a listed advisory once a release patches it, a tool's where `mise audit` names a fixed version or the tool's newest release no longer reports it, on a pinned tool the audit cannot check unless `AUDIT_UNCHECKED` names it, or on an advisory, yanked crate, license, version, or source `rust/.cargo/deny.toml` denies for a crate `rust/Cargo.lock` resolves"
 
 patched=0
 while read -r id _; do
@@ -25,12 +25,37 @@ pinned=$(mise ls --current --json | jq -r --arg config "$(pwd -P)/.mise/config.t
   | select(.source.path == $config)
   | "\($tool)@\(.version)"
 ')
+audit_of() {
+  local report
+  report=$(mise "${@:2}" audit --json "$1") ||
+    jq -e '.vulnerabilities | length > 0' <<< "$report" > /dev/null ||
+    return
+  printf '%s' "$report"
+}
+
 reports=
 for tool in $pinned; do
-  report=$(mise audit --json "$tool") || jq -e '.vulnerabilities | length > 0' <<< "$report" > /dev/null
-  reports+=$report
+  reports+=$(audit_of "$tool")
 done
 audited=$(jq -s '{unchecked: map(.unchecked[]), vulnerabilities: map(.vulnerabilities[])}' <<< "$reports")
+
+listed=$(jq -r --arg ignore "$AUDIT_IGNORE" '
+  ($ignore | split("\n") | map(split("\\s"; null)[0])) as $names
+  | [.vulnerabilities[]
+      | select([.id, .aliases[]] | any(. as $name | $names | index($name)))
+      | .tool]
+  | unique[]
+' <<< "$audited")
+newest=
+for tool in $listed; do
+  version=$(mise latest "$tool")
+  newest+=$(audit_of "$tool@$version" -C / | jq -c \
+    --arg tool "$tool" \
+    --arg version "$version" \
+    '{ids: [.vulnerabilities[] | .id, .aliases[]], tool: $tool, version: $version}')
+done
+audited=$(jq --slurpfile latest <(printf '%s' "$newest") \
+  '. + {latest: $latest}' <<< "$audited")
 bun run docs/.vitepress/tools/audit.ts <<< "$audited"
 
 bun audit "$@"
