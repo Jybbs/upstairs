@@ -11,7 +11,7 @@ import { type TaskRun, runTask } from '../common/tasks.ts'
 
 const ANOTHER   = 'GHSA-0000-0000-0000'
 const BUN       = ['audit']
-const TOOLS     = [['ls', '--current', '--json'], ['audit', '--json'], ['run', 'docs/.vitepress/tools/audit.ts']]
+const TOOLS     = [['ls', '--current', '--json'], ['run', 'docs/.vitepress/tools/audit.ts']]
 const DENY      = ['deny', '--locked', '--manifest-path', 'rust/Cargo.toml']
 const LIFTED    = 'GHSA-1111-1111-1111'
 const PATCHED   = 'GHSA-3h5v-q93c-6h6q'
@@ -65,6 +65,17 @@ const run = (
   STAND_IN_REMOTE : dir
 }, args, exit)
 
+/**
+ * Writes the `mise ls --current --json` report the stand-in prints, listing
+ * each of `names` as a tool at 1.8.2 that `.mise/config.toml` pins.
+ */
+const pinned = async (scratch: string, ...names: string[]) => {
+  const source = { path: join(await realpath(scratch), '.mise/config.toml') }
+  await Bun.write(join(scratch, 'ls.json'), JSON.stringify(
+    Object.fromEntries(names.map(name => [name, [{ source, version: '1.8.2' }]]))
+  ))
+}
+
 describe.concurrent('lock:audit', () => {
   it('runs the plain audit given an empty list', async ({ expect, scratch }) =>
     expect(await run(scratch, '')).toMatchObject({ calls: [...TOOLS, BUN, ...CARGO], code: 0, stderr: '' }))
@@ -78,23 +89,36 @@ describe.concurrent('lock:audit', () => {
         node : tool('/Users/someone/.config/mise/config.toml', '20.0.0')
       }))
       expect(await run(scratch, '')).toMatchObject({
-        calls: [TOOLS[0], ['audit', '--json', 'jq@1.8.2'], TOOLS[2], BUN, ...CARGO],
+        calls: [TOOLS[0], ['audit', '--json', 'jq@1.8.2'], TOOLS[1], BUN, ...CARGO],
         code: 0
       })
     })
 
-  it('hands audit.ts the report mise audit prints where it exits 1 for an advisory it found',
+  it('hands audit.ts the reports mise audit prints where it exits 1 for an advisory it found',
     async ({ expect, scratch }) => {
-      const report = JSON.stringify({ unchecked: [], vulnerabilities: [{ id: 'CVE-2026-0001' }] })
-      await Bun.write(join(scratch, 'audit.json'), report)
-      expect(await run(scratch, '', [], [0, 1, 0])).toMatchObject({ calls: [...TOOLS, BUN, ...CARGO], code: 0 })
-      expect(await Bun.file(join(scratch, 'calls.stdin')).text()).toBe(`${report}\n`)
+      const found = { aliases: [], fixed: [], id: 'CVE-2026-0001', summary: 'A flaw', tool: 'jq', version: '1.8.2' }
+      await pinned(scratch, 'jq')
+      await Bun.write(join(scratch, 'audit/jq@1.8.2.json'), JSON.stringify({ unchecked: [], vulnerabilities: [found] }))
+      expect(await run(scratch, '', [], [0, 1, 0])).toMatchObject({
+        calls : [TOOLS[0], ['audit', '--json', 'jq@1.8.2'], TOOLS[1], BUN, ...CARGO],
+        code  : 0
+      })
+      expect(JSON.parse(await Bun.file(join(scratch, 'calls.stdin')).text()))
+        .toEqual({ unchecked: [], vulnerabilities: [found] })
     })
 
-  it('fails without running audit.ts where mise audit exits 1 with an empty report, a tool that did not resolve',
+  it('fails where mise audit exits 1 for a tool with an empty report, however many advisories another tool has',
     async ({ expect, scratch }) => {
-      await Bun.write(join(scratch, 'audit.json'), JSON.stringify({ unchecked: [], vulnerabilities: [] }))
-      expect(await run(scratch, '', [], [0, 1, 0])).toMatchObject({ calls: TOOLS.slice(0, 2), code: 1 })
+      await pinned(scratch, 'node', 'jq')
+      await Bun.write(join(scratch, 'audit/node@1.8.2.json'), JSON.stringify({
+        unchecked       : [],
+        vulnerabilities : [{ aliases: [], fixed: [], id: 'CVE-2026-0001', summary: 'A flaw', tool: 'node', version: '1.8.2' }]
+      }))
+      await Bun.write(join(scratch, 'audit/jq@1.8.2.json'), JSON.stringify({ unchecked: [], vulnerabilities: [] }))
+      expect(await run(scratch, 'CVE-2026-0001 A flaw', [], [0, 1, 1])).toMatchObject({
+        calls : [TOOLS[0], ['audit', '--json', 'node@1.8.2'], ['audit', '--json', 'jq@1.8.2']],
+        code  : 1
+      })
     })
 
   it('passes --ignore for an advisory ID that is no GHSA ID without asking gh about it',
@@ -144,9 +168,9 @@ describe.concurrent('lock:audit', () => {
       .toMatchObject({ calls: [['api', '/advisories/GHSA-xxxx-xxxx-xxxx']], code: 1 }))
 
   it.for<[string, number[], string[][]]>([
-    ['the tool audit', [0, 0, 3], TOOLS],
-    ['bun audit', [0, 0, 0, 3], [...TOOLS, BUN]],
-    ['the first cargo-deny check', [0, 0, 0, 0, 3], [...TOOLS, BUN, CARGO[0]]]
+    ['the tool audit', [0, 3], TOOLS],
+    ['bun audit', [0, 0, 3], [...TOOLS, BUN]],
+    ['the first cargo-deny check', [0, 0, 0, 3], [...TOOLS, BUN, CARGO[0]]]
   ])(
     'exits with the status of %s where it fails, running nothing after it',
     async ([, exit, calls], { expect, scratch }) =>

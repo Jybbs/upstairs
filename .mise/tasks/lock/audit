@@ -25,7 +25,12 @@ pinned=$(mise ls --current --json | jq -r --arg config "$(pwd -P)/.mise/config.t
   | select(.source.path == $config)
   | "\($tool)@\(.version)"
 ')
-audited=$(mise audit --json $pinned) || jq -e '.vulnerabilities | length > 0' <<< "$audited" > /dev/null
+reports=
+for tool in $pinned; do
+  report=$(mise audit --json "$tool") || jq -e '.vulnerabilities | length > 0' <<< "$report" > /dev/null
+  reports+=$report
+done
+audited=$(jq -s '{unchecked: map(.unchecked[]), vulnerabilities: map(.vulnerabilities[])}' <<< "$reports")
 bun run docs/.vitepress/tools/audit.ts <<< "$audited"
 
 bun audit "$@"
