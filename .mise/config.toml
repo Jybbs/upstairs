@@ -23,7 +23,8 @@ NODE_COMPILE_CACHE                    = "{{config_root}}/.cache/node"
 NPM_CONFIG_IGNORE_SCRIPTS             = "1"
 
 [settings]
-auto_install = false
+auto_install        = false
+minimum_release_age = "3d"
 
 [settings.task]
 source_freshness_hash_contents = true
@@ -39,5 +40,6 @@ cargo-deny                         = { os = ["linux", "macos/arm64", "windows"],
 jq                                 = "1.8.2"
 lychee                             = "0.24.2"
 mr-boxington                       = "1.31.0"
+pinact                             = "5.0.2"
 rust                               = { components = "clippy,rustfmt", mr_boxington = true, profile = "minimal", targets = "wasm32-unknown-unknown", version = "1.100.0" }
 zizmor                             = "1.33.1"
