@@ -105,7 +105,7 @@ describe.concurrent('lock:audit', () => {
         code  : 0
       })
       expect(JSON.parse(await Bun.file(join(scratch, 'calls.stdin')).text()))
-        .toEqual({ unchecked: [unchecked], vulnerabilities: [found] })
+        .toEqual({ latest: [], unchecked: [unchecked], vulnerabilities: [found] })
     })
 
   it('fails where mise audit exits 1 for a tool with an empty report, however many advisories another tool has',
@@ -120,6 +120,31 @@ describe.concurrent('lock:audit', () => {
         calls : [TOOLS[0], ['audit', '--json', 'node@1.8.2'], ['audit', '--json', 'jq@1.8.2']],
         code  : 1
       })
+    })
+
+  it('audits a tool with a listed advisory at its newest release and hands audit.ts the IDs it reports',
+    async ({ expect, scratch }) => {
+      await pinned(scratch, 'jq', 'node')
+      const found = { aliases: ['GHSA-aaaa-aaaa-aaaa'], fixed: [], id: 'CVE-2026-0001', summary: 'A flaw', tool: 'jq', version: '1.8.2' }
+      const audit = (vulnerabilities: object[]) => JSON.stringify({ unchecked: [], vulnerabilities })
+      await Bun.write(join(scratch, 'audit/jq@1.8.2.json'), audit([found]))
+      await Bun.write(join(scratch, 'audit/jq@1.9.0.json'), audit([{ ...found, aliases: [], id: 'CVE-2026-0002' }]))
+      await Bun.write(join(scratch, 'audit/node@1.8.2.json'), audit([]))
+      await Bun.write(join(scratch, 'latest/jq'), '1.9.0\n')
+      expect(await run(scratch, 'CVE-2026-0001 A flaw', [], [0, 1, 0, 0, 1, 0])).toMatchObject({
+        calls: [
+          TOOLS[0],
+          ['audit', '--json', 'jq@1.8.2'],
+          ['audit', '--json', 'node@1.8.2'],
+          ['latest', 'jq'],
+          ['audit', '--json', 'jq@1.9.0'],
+          TOOLS[1],
+          [...BUN, '--ignore=CVE-2026-0001'],
+          ...CARGO
+        ]
+      })
+      expect(JSON.parse(await Bun.file(join(scratch, 'calls.stdin')).text()).latest)
+        .toEqual([{ ids: ['CVE-2026-0002'], tool: 'jq', version: '1.9.0' }])
     })
 
   it('passes --ignore for an advisory ID that is no GHSA ID without asking gh about it',
@@ -181,6 +206,7 @@ describe.concurrent('lock:audit', () => {
 
 describe('findingsOf', () => {
   const audit = {
+    latest          : [],
     unchecked       : [{ tool: 'rust', version: '1.100.0' }],
     vulnerabilities : [{
       aliases : ['GHSA-aaaa-aaaa-aaaa'],
@@ -221,10 +247,21 @@ describe('findingsOf', () => {
     )).toEqual([
       'a release patching CVE-2026-0001, so delete its line from AUDIT_IGNORE in .mise/config.toml and lift jq to 1.8.3'
     ]))
+
+  plain.for<[string, { ids: string[], tool: string, version: string }, string[]]>([
+    ['the newest release reports neither its ID nor an alias', { ids: ['CVE-2026-0002'], tool: 'jq', version: '1.9.0' }, [
+      'a release patching CVE-2026-0001, so delete its line from AUDIT_IGNORE in .mise/config.toml and lift jq to 1.9.0'
+    ]],
+    ['the newest release still reports its ID', { ids: ['CVE-2026-0001'], tool: 'jq', version: '1.9.0' }, []],
+    ['the newest release still reports an alias', { ids: ['GHSA-aaaa-aaaa-aaaa'], tool: 'jq', version: '1.9.0' }, []],
+    ['only another tool has a newest release', { ids: [], tool: 'node', version: '30.0.0' }, []]
+  ])('reports a listed advisory where %s', ([, latest, findings]) =>
+    expect(findingsOf({ ...audit, latest: [latest] }, 'CVE-2026-0001 A flaw', 'rust Not looked up')).toEqual(findings))
 })
 
 scratched('exits 1 naming each finding the audit holds', async ({ scratch }) => {
   const stdin = new Response(JSON.stringify({
+    latest          : [],
     unchecked       : [{ tool: 'rust', version: '1.100.0' }, { tool: 'zizmor', version: '1.33.1' }],
     vulnerabilities : [{ aliases: [], fixed: [], id: 'CVE-2026-0001', summary: 'A flaw', tool: 'jq', version: '1.8.2' }]
   }))

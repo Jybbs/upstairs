@@ -15,6 +15,9 @@ fi
 if [ "$1 $2 $3" = 'ls --current --json' ] && [ -f "$STAND_IN_REMOTE/ls.json" ]; then
   exec cat "$STAND_IN_REMOTE/ls.json"
 fi
+if [ "$1" = latest ] && [ -f "$STAND_IN_REMOTE/latest/$2" ]; then
+  exec cat "$STAND_IN_REMOTE/latest/$2"
+fi
 if [ "$1 $2" = 'audit --json' ] && [ -f "$STAND_IN_REMOTE/audit/$3.json" ]; then
   cat "$STAND_IN_REMOTE/audit/$3.json"
 fi
