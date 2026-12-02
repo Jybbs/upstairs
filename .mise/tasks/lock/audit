@@ -28,7 +28,8 @@ pinned=$(mise ls --current --json | jq -r --arg config "$(pwd -P)/.mise/config.t
 audit_of() {
   local report
   report=$(mise audit --json "$1") ||
-    jq -e '.vulnerabilities | length > 0' <<< "$report" > /dev/null
+    jq -e '.vulnerabilities | length > 0' <<< "$report" > /dev/null ||
+    return
   printf '%s' "$report"
 }
 
