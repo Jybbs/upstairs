@@ -88,8 +88,9 @@ const EDITS = {
  */
 export const HOLDS = '.mise/holds.toml'
 /**
- * The pins two sources carry that move together, each set lifting to the
- * lowest of its members' newest versions and held whole where one member is.
+ * The sets of pins that move together, each set lifting to the lowest of its
+ * members' newest versions and held whole where one member is, joined by the
+ * `@zag-js` packages `Pins.read` finds in `package.json`.
  */
 const LINKS = [
   ['github:wasm-bindgen/wasm-bindgen', 'wasm-bindgen'], ['bun', '@types/bun'], ['vitest', '@vitest/coverage-istanbul']
