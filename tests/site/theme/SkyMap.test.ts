@@ -513,3 +513,27 @@ it('observes a panel beside the map once the page turns to a phone’s width, bu
   resized.run()
   expect([resized.targets, invalidate.mock.calls.length]).toEqual([[panel], 1])
 })
+
+it.each([
+  ['reads true once the map goes idle', ['idle'], 'true'],
+  ['reads false as a render follows the idle', ['idle', 'render'], 'false'],
+  ['reads false as a move starts after the idle', ['idle', 'movestart'], 'false'],
+  ['reads true as the idle follows a render', ['render', 'idle'], 'true']
+])('has the map’s `data-idle` %s', async (_, events, idle) => {
+  const { wrapper } = await mounted()
+  vi.useFakeTimers()
+  events.forEach(type => fire(type))
+  vi.runAllTimers()
+  vi.useRealTimers()
+  expect((wrapper.get('[data-map]').element as HTMLElement).dataset.idle).toBe(idle)
+})
+
+it('counts each frame the overlay draws in the map’s `drawn`', async () => {
+  const { wrapper } = await mounted()
+  const element     = wrapper.get('[data-map]').element as HTMLElement & { drawn?: number }
+  const loop        = frame.mock.calls.at(-1)![0]
+  loop(0)
+  loop(16)
+  loop(32)
+  expect([element.drawn, draw.mock.calls.length]).toEqual([3, 3])
+})

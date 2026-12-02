@@ -70,8 +70,7 @@ export default defineComponent(
 
     /**
      * Sets the root's `drawn` to the count of frames the overlay has drawn, a
-     * number so a frame allocates nothing, and its `data-idle` to `true` once
-     * the map has finished its tiles, layers, and moves.
+     * number so a frame allocates nothing.
      */
     const frames = useRafFn(({ delta, timestamp }) => {
       sky.advance(delta / 1000)
@@ -358,17 +357,18 @@ export default defineComponent(
         blanked()
       })
       map.on('sourcedata', ({ sourceId, tile }) => tile && hosts.load(sourceId))
+      const idled = (value: boolean) => () => { root.value!.dataset.idle = String(value) }
       map.on('move', placed)
       map.on('move', aimed)
       map.on('movestart', () => { lifted.value = sky.choosing.value === 'open' })
       map.on('movestart', settle.stop)
-      map.on('movestart', () => { root.value!.dataset.idle = 'false' })
-      map.on('render', () => { root.value!.dataset.idle = 'false' })
+      map.on('movestart', idled(false))
+      map.on('render', idled(false))
       map.on('moveend', refreshFrame)
       map.on('moveend', rested)
       map.on('moveend', settle.start)
       map.on('idle', refreshFrame)
-      map.on('idle', () => { root.value!.dataset.idle = 'true' })
+      map.on('idle', idled(true))
       map.on('idle', settle.start)
       map.on('resize', fit)
       if (!props.backdrop) followPointer()
@@ -485,7 +485,12 @@ export default defineComponent(
     })
 
     return () => (
-      <div ref={root} class="absolute inset-0 overflow-hidden bg-page" style={{ cursor: cursor.value }} data-map>
+      <div
+        ref={root}
+        class="absolute inset-0 overflow-hidden bg-page"
+        style={{ cursor: cursor.value }}
+        data-map
+      >
         <div ref={frame} class="size-full [&_.maplibregl-canvas]:cursor-[inherit]!" />
         {pin.value && (
           <div

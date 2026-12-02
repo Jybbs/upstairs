@@ -98,11 +98,13 @@ const drag = async (page: Page, reel: typeof REEL) => {
   await idle(page)
 }
 
+type Mapped = Element & { drawn?: number }
+
 /**
  * Returns the count of frames the map has drawn.
  */
 const drawnOf = (page: Page) =>
-  page.evaluate(() => (document.querySelector('[data-map]') as { drawn?: number } | null)?.drawn ?? 0)
+  page.evaluate(() => (document.querySelector('[data-map]') as Mapped | null)?.drawn ?? 0)
 
 const record = async (page: Page, reel: typeof REEL) => {
   const frames: Buffer[] = []
@@ -111,7 +113,7 @@ const record = async (page: Page, reel: typeof REEL) => {
     const drawn = await drawnOf(page)
     await page.clock.runFor(reel.step)
     await page.waitForFunction(
-      before => ((document.querySelector('[data-map]') as { drawn?: number } | null)?.drawn ?? 0) > before,
+      before => ((document.querySelector('[data-map]') as Mapped | null)?.drawn ?? 0) > before,
       drawn
     )
     await idle(page)
