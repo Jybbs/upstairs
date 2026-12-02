@@ -444,13 +444,14 @@ describe('LiveRegistries', () => {
   })
 
   test.each([
-    ['the highest release the latest tag admits that is old enough, for a stable pin', '1.6.0', '1.6.3'],
+    ['the highest release the latest tag admits that is old enough, for a stable pin', '1.6.0', '1.6.2'],
     ['the highest such release of any kind, for a prerelease pin', '2.0.0-alpha.20', '2.0.0-alpha.21']
   ])('reads %s', async (_, current, newest) => {
     answered(
       JSON.stringify({ latest: '1.6.4', next: '2.0.0-alpha.22' }),
       JSON.stringify({ time: {
         'created'        : '2020-01-01T00:00:00Z',
+        '1.6.2'          : '2026-11-10T00:00:00Z',
         '1.6.3'          : '2026-11-20T00:00:00Z',
         '1.6.4-rc.1'     : '2026-11-22T00:00:00Z',
         '1.6.4'          : '2026-11-30T00:00:00Z',
@@ -458,7 +459,9 @@ describe('LiveRegistries', () => {
         '2.0.0-alpha.21' : '2026-11-25T00:00:00Z',
         '2.0.0-alpha.22' : '2026-11-30T00:00:00Z',
         'modified'       : '2026-11-30T00:00:00Z'
-      } })
+      }, versions: Object.fromEntries([
+        '1.6.2', '1.6.4-rc.1', '1.6.4', '1.6.5', '2.0.0-alpha.21', '2.0.0-alpha.22'
+      ].map(version => [version, {}])) })
     )
     const { newest: read, waiting } = await new lift.LiveRegistries('.').pack('vitepress', current)
     expect(read).toBe(newest)

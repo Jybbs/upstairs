@@ -83,9 +83,19 @@ describe.concurrent('lock:audit', () => {
       })
     })
 
-  it('runs audit.ts on the report where mise audit exits 1 for an advisory it found',
-    async ({ expect, scratch }) =>
-      expect(await run(scratch, '', [], [0, 1, 0])).toMatchObject({ calls: [...TOOLS, BUN, ...CARGO], code: 0 }))
+  it('hands audit.ts the report mise audit prints where it exits 1 for an advisory it found',
+    async ({ expect, scratch }) => {
+      const report = JSON.stringify({ unchecked: [], vulnerabilities: [{ id: 'CVE-2026-0001' }] })
+      await Bun.write(join(scratch, 'audit.json'), report)
+      expect(await run(scratch, '', [], [0, 1, 0])).toMatchObject({ calls: [...TOOLS, BUN, ...CARGO], code: 0 })
+      expect(await Bun.file(join(scratch, 'calls.stdin')).text()).toBe(`${report}\n`)
+    })
+
+  it('fails without running audit.ts where mise audit exits 1 with an empty report, a tool that did not resolve',
+    async ({ expect, scratch }) => {
+      await Bun.write(join(scratch, 'audit.json'), JSON.stringify({ unchecked: [], vulnerabilities: [] }))
+      expect(await run(scratch, '', [], [0, 1, 0])).toMatchObject({ calls: TOOLS.slice(0, 2), code: 1 })
+    })
 
   it('passes --ignore for an advisory ID that is no GHSA ID without asking gh about it',
     async ({ expect, scratch }) =>
@@ -179,14 +189,17 @@ describe('findingsOf', () => {
 })
 
 scratched('exits 1 naming each finding the audit holds', async ({ scratch }) => {
-  const stdin = new Response(JSON.stringify({ unchecked: [{ tool: 'rust', version: '1.100.0' }], vulnerabilities: [] }))
+  const stdin = new Response(JSON.stringify({
+    unchecked       : [{ tool: 'rust', version: '1.100.0' }, { tool: 'zizmor', version: '1.33.1' }],
+    vulnerabilities : [{ aliases: [], fixed: [], id: 'CVE-2026-0001', summary: 'A flaw', tool: 'jq', version: '1.8.2' }]
+  }))
   const run   = await $`bun run ${join(ROOT, 'docs/.vitepress/tools/audit.ts')} < ${stdin}`
     .cwd(scratch)
-    .env({ ...process.env, AUDIT_IGNORE: '', AUDIT_UNCHECKED: '' })
+    .env({ ...process.env, AUDIT_IGNORE: 'CVE-2026-0001 A flaw', AUDIT_UNCHECKED: 'rust Not looked up' })
     .nothrow()
     .quiet()
   expect([run.exitCode, run.stderr.toString()]).toEqual([
     1,
-    `lock:audit found ${RUST}\n`
+    'lock:audit found zizmor@1.33.1 is a tool the audit cannot check, so list it in AUDIT_UNCHECKED beside its reason\n'
   ])
 })

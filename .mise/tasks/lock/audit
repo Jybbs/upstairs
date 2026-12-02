@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "advisories"
-#MISE description = "Fail on an advisory against a tool `.mise/config.toml` pins, or on a pinned tool the audit cannot check unless `AUDIT_UNCHECKED` names it, and on an advisory against a package `bun.lock` resolves, save one `AUDIT_IGNORE` lists that no release patches, on a listed advisory once a release patches it, or on an advisory, yanked crate, license, version, or source `rust/.cargo/deny.toml` denies for a crate `rust/Cargo.lock` resolves"
+#MISE description = "Fail on an advisory against a tool `.mise/config.toml` pins or a package `bun.lock` resolves, save one `AUDIT_IGNORE` lists that no release patches, on a listed advisory once a release patches it, on a pinned tool the audit cannot check unless `AUDIT_UNCHECKED` names it, or on an advisory, yanked crate, license, version, or source `rust/.cargo/deny.toml` denies for a crate `rust/Cargo.lock` resolves"
 
 patched=0
 while read -r id _; do
@@ -25,7 +25,7 @@ pinned=$(mise ls --current --json | jq -r --arg config "$(pwd -P)/.mise/config.t
   | select(.source.path == $config)
   | "\($tool)@\(.version)"
 ')
-audited=$(mise audit --json $pinned || true)
+audited=$(mise audit --json $pinned) || jq -e '.vulnerabilities | length > 0' <<< "$audited" > /dev/null
 bun run docs/.vitepress/tools/audit.ts <<< "$audited"
 
 bun audit "$@"

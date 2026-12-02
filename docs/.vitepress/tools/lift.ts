@@ -494,9 +494,9 @@ export class LiveRegistries implements Registries {
     const highest = Object.values<string>(tags).toSorted(semver.order).at(-1)
     const target  = current.includes('-') && highest ? highest : tags.latest
     if (semver.order(target, current) <= 0) return { newest: target, waiting: [] }
-    const { time } = JSON.parse(await fetched(`https://registry.npmjs.org/${name}`))
+    const { time, versions } = JSON.parse(await fetched(`https://registry.npmjs.org/${name}`))
     return released(name, Object.entries<string>(time).filter(([version]) =>
-      /^\d/.test(version) && semver.order(version, target) <= 0 && (current.includes('-') || !version.includes('-'))))
+      version in versions && semver.order(version, target) <= 0 && (current.includes('-') || !version.includes('-'))))
   }
 
   async tool(name: string) {
