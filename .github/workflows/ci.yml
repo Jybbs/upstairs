@@ -30,12 +30,8 @@ jobs:
           - { name: 🔐 Lockfiles,  task: lock:check,     tools: bun rust }
           - { name: 📋 Audit,      task: repo:audit,     tools: *bun }
           - { name: 🔦 Workflows,  task: repo:lint,      tools: zizmor }
-          - { name: ☂️ Coverage,   task: site:coverage,  tools: bun jq rust github:wasm-bindgen/wasm-bindgen }
-          - { name: ✂️ Knip,       task: site:cruft,     tools: &wasm bun rust github:wasm-bindgen/wasm-bindgen }
-          - { name: 🔗 Links,      task: site:links,     tools: bun github:EmbarkStudios/cargo-about lychee rust github:wasm-bindgen/wasm-bindgen }
+          - { name: 🏗️ Build,      task: "site:coverage ::: site:cruft ::: site:links ::: site:press ::: site:typecheck", tools: bun github:EmbarkStudios/cargo-about jq lychee rust github:wasm-bindgen/wasm-bindgen }
           - { name: ⚓ Oxlint,     task: site:lint,      tools: *bun }
-          - { name: 📰 Press,      task: site:press,     tools: bun github:EmbarkStudios/cargo-about rust github:wasm-bindgen/wasm-bindgen }
-          - { name: 🚩 Types,      task: site:typecheck, tools: *wasm }
 
     steps:
       - &checkout
@@ -53,7 +49,8 @@ jobs:
           TASK     : ${{ matrix.task }}
         run: |
           mkdir -p .cache/ci
-          mise run --report-file .cache/ci/report.json "$TASK"
+          read -ra tasks <<< "$TASK"
+          mise run --continue-on-error --report-file .cache/ci/report.json "${tasks[@]}"
 
       - name : Read the failed task
         id   : failed
@@ -66,11 +63,11 @@ jobs:
         run  : echo "::error title=Failed task::$FAILED"
 
       - name : Write the coverage figure the badge reads
-        if   : matrix.task == 'site:coverage'
+        if   : contains(matrix.task, 'site:coverage')
         run  : mise run gha:total -- .cache/coverage
 
       - name : Attach the coverage report
-        if   : matrix.task == 'site:coverage' && !cancelled()
+        if   : contains(matrix.task, 'site:coverage') && !cancelled()
         uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with : { name: coverage, path: .cache/coverage, retention-days: 14 }
 
