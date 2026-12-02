@@ -1,10 +1,12 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "advisories"
-#MISE description = "Fail on an advisory against a package `bun.lock` resolves, save one `AUDIT_IGNORE` lists that no release patches, on a listed advisory once a release patches it, or on an advisory, yanked crate, license, version, or source `rust/.cargo/deny.toml` denies for a crate `rust/Cargo.lock` resolves"
+#MISE description = "Fail on an advisory against a tool `.mise/config.toml` pins or a package `bun.lock` resolves, save one `AUDIT_IGNORE` lists that no release patches, on a listed advisory once a release patches it, a tool's only where `mise audit` names a fixed version, on a pinned tool the audit cannot check unless `AUDIT_UNCHECKED` names it, or on an advisory, yanked crate, license, version, or source `rust/.cargo/deny.toml` denies for a crate `rust/Cargo.lock` resolves"
 
 patched=0
 while read -r id _; do
   [[ -n "$id" ]] || continue
+  set -- "--ignore=$id" "$@"
+  [[ "$id" == GHSA-* ]] || continue
   fixes=$(gh api --jq '
     [.vulnerabilities[]
       | select(.first_patched_version)
@@ -15,9 +17,21 @@ while read -r id _; do
     echo "lock:audit found a release patching $id, so delete its line from AUDIT_IGNORE in .mise/config.toml and lift $fixes" >&2
     patched=1
   fi
-  set -- "--ignore=$id" "$@"
 done <<< "$AUDIT_IGNORE"
 ((patched == 0)) || exit 1
+
+pinned=$(mise ls --current --json | jq -r --arg config "$(pwd -P)/.mise/config.toml" '
+  to_entries[] | .key as $tool | .value[]
+  | select(.source.path == $config)
+  | "\($tool)@\(.version)"
+')
+reports=
+for tool in $pinned; do
+  report=$(mise audit --json "$tool") || jq -e '.vulnerabilities | length > 0' <<< "$report" > /dev/null
+  reports+=$report
+done
+audited=$(jq -s '{unchecked: map(.unchecked[]), vulnerabilities: map(.vulnerabilities[])}' <<< "$reports")
+bun run docs/.vitepress/tools/audit.ts <<< "$audited"
 
 bun audit "$@"
 cargo deny --locked --manifest-path rust/Cargo.toml check advisories bans sources

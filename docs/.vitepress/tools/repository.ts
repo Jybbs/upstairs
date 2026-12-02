@@ -195,6 +195,13 @@ const provisionsOf = (job: Job) => (job.steps ?? [])
 const rowsOf = (job: Job) => job.strategy?.matrix?.include ?? []
 
 /**
+ * The tasks a matrix row runs in one `mise run`, which its `task` separates
+ * with `:::` so each runs beside the others and a dependency they share runs
+ * once.
+ */
+export const tasksOf = (row: Row) => row.task?.split(/\s*:::\s*/) ?? []
+
+/**
  * The parse tree of `expr` without the source positions of its tokens, so two
  * trees read from text that differs only in its spacing compare equal.
  */
@@ -418,9 +425,10 @@ export class Repository {
         .filter(label => !lines.some(line => line.includes(`\`${label.name}\``)))
         .map(label => `${FILES.guide} lists no ${label.name} label`),
       ...this.rows
-        .filter(row => !lines.some(line =>
-          line.includes(`\`${row.name}\``) && line.includes(`\`mise run ${row.task}\``)))
-        .map(row => `${FILES.guide} lists no ${row.name} row running mise run ${row.task}`)
+        .flatMap(row => tasksOf(row).map(task => ({ name: row.name, task })))
+        .filter(({ name, task }) => !lines.some(line =>
+          line.includes(`\`${name}\``) && line.includes(`\`mise run ${task}\``)))
+        .map(({ name, task }) => `${FILES.guide} lists no ${name} row running mise run ${task}`)
     ]
   }
 
@@ -495,7 +503,7 @@ export class Repository {
   }
 
   private get sweepProblems(): string[] {
-    const tasks = this.rows.flatMap(row => row.task ?? [])
+    const tasks = this.rows.flatMap(tasksOf)
     return [
       ...tasks
         .filter(task => !this.sweep.includes(task))
@@ -512,7 +520,7 @@ export class Repository {
       .flatMap(({ job, path }) => [
         ...(job.steps ?? [])
           .flatMap(step => Array.from(step.run?.matchAll(TASK_RUN) ?? [], match => match[1])),
-        ...rowsOf(job).flatMap(row => row.task ?? [])
+        ...rowsOf(job).flatMap(tasksOf)
       ]
         .filter(task => !declared.has(task))
         .map(task => `${path} runs mise run ${task}, which .mise/tasks/ does not declare`)))]

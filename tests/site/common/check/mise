@@ -12,6 +12,15 @@ if [ "$1 $2 $3" = 'cache list --jq' ]; then
   exec jq --raw-output "$filter" "$STAND_IN_REMOTE/caches.json"
 fi
 (IFS=$(printf '\t'); printf '%s\n' "$*") >> "$STAND_IN_CALLS"
+if [ "$1 $2 $3" = 'ls --current --json' ] && [ -f "$STAND_IN_REMOTE/ls.json" ]; then
+  exec cat "$STAND_IN_REMOTE/ls.json"
+fi
+if [ "$1 $2" = 'audit --json' ] && [ -f "$STAND_IN_REMOTE/audit/$3.json" ]; then
+  cat "$STAND_IN_REMOTE/audit/$3.json"
+fi
+if [ "$1 $2" = 'run docs/.vitepress/tools/audit.ts' ]; then
+  cat > "$STAND_IN_CALLS.stdin"
+fi
 if [ "$1 $2 $3" = 'config get --file' ]; then
   exec awk -v name="${5##*.}" -v table="[${5%.*}]" '
     /^\[/ { inside = $0 == table; next }

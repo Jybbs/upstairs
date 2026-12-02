@@ -1,9 +1,10 @@
 import { join } from 'node:path'
 
-import { $ }                                     from 'bun'
-import { afterEach, describe, expect, test, vi } from 'vitest'
+import { $ }                                                 from 'bun'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import * as lift from '../../../docs/.vitepress/tools/lift.ts'
+import { ROOT }  from '../common/reads.ts'
 import { it }    from '../common/scratch.ts'
 
 const CHECKOUT                       = 'a'.repeat(40)
@@ -16,9 +17,10 @@ const FAILING                        = { 'crate:test': ['=1.0.230'], 'site:check
 const LIFTED                         = 'c'.repeat(40)
 const MISE                           = 'b'.repeat(40)
 const NEWEST: Record<string, string> = {
-  '@types/bun': '1.4.5', 'bun': '1.4.6', 'github:wasm-bindgen/wasm-bindgen': '0.2.132', 'katex': '0.19.2',
+  '@types/bun': '1.4.5', '@vitest/coverage-istanbul': '5.1.1', '@zag-js/dialog': '1.50.0', '@zag-js/tabs': '1.49.1',
+  'bun': '1.4.6', 'github:wasm-bindgen/wasm-bindgen': '0.2.132', 'katex': '0.19.2',
   'rust': '1.100.0', 'serde': '1.0.230', 'sgp4': '2.4.0', 'typescript': '7.0.2',
-  'vitepress': '2.0.0-alpha.21', 'wasm-bindgen': '0.2.131', 'zizmor': '1.31.9'
+  'vitepress': '2.0.0-alpha.21', 'vitest': '5.1.2', 'wasm-bindgen': '0.2.131', 'zizmor': '1.31.9'
 }
 const SEEDED = {
   '.github/actions/provision/action.yml': `runs:\n  steps:\n    - uses : jdx/mise-action@${MISE}\n`,
@@ -52,6 +54,11 @@ const SEEDED = {
  */
 const newest = async (name: string) => NEWEST[name]
 /**
+ * Reads the newest release `NEWEST` records for `name` as a release the
+ * window holds nothing back from.
+ */
+const released = async (name: string): Promise<lift.Released> => ({ newest: NEWEST[name], waiting: [] })
+/**
  * The registries a case reads in place of the live ones, where only
  * `github/codeql-action` and `jdx/mise-action` stand behind their newest
  * releases.
@@ -61,8 +68,8 @@ const REGISTRIES: lift.Registries = {
     ? { commits: { current: commit, newest: LIFTED }, current: 'v5.2.7', newest: 'v5.2.9' }
     : { commits: { current: commit, newest: commit }, current: 'v7.0.1', newest: 'v7.0.1' },
 
-  crate : newest,
-  pack  : newest,
+  crate : released,
+  pack  : released,
   tool  : newest
 }
 
@@ -144,6 +151,35 @@ describe.concurrent('lift', () => {
         mise     rust                              1.99.1   1.100.0"
       `))
 
+  it('lists beside the table each release the window holds back with the time it clears',
+    async ({ expect, scratch }) => {
+      const repo = await Repo.seeded(scratch)
+      const pack = async (name: string) => name === 'katex'
+        ? { newest: '0.19.1', waiting: [{ clears: '2026-12-04T10:00:00.000Z', version: '0.19.3' }] }
+        : released(name)
+      const text = await lift.lift([], repo.root, { ...REGISTRIES, pack }, repo.run)
+      expect(text.split('\n').slice(-3)).toEqual([
+        '',
+        'SOURCE  PIN    WAITING  CLEARS',
+        'bun     katex  0.19.3   2026-12-04T10:00:00.000Z'
+      ])
+      expect(text).not.toMatch(/katex +0\.19\.1 +0\.19\.\d/)
+    })
+
+  it('lists the held-back releases beneath the trial table under --try',
+    async ({ expect, scratch }) => {
+      const repo = await Repo.seeded(scratch)
+      const pack = async (name: string) => name === 'katex'
+        ? { newest: '0.19.1', waiting: [{ clears: '2026-12-04T10:00:00.000Z', version: '0.19.3' }] }
+        : released(name)
+      const text = await lift.lift(['--try'], repo.root, { ...REGISTRIES, pack }, repo.run)
+      expect(text.split('\n').slice(-3)).toEqual([
+        '',
+        'SOURCE  PIN    WAITING  CLEARS',
+        'bun     katex  0.19.3   2026-12-04T10:00:00.000Z'
+      ])
+    })
+
   it('records a hold, which holds the pin linked to the one named out of a trial',
     async ({ expect, scratch }) => {
       const repo  = await Repo.seeded(scratch)
@@ -175,6 +211,33 @@ describe.concurrent('lift', () => {
     expect(await repo.read('.mise/config.toml')).toContain('bun = "1.4.5"')
     expect(JSON.parse(await repo.read('package.json')).devDependencies['@types/bun']).toBe('1.4.5')
   })
+
+  it('lifts and holds each tied package set as one pin, at the lowest newest among its members',
+    async ({ expect, scratch }) => {
+      const repo     = await Repo.seeded(scratch)
+      const manifest = JSON.parse(SEEDED['package.json'])
+      await repo.commit({
+        'package.json': `${JSON.stringify({
+          ...manifest,
+          devDependencies: {
+            ...manifest.devDependencies,
+            '@vitest/coverage-istanbul': '5.1.0', '@zag-js/dialog': '1.49.0', '@zag-js/tabs': '1.49.0', 'vitest': '5.1.0'
+          }
+        }, null, 2)}\n`
+      })
+      const tied = (table: string) => table.split('\n').filter(row => /@zag-js|vitest/.test(row))
+      expect(tied(await repo.lift()).map(row => row.split(/\s{2,}/).slice(1))).toEqual([
+        ['@vitest/coverage-istanbul', '5.1.0', '5.1.1'], ['vitest', '5.1.0', '5.1.1'],
+        ['@zag-js/dialog', '1.49.0', '1.49.1'], ['@zag-js/tabs', '1.49.0', '1.49.1']
+      ])
+      expect(tied(await repo.lift('--hold', '@zag-js/tabs', 'Waits')).map(row => row.endsWith('Waits')))
+        .toEqual([false, false, true, true])
+      await Bun.write(join(scratch, lift.HOLDS), '')
+      await repo.lift('--write')
+      const pins = JSON.parse(await repo.read('package.json')).devDependencies
+      expect([pins['@zag-js/dialog'], pins['@zag-js/tabs'], pins.vitest, pins['@vitest/coverage-istanbul']])
+        .toEqual(['1.49.1', '1.49.1', '5.1.1', '5.1.1'])
+    })
 
   it('reads a hold recorded by an earlier run into the table', async ({ expect, scratch }) => {
     const repo = await Repo.seeded(scratch)
@@ -344,40 +407,105 @@ describe('Bench', () => {
 })
 
 describe('LiveRegistries', () => {
-  const answered = (body: string, status = 200) => {
-    const fetch = vi.fn(async () => new Response(body, { status }))
+  const NOW      = '2026-12-01T00:00:00Z'
+  const answered = (...bodies: string[]) => {
+    const fetch = vi.fn()
+    for (const body of bodies) fetch.mockResolvedValueOnce(new Response(body))
     vi.stubGlobal('fetch', fetch)
     return fetch
   }
-  const indexed = (releases: { vers: string, yanked: boolean }[]) =>
+  const indexed = (releases: { pubtime: string, vers: string, yanked: boolean }[]) =>
     answered(releases.map(release => JSON.stringify(release)).join('\n'))
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   test.each([
     ['a', '1/a'], ['ab', '2/ab'], ['abc', '3/a/abc'], ['Wasm-Bindgen', 'wa/sm/wasm-bindgen']
   ])('reads the newest stable unyanked release of %s from its index file', async (name, path) => {
     const fetch = indexed([
-      { vers: '0.2.130', yanked: false }, { vers: '0.2.132', yanked: true },
-      { vers: '0.2.131', yanked: false }, { vers: '0.3.0-rc.1', yanked: false }
+      { pubtime: '2026-11-01T00:00:00Z', vers: '0.2.130', yanked: false },
+      { pubtime: '2026-11-02T00:00:00Z', vers: '0.2.132', yanked: true },
+      { pubtime: '2026-11-03T00:00:00Z', vers: '0.2.131', yanked: false },
+      { pubtime: '2026-11-04T00:00:00Z', vers: '0.3.0-rc.1', yanked: false }
     ])
-    expect(await new lift.LiveRegistries('.').crate(name)).toBe('0.2.131')
+    expect(await new lift.LiveRegistries('.').crate(name)).toEqual({ newest: '0.2.131', waiting: [] })
     expect(fetch).toHaveBeenCalledWith(`https://index.crates.io/${path}`)
   })
 
+  test('takes a crate release published exactly one window ago', async () => {
+    indexed([
+      { pubtime: '2026-11-28T00:00:00Z', vers: '1.0.0', yanked: false },
+      { pubtime: '2026-11-28T00:00:01Z', vers: '1.0.1', yanked: false }
+    ])
+    expect(await new lift.LiveRegistries('.').crate('sgp4')).toEqual({
+      newest  : '1.0.0',
+      waiting : [{ clears: '2026-12-01T00:00:01.000Z', version: '1.0.1' }]
+    })
+  })
+
+  test('holds back each crate release younger than the window, naming when it clears', async () => {
+    indexed([
+      { pubtime: '2026-11-20T00:00:00Z', vers: '1.0.0', yanked: false },
+      { pubtime: '2026-11-29T00:00:01Z', vers: '1.0.1', yanked: false },
+      { pubtime: '2026-11-30T12:00:00Z', vers: '1.0.2', yanked: false }
+    ])
+    expect(await new lift.LiveRegistries('.').crate('sgp4')).toEqual({
+      newest  : '1.0.0',
+      waiting : [
+        { clears: '2026-12-02T00:00:01.000Z', version: '1.0.1' },
+        { clears: '2026-12-03T12:00:00.000Z', version: '1.0.2' }
+      ]
+    })
+  })
+
+  test('reads a package at its latest tag where that stands no further than the pin', async () => {
+    const fetch = answered(JSON.stringify({ latest: '1.6.4' }))
+    expect(await new lift.LiveRegistries('.').pack('vitepress', '1.6.4')).toEqual({ newest: '1.6.4', waiting: [] })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   test.each([
-    ['the latest tag for a stable pin', '2.0.0', '1.6.4'],
-    ['the highest tag for a prerelease pin', '2.0.0-alpha.20', '2.0.0-alpha.21']
+    ['the highest release the latest tag admits that is old enough, for a stable pin', '1.6.0', '1.6.2'],
+    ['the highest such release of any kind, for a prerelease pin', '2.0.0-alpha.20', '2.0.0-alpha.21']
   ])('reads %s', async (_, current, newest) => {
-    answered(JSON.stringify({ latest: '1.6.4', next: '2.0.0-alpha.21' }))
-    expect(await new lift.LiveRegistries('.').pack('vitepress', current)).toBe(newest)
+    answered(
+      JSON.stringify({ latest: '1.6.4', next: '2.0.0-alpha.22' }),
+      JSON.stringify({ time: {
+        'created'        : '2020-01-01T00:00:00Z',
+        '1.6.2'          : '2026-11-10T00:00:00Z',
+        '1.6.3'          : '2026-11-20T00:00:00Z',
+        '1.6.4-rc.1'     : '2026-11-22T00:00:00Z',
+        '1.6.4'          : '2026-11-30T00:00:00Z',
+        '1.6.5'          : '2026-11-01T00:00:00Z',
+        '2.0.0-alpha.21' : '2026-11-25T00:00:00Z',
+        '2.0.0-alpha.22' : '2026-11-30T00:00:00Z',
+        'modified'       : '2026-11-30T00:00:00Z'
+      }, versions: Object.fromEntries([
+        '1.6.2', '1.6.4-rc.1', '1.6.4', '1.6.5', '2.0.0-alpha.21', '2.0.0-alpha.22'
+      ].map(version => [version, {}])) })
+    )
+    const { newest: read, waiting } = await new lift.LiveRegistries('.').pack('vitepress', current)
+    expect(read).toBe(newest)
+    expect(waiting.map(({ version }) => version)).toEqual(current.includes('-') ? ['2.0.0-alpha.22'] : ['1.6.4'])
   })
 
   test('fails by name on a crate with no stable unyanked release', async () => {
-    indexed([{ vers: '0.3.0-rc.1', yanked: false }, { vers: '0.2.0', yanked: true }])
+    indexed([
+      { pubtime: '2026-11-01T00:00:00Z', vers: '0.3.0-rc.1', yanked: false },
+      { pubtime: '2026-11-02T00:00:00Z', vers: '0.2.0', yanked: true }
+    ])
     await expect(new lift.LiveRegistries('.').crate('sgp4')).rejects.toThrow('sgp4 has no stable release')
   })
 
   test('fails by the address and status a registry answers', async () => {
-    answered('', 404)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })))
     await expect(new lift.LiveRegistries('.').pack('missing', '1.0.0'))
       .rejects.toThrow('https://registry.npmjs.org/-/package/missing/dist-tags answered 404')
   })
@@ -400,4 +528,13 @@ describe('LiveRegistries', () => {
     expect(await registries.tool('rust')).toBe('1.100.0')
     await expect(registries.action('gone/away', CHECKOUT)).rejects.toThrow('failed with HTTP 404')
   })
+})
+
+test('sets the window in bunfig.toml and for Cargo to the span lift holds releases back', async () => {
+  const bunfig = Bun.TOML.parse(await Bun.file(join(ROOT, 'bunfig.toml')).text()) as
+    { install: { minimumReleaseAge: number } }
+  const mise   = Bun.TOML.parse(await Bun.file(join(ROOT, '.mise/config.toml')).text()) as
+    { env: Record<string, string> }
+  expect(bunfig.install.minimumReleaseAge).toBe(lift.WINDOW)
+  expect(mise.env.CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE).toBe(`${lift.WINDOW / 86_400} days`)
 })

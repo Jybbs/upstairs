@@ -18,8 +18,9 @@ interface Commits {
  * One line of a crate's file in the sparse index, trimmed to the fields read.
  */
 interface CrateRelease {
-  vers   : string
-  yanked : boolean
+  pubtime : string
+  vers    : string
+  yanked  : boolean
 }
 
 type Edit = (tree: string, pin: Pin) => Promise<void>
@@ -34,12 +35,22 @@ interface Ran {
 type Read = (root: string, registries: Registries) => Promise<Pin[]>
 
 /**
- * Reads the newest release of each pin a source declares.
+ * The newest release at least `WINDOW` old, beside each release past it that
+ * the window still holds back.
+ */
+export interface Released {
+  newest  : string
+  waiting : Waiting[]
+}
+
+/**
+ * Reads the newest release of each pin a source declares, a crate or a package
+ * only as far as the lockfile's window admits.
  */
 export interface Registries {
   action(repository: string, commit: string): Promise<{ commits: Commits, current: string, newest: string }>
-  crate(name: string): Promise<string>
-  pack(name: string, current: string): Promise<string>
+  crate(name: string): Promise<Released>
+  pack(name: string, current: string): Promise<Released>
   tool(name: string): Promise<string>
 }
 
@@ -52,6 +63,14 @@ type Requirement = string | { version: string }
 export type Run = (command: string[], cwd: string, env?: Record<string, string>) => Promise<Ran>
 
 type Source = keyof typeof MANIFESTS
+
+/**
+ * A release inside the window, with the time it leaves it.
+ */
+export interface Waiting {
+  clears  : string
+  version : string
+}
 
 /**
  * The checks a trial runs in its copy of the tree once every lockfile is
@@ -88,10 +107,13 @@ const EDITS = {
  */
 export const HOLDS = '.mise/holds.toml'
 /**
- * The pins two sources carry that move together, each set lifting to the
- * lowest of its members' newest versions and held whole where one member is.
+ * The sets of pins that move together, each set lifting to the lowest of its
+ * members' newest versions and held whole where one member is, joined by the
+ * `@zag-js` packages `Pins.read` finds in `package.json`.
  */
-const LINKS = [['github:wasm-bindgen/wasm-bindgen', 'wasm-bindgen'], ['bun', '@types/bun']]
+const LINKS = [
+  ['github:wasm-bindgen/wasm-bindgen', 'wasm-bindgen'], ['bun', '@types/bun'], ['vitest', '@vitest/coverage-istanbul']
+]
 const MANIFESTS = {
   actions : ['.github/workflows/*.yml', '.github/actions/*/action.yml'],
   bun     : 'package.json',
@@ -100,6 +122,12 @@ const MANIFESTS = {
 }
 const PACKAGE_KEYS = ['dependencies', 'devDependencies', 'overrides'] as const
 const PREPARE      = [['mise', 'lock'], ['mise', 'install'], ['mise', 'run', 'lock:sync']]
+/**
+ * The seconds a crate or package release must stand before a lockfile takes
+ * it, which `bunfig.toml` and `CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE` in
+ * `.mise/config.toml` each set to the same span.
+ */
+export const WINDOW = 259_200
 /**
  * The reader listing every pin a source declares beside its newest release.
  */
@@ -118,15 +146,19 @@ const READERS = {
   bun: async (root, registries) => {
     const manifest = await Bun.file(join(root, MANIFESTS.bun)).json()
     const pins     = new Map(PACKAGE_KEYS.flatMap(key => Object.entries<string>(manifest[key] ?? {})))
-    return Promise.all([...pins].map(async ([name, current]) =>
-      new Pin('bun', name, current, await registries.pack(name, current))))
+    return Promise.all([...pins].map(async ([name, current]) => {
+      const { newest, waiting } = await registries.pack(name, current)
+      return new Pin('bun', name, current, newest, undefined, waiting)
+    }))
   },
 
   cargo: async (root, registries) => {
     const manifest = await tomlOf<CargoManifest>(root, MANIFESTS.cargo)
     const pins     = Object.entries({ ...manifest.dependencies, ...manifest['dev-dependencies'] })
-    return Promise.all(pins.map(async ([name, requirement]) =>
-      new Pin('cargo', name, versionOf(requirement).replace(/^=/, ''), await registries.crate(name))))
+    return Promise.all(pins.map(async ([name, requirement]) => {
+      const { newest, waiting } = await registries.crate(name)
+      return new Pin('cargo', name, versionOf(requirement).replace(/^=/, ''), newest, undefined, waiting)
+    }))
   },
 
   mise: async (root, registries) => {
@@ -183,24 +215,60 @@ const pathsOf = async (root: string, patterns: string[]) =>
   (await Array.fromAsync(glob(patterns, { cwd: root }))).toSorted().map(path => join(root, path))
 
 /**
+ * Pads each cell of `rows` to its column's width, trimming each line's end.
+ */
+const gridOf = (rows: string[][]) => {
+  const widths = rows[0].map((_, column) => Math.max(...rows.map(row => row[column].length)))
+  return rows
+    .map(row => row.map((cell, column) => cell.padEnd(widths[column])).join('  ').trimEnd())
+    .join('\n')
+}
+
+/**
+ * Lists below `table` each release a window holds back from a pin, with the
+ * time it clears, nothing where none waits.
+ */
+const pendingOf = (table: string, pins: Pin[]) => {
+  const rows = pins
+    .toSorted((one, other) => `${one.source} ${one.name}`.localeCompare(`${other.source} ${other.name}`))
+    .flatMap(pin => pin.waiting.map(({ clears, version }) => [pin.source, pin.name, version, clears]))
+  return rows.length ? `${table}\n\n${gridOf([['SOURCE', 'PIN', 'WAITING', 'CLEARS'], ...rows])}` : table
+}
+
+/**
  * Lays `lifts` out as one table naming each pin's source, current version,
  * newest version, and hold, adding the result of each lift's trial, or `held`,
  * where `results` is given.
  */
 const tableOf = (lifts: Lift[], results?: Map<Lift, string[]>) => {
-  const trial  = (lift: Lift, failures = results?.get(lift) ?? []) => lift.held
+  const trial = (lift: Lift, failures = results?.get(lift) ?? []) => lift.held
     ? 'held'
     : failures.length ? `fails ${failures.join(', ')}` : 'passes'
-  const rows   = [
+  return gridOf([
     ['SOURCE', 'PIN', 'CURRENT', 'NEWEST', 'HOLD', ...results ? ['TRIAL'] : []],
     ...lifts.flatMap(lift => lift.pins.map(pin => [
       pin.source, pin.name, pin.current, pin.newest, lift.hold ?? '', ...results ? [trial(lift)] : []
     ]))
-  ]
-  const widths = rows[0].map((_, column) => Math.max(...rows.map(row => row[column].length)))
-  return rows
-    .map(row => row.map((cell, column) => cell.padEnd(widths[column])).join('  ').trimEnd())
-    .join('\n')
+  ])
+}
+
+/**
+ * Splits a package's `[version, published]` pairs at `WINDOW` ago into the
+ * highest version published before then and each higher version held back
+ * with the time it clears, failing where none stands old enough.
+ */
+const released = (name: string, versions: string[][]): Released => {
+  const cleared = (published: string) => new Date(Date.parse(published) + WINDOW * 1000)
+  const sorted  = versions
+    .toSorted(([one], [other]) => semver.order(one, other))
+  const open    = sorted.filter(([, published]) => cleared(published) <= new Date())
+  const newest  = open.at(-1)?.[0]
+  if (newest === undefined) throw new Error(`${name} has no release older than the window`)
+  return {
+    newest,
+    waiting: sorted.filter(([version]) => semver.order(version, newest) > 0)
+      .map(([version, published]) => ({ clears: cleared(published).toISOString(), version }))
+  }
 }
 
 const tomlOf = async <T>(root: string, path: string) =>
@@ -246,9 +314,9 @@ export const lift = async (
   const pins  = values.hold === undefined ? read : await read.hold(root, values.hold, positionals.join(' '))
   const lifts = pins.lifts
   const tried = lifts.filter(lift => !lift.held)
-  if (!trying || !tried.length) return tableOf(lifts)
+  if (!trying || !tried.length) return pendingOf(tableOf(lifts), pins.pins)
   await using scratch = await mkdtempDisposable(join(tmpdir(), 'upstairs-lift-'))
-  return tableOf(lifts, await new Bench(root, scratch.path, run).results(tried, values.write))
+  return pendingOf(tableOf(lifts, await new Bench(root, scratch.path, run).results(tried, values.write)), pins.pins)
 }
 
 /**
@@ -366,7 +434,8 @@ export class Bench {
 
 /**
  * One move a lift makes, meaning a pin behind its newest release together with
- * each pin `LINKS` ties to it, and the reason a hold keeps them in place.
+ * each pin `LINKS` and the `@zag-js` packages of `package.json` tie to it, and
+ * the reason a hold keeps them in place.
  */
 class Lift {
   constructor(readonly pins: Pin[], readonly hold?: string) {}
@@ -399,8 +468,9 @@ export class LiveRegistries implements Registries {
   }
 
   /**
-   * The highest release of the crate that is neither yanked nor a prerelease,
-   * read from its file in the sparse index, whose path follows
+   * The highest release of the crate that is neither yanked nor a prerelease
+   * and at least `WINDOW` old, with each later one the window holds back,
+   * read from the crate's file in the sparse index, whose path follows
    * https://doc.rust-lang.org/cargo/reference/registry-index.html#index-files.
    */
   async crate(name: string) {
@@ -410,23 +480,25 @@ export class LiveRegistries implements Registries {
       : `${lower.slice(0, 2)}/${lower.slice(2, 4)}`
     const text     = await fetched(`https://index.crates.io/${prefix}/${lower}`)
     const releases = text.split('\n').filter(Boolean).map(line => JSON.parse(line) as CrateRelease)
-    const newest   = releases
-      .filter(release => !release.yanked && !release.vers.includes('-'))
-      .map(release => release.vers)
-      .toSorted(semver.order)
-      .at(-1)
-    if (newest === undefined) throw new Error(`${name} has no stable release on crates.io`)
-    return newest
+    const stable   = releases.filter(release => !release.yanked && !release.vers.includes('-'))
+    if (!stable.length) throw new Error(`${name} has no stable release`)
+    return released(name, stable.map(release => [release.vers, release.pubtime]))
   }
 
   /**
-   * The package's `latest` dist-tag, or for a prerelease pin the highest
-   * version any dist-tag names.
+   * The package's release at least `WINDOW` old that stands highest at or
+   * below its `latest` dist-tag, or for a prerelease pin the highest version
+   * any dist-tag names, with each later one the window holds back, reading
+   * the full document only where a tag stands past `current`.
    */
   async pack(name: string, current: string) {
     const tags    = JSON.parse(await fetched(`https://registry.npmjs.org/-/package/${name}/dist-tags`))
     const highest = Object.values<string>(tags).toSorted(semver.order).at(-1)
-    return current.includes('-') && highest ? highest : tags.latest
+    const target  = current.includes('-') && highest ? highest : tags.latest
+    if (semver.order(target, current) <= 0) return { newest: target, waiting: [] }
+    const { time, versions } = JSON.parse(await fetched(`https://registry.npmjs.org/${name}`))
+    return released(name, Object.entries<string>(time).filter(([version]) =>
+      version in versions && semver.order(version, target) <= 0 && (current.includes('-') || !version.includes('-'))))
   }
 
   async tool(name: string) {
@@ -449,7 +521,8 @@ class Pin {
     readonly name     : string,
     readonly current  : string,
     readonly newest   : string,
-    readonly commits? : Commits
+    readonly commits? : Commits,
+    readonly waiting  : Waiting[] = []
   ) {}
 
   /**
@@ -466,7 +539,7 @@ class Pin {
    * The same pin with `version` as its newest release.
    */
   at(version: string): Pin {
-    return new Pin(this.source, this.name, this.current, version, this.commits)
+    return new Pin(this.source, this.name, this.current, version, this.commits, this.waiting)
   }
 
   /**
@@ -494,7 +567,9 @@ class Pins {
    */
   static async read(root: string, registries: Registries): Promise<Pins> {
     const pins = await Promise.all(Object.values(READERS).map(read => read(root, registries)))
-    return new Pins(pins.flat(), await holdsOf(root))
+    const all  = pins.flat()
+    const zag  = all.filter(pin => pin.source === 'bun' && pin.name.startsWith('@zag-js/'))
+    return new Pins(all, await holdsOf(root), [...LINKS, zag.map(pin => pin.name)])
   }
 
   /**
