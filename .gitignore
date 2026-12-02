@@ -5,4 +5,4 @@ dist/
 node_modules/
 docs/public/catalog.bin
 rust/pkg/
-rust/target/
+rust/target
