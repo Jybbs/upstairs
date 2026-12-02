@@ -91,7 +91,7 @@ describe('Repository', () => {
   it('reads the gate the ruleset requires and one row per check', () => {
     expect(base.gates).toEqual(['📓 Logbook'])
     expect(base.problems).toEqual([])
-    expect(base.rows.map(row => row.task).sort()).toEqual([...base.sweep].sort())
+    expect(base.rows.flatMap(repository.tasksOf).sort()).toEqual([...base.sweep].sort())
   })
 
   it('reads the labels of each issue template, a Markdown one from its frontmatter', () =>
@@ -161,12 +161,21 @@ describe('Repository', () => {
       { strategy: { matrix: { include: [{ name: 'a', task: 'site:test', tools: 'bun' }] } } }
     ],
     [
+      'runs each task its matrix row separates with a triple colon',
+      { strategy: { matrix: { include: [{ name: 'a', task: 'site:test ::: site:lint', tools: 'bun' }] } } }
+    ],
+    [
       'installs tools it restores no cache for',
       { steps: [{ uses: PROVISION, with: { cache: 'false', tools: 'bun lychee' } }] }
     ],
     [
       'restores tools a Warm row saves',
-      { steps: [{ uses: PROVISION, with: { tools: 'bun rust github:wasm-bindgen/wasm-bindgen' } }] }
+      {
+        steps: [{
+          uses : PROVISION,
+          with : { tools: 'bun github:EmbarkStudios/cargo-about lychee rust github:wasm-bindgen/wasm-bindgen' }
+        }]
+      }
     ]
   ])('reports nothing for a job that %s', (_, added) =>
     expect(variant(job(added)).problems).toEqual(base.problems))
@@ -206,7 +215,7 @@ describe('Repository', () => {
       .toContain(`${DRAFT} runs 🏷️ Cut under no condition rather than ${MAIN}`)
   })
 
-  it.each<[string, Change, string]>([
+  it.each<[string, Change, string | string[]]>([
     [
       'a label carrying an extra key',
       relabel({ extra: 1 }, 0),
@@ -268,7 +277,7 @@ describe('Repository', () => {
     [
       'a guide leaving a row out',
       ({ guide }) => ({ guide: guide.replace('`mise run site:press`', '') }),
-      '.github/CONTRIBUTING.md lists no 📰 Press row running mise run site:press'
+      '.github/CONTRIBUTING.md lists no 🏗️ Build row running mise run site:press'
     ],
     [
       'a label in two release categories',
@@ -277,8 +286,10 @@ describe('Repository', () => {
     ],
     [
       'a guide naming a row by another name',
-      ({ guide }) => ({ guide: guide.replace('`📰 Press`', '`📰 Pressed`') }),
-      '.github/CONTRIBUTING.md lists no 📰 Press row running mise run site:press'
+      ({ guide }) => ({ guide: guide.replace('`🏗️ Build`', '`🏗️ Built`') }),
+      [
+        'site:coverage', 'site:cruft', 'site:links', 'site:press', 'site:typecheck'
+      ].map(task => `.github/CONTRIBUTING.md lists no 🏗️ Build row running mise run ${task}`)
     ],
     [
       'a sweep missing a row',
@@ -339,6 +350,13 @@ describe('Repository', () => {
       'a matrix row whose unquoted name splits at a comma into a key of its own',
       job({ strategy: { matrix: { include: [SPLIT_ROW] } } }),
       'added.yml holds a matrix row with the key Rust, which is not name, task, or tools'
+    ],
+    [
+      'a matrix row running one task of several that .mise/tasks/ does not declare',
+      job({
+        strategy: { matrix: { include: [{ name: 'a', task: 'site:test ::: site:tset', tools: 'bun' }] } }
+      }),
+      'added.yml runs mise run site:tset, which .mise/tasks/ does not declare'
     ],
     [
       'a key two matrix rows share once',
@@ -521,7 +539,8 @@ describe('Repository', () => {
       '.github/settings.toml leaves immutable-releases off'
     ]
   ])('reports %s', (_, change, problem) =>
-    expect(variant(change).problems.filter(found => !base.problems.includes(found))).toEqual([problem]))
+    expect(variant(change).problems.filter(found => !base.problems.includes(found)))
+      .toEqual([problem].flat()))
 })
 
 describe('parseFile', () => {
