@@ -167,6 +167,11 @@ describe('Repository', () => {
     }
   )
 
+  it('reports no mbx cache for a matrix expression in a job with no matrix', () =>
+    expect(variant(job({
+      steps: [{ uses: PROVISION, with: { mbx: "${{ matrix.name == 'a' }}", tools: 'bun' } }]
+    })).problems.filter(found => !base.problems.includes(found))).toEqual([]))
+
   it.each<[string, Job]>([
     ['runs a task by its alias', { steps: [{ run: 'mise run declarations' }] }],
     ['passes a flag and its value before the task', { steps: [{ run: 'mise run --jobs 4 site:test' }] }],
@@ -440,6 +445,16 @@ describe('Repository', () => {
     [
       'a job outside the named ones restoring the cache',
       job({ steps: [{ uses: PROVISION, with: { mbx: 'true', tools: 'bun' } }] }),
+      'added.yml restores the mbx cache in added, a job that may not'
+    ],
+    [
+      'a job restoring the cache in two provision steps once',
+      job({ steps: Array(2).fill({ uses: PROVISION, with: { mbx: 'true', tools: 'bun' } }) }),
+      'added.yml restores the mbx cache in added, a job that may not'
+    ],
+    [
+      'a job passing the mbx input as a YAML boolean',
+      job({ steps: [{ uses: PROVISION, with: { mbx: true as unknown as string, tools: 'bun' } }] }),
       'added.yml restores the mbx cache in added, a job that may not'
     ],
     [

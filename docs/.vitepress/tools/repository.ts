@@ -3,9 +3,9 @@ import { basename, dirname, extname, join } from 'node:path'
 import { isDeepStrictEqual }                from 'node:util'
 
 import { data, Evaluator, Lexer, Parser } from '@actions/expressions'
-import { Logical }             from '@actions/expressions/ast'
-import { TokenType }           from '@actions/expressions/lexer'
-import { differenceEuclidean } from 'culori'
+import { Logical }                          from '@actions/expressions/ast'
+import { TokenType }                        from '@actions/expressions/lexer'
+import { differenceEuclidean }              from 'culori'
 
 interface Category {
   labels : string[]
@@ -213,7 +213,7 @@ const restoresMbx = (mbx: unknown, row?: Row) => {
   const text = String(mbx ?? 'false')
   return (EXPRESSION.test(text)
     ? new Evaluator(
-      conditionOf(text, ['matrix']), JSON.parse(JSON.stringify({ matrix: row }), data.reviver) as data.Dictionary
+      conditionOf(text, ['matrix']), JSON.parse(JSON.stringify({ matrix: row ?? {} }), data.reviver) as data.Dictionary
     ).evaluate().coerceString()
     : text) === 'true'
 }
@@ -346,9 +346,9 @@ export class Repository {
     return [
       ...this.aliasProblems, ...this.categoryProblems, ...this.draftProblems, ...this.endingProblems,
       ...this.gateProblems, ...this.guardProblems, ...this.guideProblems, ...this.labelProblems,
-      ...this.mbxProblems, ...this.packageProblems, ...this.pinProblems, ...this.rowProblems, ...this.sweepProblems,
-      ...this.taskProblems, ...this.templateProblems, ...this.toggleProblems, ...this.toolProblems,
-      ...this.triggerProblems
+      ...this.mbxProblems, ...this.packageProblems, ...this.pinProblems, ...this.rowProblems,
+      ...this.sweepProblems, ...this.taskProblems, ...this.templateProblems, ...this.toggleProblems,
+      ...this.toolProblems, ...this.triggerProblems
     ]
   }
 
