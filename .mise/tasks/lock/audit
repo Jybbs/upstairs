@@ -27,7 +27,7 @@ pinned=$(mise ls --current --json | jq -r --arg config "$(pwd -P)/.mise/config.t
 ')
 audit_of() {
   local report
-  report=$(mise audit --json "$1") ||
+  report=$(mise "${@:2}" audit --json "$1") ||
     jq -e '.vulnerabilities | length > 0' <<< "$report" > /dev/null ||
     return
   printf '%s' "$report"
@@ -40,7 +40,7 @@ done
 audited=$(jq -s '{unchecked: map(.unchecked[]), vulnerabilities: map(.vulnerabilities[])}' <<< "$reports")
 
 listed=$(jq -r --arg ignore "$AUDIT_IGNORE" '
-  ($ignore | split("\n") | map(split(" ")[0])) as $names
+  ($ignore | split("\n") | map(split("\\s"; null)[0])) as $names
   | [.vulnerabilities[]
       | select([.id, .aliases[]] | any(. as $name | $names | index($name)))
       | .tool]
@@ -49,7 +49,7 @@ listed=$(jq -r --arg ignore "$AUDIT_IGNORE" '
 newest=
 for tool in $listed; do
   version=$(mise latest "$tool")
-  newest+=$(audit_of "$tool@$version" | jq -c \
+  newest+=$(audit_of "$tool@$version" -C / | jq -c \
     --arg tool "$tool" \
     --arg version "$version" \
     '{ids: [.vulnerabilities[] | .id, .aliases[]], tool: $tool, version: $version}')

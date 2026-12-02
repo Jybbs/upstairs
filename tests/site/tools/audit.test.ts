@@ -128,7 +128,7 @@ describe.concurrent('lock:audit', () => {
       const found = { aliases: ['GHSA-aaaa-aaaa-aaaa'], fixed: [], id: 'CVE-2026-0001', summary: 'A flaw', tool: 'jq', version: '1.8.2' }
       const audit = (vulnerabilities: object[]) => JSON.stringify({ unchecked: [], vulnerabilities })
       await Bun.write(join(scratch, 'audit/jq@1.8.2.json'), audit([found]))
-      await Bun.write(join(scratch, 'audit/jq@1.9.0.json'), audit([{ ...found, aliases: [], id: 'CVE-2026-0002' }]))
+      await Bun.write(join(scratch, 'audit/outside/jq@1.9.0.json'), audit([{ ...found, aliases: [], id: 'CVE-2026-0002' }]))
       await Bun.write(join(scratch, 'audit/node@1.8.2.json'), audit([]))
       await Bun.write(join(scratch, 'latest/jq'), '1.9.0\n')
       expect(await run(scratch, 'CVE-2026-0001 A flaw', [], [0, 1, 0, 0, 1, 0])).toMatchObject({
@@ -137,7 +137,7 @@ describe.concurrent('lock:audit', () => {
           ['audit', '--json', 'jq@1.8.2'],
           ['audit', '--json', 'node@1.8.2'],
           ['latest', 'jq'],
-          ['audit', '--json', 'jq@1.9.0'],
+          ['-C', '/', 'audit', '--json', 'jq@1.9.0'],
           TOOLS[1],
           [...BUN, '--ignore=CVE-2026-0001'],
           ...CARGO

@@ -21,6 +21,9 @@ fi
 if [ "$1 $2" = 'audit --json' ] && [ -f "$STAND_IN_REMOTE/audit/$3.json" ]; then
   cat "$STAND_IN_REMOTE/audit/$3.json"
 fi
+if [ "$1 $2 $3 $4" = '-C / audit --json' ] && [ -f "$STAND_IN_REMOTE/audit/outside/$5.json" ]; then
+  cat "$STAND_IN_REMOTE/audit/outside/$5.json"
+fi
 if [ "$1 $2" = 'run docs/.vitepress/tools/audit.ts' ]; then
   cat > "$STAND_IN_CALLS.stdin"
 fi
