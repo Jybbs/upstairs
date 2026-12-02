@@ -37,18 +37,19 @@ The [map](https://upstairs.fyi/) itself is the site's home page, and [CONTRIBUTI
 
 ## ⌨️ Quickstart
 
-[mise](https://mise.jdx.dev/) installs every tool `.mise/config.toml` pins, so once [mise itself is installed](https://mise.jdx.dev/getting-started.html), these commands clone the repository, install its tools and packages, download the catalog, and serve the site locally:
+[mise](https://mise.jdx.dev/) installs every tool `.mise/config.toml` pins, so once [mise itself is installed](https://mise.jdx.dev/getting-started.html), these commands clone the repository, install its tools and packages, save a Space-Track login, download the catalog, and serve the site locally:
 
 ```bash
 git clone https://github.com/Jybbs/upstairs.git
 mise trust upstairs
 mise -C upstairs install
 cd upstairs
+mise run catalog:login
 mise run catalog
 mise serve
 ```
 
-`mise run catalog` reads the Space-Track login that `mise run catalog:login` saves, as [The Catalog Service](CONTRIBUTING.md#the-catalog-service) in CONTRIBUTING.md sets out.
+`mise run catalog:login` prompts for the username and password of a Space-Track account, which Space-Track approves before it can log in, so [The Catalog Service](CONTRIBUTING.md#the-catalog-service) in CONTRIBUTING.md says how to register one first, and `mise run catalog` stops with no login saved.
 
 ---
 

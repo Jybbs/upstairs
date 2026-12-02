@@ -24,12 +24,12 @@ The search at the foot of the readout finds a place or a satellite by name, and 
 </template>
 <template #strip>
 
-The strip covers the hour from five minutes before the present, with a pin at the highest point of each pass that rises or sets inside the window. Drag along it, or use the arrow and page keys on it, to move through the window and pause the time there, and its round button runs the hour at {{ lapse }} times real speed.
+The strip covers the hour from five minutes before the present, with a ridge for each pass in the list that rises or sets inside the window. Drag along it, or use the arrow and page keys on it, to move through the window and pause the time there, and its round button runs the rest of the hour at {{ lapse }} times real speed.
 
 </template>
 <template #list>
 
-The list holds every pass each satellite makes in the window, so one rising twice takes two rows. Each row gives the time of its highest point, its name, which way it crosses, and how high it climbs, and choosing a row moves the time to that highest point and describes the satellite above the list.
+The list holds the passes each satellite makes in the window, so one rising twice takes two rows, up to the first 200 by highest point. Each row gives the time of its highest point, its name, which way it crosses, and how high it climbs, and choosing a row moves the time to that highest point and describes the satellite above the list.
 
 </template>
 </GuideFigures>
@@ -60,7 +60,7 @@ While the passes are still being traced, a line in the tally's place shows how f
 
 ### A Chosen Pass
 
-Pointing at a pin in the strip, or pressing a satellite, a pin, or a row, turns the readout into that pass. It gives the pass's kind and the way it crosses, how far away the satellite is now and at its nearest, how high it peaks and stands now, the hours it is up, and its own sky with the compass point it stands at. A chosen pass also shows on the card above the list, with its row marked by a bar in its kind's color and its ridge in the strip filled in that color, and where the satellite stands past the edge of the map or under a panel, an arrow at the edge points toward it. Escape, the close control at the corner of the readout, or a press on the empty map lets it go.
+Pointing at or pressing a ridge in the strip, or pressing a satellite or a row, turns the readout into that pass. It gives the pass's kind and the way it crosses, how far away the satellite is now and at its nearest, how high it peaks and stands now, the hours it is up, and its own sky with the compass point it stands at. A chosen pass also shows on the card above the list, with its row marked by a bar in its kind's color and its ridge in the strip filled in that color, and where the satellite stands past the edge of the map or under a panel, an arrow at the edge points toward it. Escape, the close control at the corner of the readout, or a press on the empty map lets it go.
 
 ## Choosing the Spot
 
@@ -70,11 +70,11 @@ Pressing the place the readout names opens the spot chooser, where the map slide
 
 ## The Time Strip
 
-Each pin stands above the line for a northbound pass and below it for a southbound one, longer the higher it climbs. The round button, pressed again while the hour runs, returns the time to the present. Where the device asks for reduced motion, the time holds still instead, the round button moves it five minutes on, and the tag beside the count says how far the time stands from the present and returns it to the present when pressed. Once the present passes the end of the window while the time follows it, the window opens again five minutes before the present.
+Each pass draws a ridge above the line, peaking higher the higher the pass climbs, with a lower ridge in front of a higher one. Pointing at a ridge raises it and names it on a tip, a press chooses it, and the up and down arrows raise the next ridge to peak later or earlier, which Enter chooses. The left and right arrows move the time a minute and the Page keys ten. The round button, pressed while the time is paused or the hour runs, returns the time to the present. Where the device asks for reduced motion, the time holds still instead, the round button moves it five minutes on, and the tag beside the count says how far the time stands from the present and returns it to the present when pressed. Once the present passes the end of the window while the time follows it, the window opens again five minutes before the present.
 
 ## The Pass List
 
-List, among the filters, switches the list between the passes crossing the map as it is framed and those anywhere in the sky over the spot. Beside the map, the list opens on the next pass to reach its highest point, a line at its foot says when more rows wait below, and the rail between the map and the column folds the column away and opens it again.
+List, among the filters, switches the list between the passes crossing the map as it is framed and those anywhere in the sky over the spot. Beside the map, the list opens on the next pass to reach its highest point, a line over its foot says the list runs on below while rows remain to scroll to, a line after its last row gives how many passes past the 200th it leaves out, so raising At least, or zooming the map in while the list follows the map, narrows the list and the strip, and the rail between the map and the column folds the column away and opens it again.
 
 ## The Filters
 
