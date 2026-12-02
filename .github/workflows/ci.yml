@@ -24,7 +24,7 @@ jobs:
       matrix:
         include:
           - { name: 🎒 Bundle,     task: catalog:bundle, tools: &bun bun }
-          - { name: 📎 Clippy,     task: crate:lint,     tools: &rust rust mr-boxington }
+          - { name: 📎 Clippy,     task: crate:lint,     tools: &rust "mr-boxington rust" }
           - { name: 🪚 Suite,      task: crate:test,     tools: *rust }
           - { name: 🩺 Advisories, task: lock:audit,     tools: bun cargo-deny mr-boxington rust }
           - { name: 🔐 Lockfiles,  task: lock:check,     tools: bun mr-boxington rust }
@@ -41,7 +41,7 @@ jobs:
 
       - name : Provision
         uses : $/.github/actions/provision
-        with : { mbx: "${{ contains(fromJSON('["📎 Clippy","🪚 Suite","🏗️ Build"]'), matrix.name) }}", tools: "${{ matrix.tools }}" }
+        with : { mbx: "${{ matrix.task == 'crate:lint' || matrix.task == 'crate:test' || startsWith(matrix.task, 'site:coverage') }}", tools: "${{ matrix.tools }}" }
 
       - name : Run ${{ matrix.task }}
         env:

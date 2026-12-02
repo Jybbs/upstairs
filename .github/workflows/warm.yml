@@ -58,7 +58,7 @@ jobs:
         with : { mbx: 'true', save: 'true', tools: "mr-boxington rust github:wasm-bindgen/wasm-bindgen" }
 
       - name : Compile the crate through each task CI runs
-        run  : mise run crate:lint ::: crate:test ::: crate:compile
+        run  : "mise run crate:lint ::: crate:test ::: crate:compile"
 
   prune:
     name            : 🧹 Prune

@@ -20,7 +20,7 @@ const SOURCES  = ['rust/Cargo.lock', 'rust/Cargo.toml', 'rust/src/lib.rs', 'rust
 /**
  * A project in a scratch folder holding the repository's mise config and the
  * task files a case names, run through the real `mise` where the stand-ins
- * answer `cargo` and `wasm-bindgen`.
+ * answer `mbx` and `wasm-bindgen`.
  */
 class Project {
   private constructor(readonly root: string) {}

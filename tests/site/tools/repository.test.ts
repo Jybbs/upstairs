@@ -173,7 +173,7 @@ describe('Repository', () => {
       {
         steps: [{
           uses : PROVISION,
-          with : { tools: 'bun github:EmbarkStudios/cargo-about lychee rust github:wasm-bindgen/wasm-bindgen' }
+          with : { tools: 'bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen' }
         }]
       }
     ]
