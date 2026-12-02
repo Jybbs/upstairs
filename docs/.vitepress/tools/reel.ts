@@ -76,7 +76,7 @@ const SCHEMES_SHOWN = { day: 'light', night: 'dark' } as const satisfies Record<
  * layers, and moves have finished, and which Playwright's own polling reads
  * under the faked page clock.
  */
-const idle = (page: Page) =>
+const idle = (page: Pick<Page, 'waitForFunction'>) =>
   page.waitForFunction(() => document.querySelector('[data-map]')?.getAttribute('data-idle') === 'true',
     null)
 
@@ -86,9 +86,9 @@ const idle = (page: Page) =>
  * release drains every recorded move, leaves fewer than the two entries the
  * velocity needs, and so starts no inertia.
  */
-const INERTIA_MS = 200
+export const INERTIA_MS = 200
 
-const drag = async (page: Page, reel: typeof REEL) => {
+export const drag = async (page: Pick<Page, 'clock' | 'mouse' | 'waitForFunction'>, reel = REEL) => {
   const { height, width } = reel.viewport
   await page.mouse.move(width / 2, height / 2)
   await page.mouse.down()
