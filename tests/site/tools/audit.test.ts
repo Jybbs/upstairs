@@ -131,7 +131,7 @@ describe.concurrent('lock:audit', () => {
       await Bun.write(join(scratch, 'audit/outside/jq@1.9.0.json'), audit([{ ...found, aliases: [], id: 'CVE-2026-0002' }]))
       await Bun.write(join(scratch, 'audit/node@1.8.2.json'), audit([]))
       await Bun.write(join(scratch, 'latest/jq'), '1.9.0\n')
-      expect(await run(scratch, 'CVE-2026-0001 A flaw', [], [0, 1, 0, 0, 1, 0])).toMatchObject({
+      expect(await run(scratch, 'CVE-2026-0001\tA flaw', [], [0, 1, 0, 0, 1, 0])).toMatchObject({
         calls: [
           TOOLS[0],
           ['audit', '--json', 'jq@1.8.2'],
