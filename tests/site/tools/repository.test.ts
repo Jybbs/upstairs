@@ -1,4 +1,4 @@
-import { basename, join } from 'node:path'
+import { basename, join, relative } from 'node:path'
 
 import { beforeAll, describe, expect, it } from 'vitest'
 
@@ -15,6 +15,8 @@ const CI            = '.github/workflows/ci.yml'
 const DEPLOY        = '.github/workflows/deploy.yml'
 const DRAFT         = '.github/workflows/draft.yml'
 const DRAFT_GROUP   = '${{ github.event.pull_request.draft }}'
+const CI_MBX        = "matrix.task == 'crate:lint' || matrix.task == 'crate:test' "
+                    + "|| startsWith(matrix.task, 'site:coverage')"
 const HEAD_NOT_MAIN = " && github.head_ref != 'main'"
 const MAIN          = "github.ref == 'refs/heads/main'"
 const PROVISION     = '$/.github/actions/provision'
@@ -57,7 +59,23 @@ const added = (jobs: Record<string, Job>, on: repository.Workflow['on'] = {}): C
 const checked = (jobs: Record<string, Job>, types?: string[]) =>
   added(jobs, { pull_request: { paths: ['docs/**'], types } })
 
+const chained = (...changes: Change[]): Change => base =>
+  changes.reduce<Partial<repository.Repository>>((made, change) =>
+    ({ ...made, ...change(Object.assign(Object.create(repository.Repository.prototype), base, made)) }), {})
+
 const job = (change: Job) => added({ added: change })
+
+const rembx = (mbx: string | undefined, file: string, id: string) => rework(file, workflow => ({
+  ...workflow,
+  jobs: {
+    ...workflow.jobs,
+    [id]: {
+      ...workflow.jobs[id],
+      steps: workflow.jobs[id].steps?.map(step =>
+        step.uses?.endsWith(PROVISION) ? { ...step, with: { ...step.with, mbx } } : step)
+    }
+  }
+}))
 
 const realias = (...aliases: string[]): Change => ({ tasks }) => ({
   commands : repository.commandsOf(SPEC),
@@ -152,6 +170,21 @@ describe('Repository', () => {
         .toEqual(['📓 Logbook'])
     }
   )
+
+  it('reads the mbx default the provision action declares for a step passing none', () => {
+    const reset = ({ actions }: repository.Repository) => ({
+      actions: actions.map(action => action.path.endsWith('provision/action.yml')
+        ? { ...action, inputs: { ...action.inputs, mbx: { default: 'true' } }, path: relative(ROOT, action.path) }
+        : action)
+    })
+    expect(variant(reset).problems)
+      .toContain(`${join(ROOT, DEPLOY)} restores the mbx cache in 📰 Press, a job that may not`)
+  })
+
+  it('reports no mbx cache for a matrix expression in a job with no matrix', () =>
+    expect(variant(job({
+      steps: [{ uses: PROVISION, with: { mbx: "${{ matrix.name == 'a' }}", tools: 'bun' } }]
+    })).problems.filter(found => !base.problems.includes(found))).toEqual([]))
 
   it.each<[string, Job]>([
     ['runs a task by its alias', { steps: [{ run: 'mise run declarations' }] }],
@@ -286,7 +319,7 @@ describe('Repository', () => {
     ],
     [
       'a guide naming a row by another name',
-      ({ guide }) => ({ guide: guide.replace('`🏗️ Build`', '`🏗️ Built`') }),
+      ({ guide }) => ({ guide: guide.replace('| `🏗️ Build` |', '| `🏗️ Built` |') }),
       [
         'site:coverage', 'site:cruft', 'site:links', 'site:press', 'site:typecheck'
       ].map(task => `.github/CONTRIBUTING.md lists no 🏗️ Build row running mise run ${task}`)
@@ -397,6 +430,91 @@ describe('Repository', () => {
         strategy : { matrix: { include: [{ name: 'a', tools: 'bun lychee' }] } }
       }),
       'added.yml restores the tools bun lychee, which no .github/workflows/warm.yml row saves'
+    ],
+    [
+      'a Deploy job restoring the mbx cache',
+      rembx('true', DEPLOY, 'press'),
+      `${join(ROOT, DEPLOY)} restores the mbx cache in 📰 Press, a job that may not`
+    ],
+    ...['True', 'TRUE', '${{true}}', "${{ github.event_name != 'pull_request' }}", '${{ vars.MBX }}']
+      .map((mbx): [string, Change, string] => [
+        `a Deploy job passing the mbx input as ${mbx}`,
+        rembx(mbx, DEPLOY, 'press'),
+        `${join(ROOT, DEPLOY)} restores the mbx cache in 📰 Press, a job that may not`
+      ]),
+    [
+      'a Deploy job named as a CI row restoring the cache',
+      chained(rembx('true', DEPLOY, 'press'), rejob({ name: '🏗️ Build' }, DEPLOY, 'press')),
+      `${join(ROOT, DEPLOY)} restores the mbx cache in 🏗️ Build, a job that may not`
+    ],
+    [
+      'a job of another workflow named as the Warm crate job meeting its requirement',
+      chained(
+        rembx(undefined, '.github/workflows/warm.yml', 'crate'),
+        job({ name: '🔥 Crate', steps: [{ uses: PROVISION, with: { mbx: 'true', tools: 'bun' } }] })
+      ),
+      [
+        'added.yml restores the mbx cache in 🔥 Crate, a job that may not',
+        '.github/workflows/warm.yml restores no mbx cache in 🔥 Crate'
+      ]
+    ],
+    [
+      'a Deploy job running the mbx action itself',
+      rejob({
+        steps: [{ uses: 'jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd' }]
+      }, DEPLOY, 'press'),
+      `${join(ROOT, DEPLOY)} restores the mbx cache in 📰 Press, a job that may not`
+    ],
+    [
+      'each matrix row of a job running the mbx action itself',
+      job({
+        steps    : [{ uses: 'jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd' }],
+        strategy : { matrix: { include: [{ name: 'a', tools: 'bun' }, { name: 'b', tools: 'bun' }] } }
+      }),
+      ['a', 'b'].map(name => `added.yml restores the mbx cache in ${name}, a job that may not`)
+    ],
+    [
+      'a CI condition leaving a row out',
+      rembx(`\${{ ${CI_MBX.replace("matrix.task == 'crate:test' || ", '')} }}`, CI, 'check'),
+      `${CI} restores no mbx cache in 🪚 Suite`
+    ],
+    [
+      'a CI condition adding a row',
+      rembx(`\${{ ${CI_MBX} || matrix.task == 'lock:check' }}`, CI, 'check'),
+      `${join(ROOT, CI)} restores the mbx cache in 🔐 Lockfiles, a job that may not`
+    ],
+    [
+      'a CI input resolving to no cache for every row',
+      rembx('false', CI, 'check'),
+      ['📎 Clippy', '🪚 Suite', '🏗️ Build'].map(name => `${CI} restores no mbx cache in ${name}`)
+    ],
+    [
+      'a Warm crate job leaving the cache out',
+      rembx(undefined, '.github/workflows/warm.yml', 'crate'),
+      '.github/workflows/warm.yml restores no mbx cache in 🔥 Crate'
+    ],
+    [
+      'a job outside the named ones restoring the cache',
+      job({ steps: [{ uses: PROVISION, with: { mbx: 'true', tools: 'bun' } }] }),
+      'added.yml restores the mbx cache in added, a job that may not'
+    ],
+    [
+      'a job restoring the cache in two provision steps once',
+      job({ steps: Array(2).fill({ uses: PROVISION, with: { mbx: 'true', tools: 'bun' } }) }),
+      'added.yml restores the mbx cache in added, a job that may not'
+    ],
+    [
+      'a job passing the mbx input as a YAML boolean',
+      job({ steps: [{ uses: PROVISION, with: { mbx: true as unknown as string, tools: 'bun' } }] }),
+      'added.yml restores the mbx cache in added, a job that may not'
+    ],
+    [
+      'a matrix row restoring the cache through its own name',
+      job({
+        steps    : [{ uses: PROVISION, with: { mbx: "${{ matrix.name == 'a' }}", tools: 'bun' } }],
+        strategy : { matrix: { include: [{ name: 'a', tools: 'jq' }, { name: 'b', tools: 'jq' }] } }
+      }),
+      'added.yml restores the mbx cache in a, a job that may not'
     ],
     [
       'a publishing job with its guard removed',
