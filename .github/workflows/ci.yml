@@ -16,6 +16,7 @@ jobs:
   check:
     name            : ${{ matrix.name }}
     if              : ${{ !github.event.pull_request.draft }}
+    permissions     : { contents: read, security-events: write }
     runs-on         : &runner ubuntu-26.04
     timeout-minutes : &timeout 15
 
@@ -65,6 +66,12 @@ jobs:
       - name : Write the coverage figure the badge reads
         if   : contains(matrix.task, 'site:coverage')
         run  : mise run gha:total -- .cache/coverage
+
+      - name : Upload the advisory report
+        continue-on-error: true
+        if   : matrix.task == 'lock:audit' && !cancelled() && github.event.pull_request.head.repo.full_name == github.repository && hashFiles('.cache/ci/audit.sarif') != ''
+        uses : github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with : { category: mise-audit, sarif_file: .cache/ci/audit.sarif }
 
       - name : Attach the coverage report
         if   : contains(matrix.task, 'site:coverage') && !cancelled()
