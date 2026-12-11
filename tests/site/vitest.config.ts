@@ -87,7 +87,7 @@ export default defineConfig({
     isolate            : false,
     restoreMocks       : true,
     sequence           : { shuffle: true },
-    setupFiles         : [join(import.meta.dirname, 'common/held.ts')],
+    setupFiles         : [join(import.meta.dirname, 'common/held.ts'), join(import.meta.dirname, 'common/fresh.ts')],
     tags               : [{ description: 'A case taking more than a second when run alone', name: 'slow' }],
     testTimeout        : 30_000,
     unstubEnvs         : true,
