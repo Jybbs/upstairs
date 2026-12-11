@@ -1,4 +1,13 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Verify `.mise/mise.lock` matches `.mise/config.toml`, failing on a dropped tool version or platform that `mise lock --check` passes"
+#MISE sources     = [
+#MISE   ".mise/config.toml",
+#MISE   ".mise/mise.lock",
+#MISE   "bun.lock",
+#MISE   "docs/.vitepress/**",
+#MISE   "package.json",
+#MISE   "!docs/.vitepress/cache/**",
+#MISE   "!docs/.vitepress/dist/**"
+#MISE ]
 
 mise lock --check --json | bun run docs/.vitepress/tools/lockfile.ts

@@ -6,7 +6,7 @@ import { $ }                   from 'bun'
 import { beforeAll, describe } from 'vitest'
 
 import { it as scratched }                                         from '../common/scratch.ts'
-import { type Env, STAND_IN_PATH, type TaskRun, linesOf, runTask } from '../common/tasks.ts'
+import { type Env, STAND_IN_PATH, type TaskRun, runTask } from '../common/tasks.ts'
 
 type Change = (repo: Repo) => Promise<unknown>
 type Pinned = keyof typeof PINNED
@@ -93,21 +93,6 @@ class Repo {
   }
 
   /**
-   * The bytes of the repository's own index.
-   */
-  index(): Promise<Uint8Array> {
-    return Bun.file(join(this.root, '.git/index')).bytes()
-  }
-
-  /**
-   * The trees `site:check` recorded as passing, in the order recorded.
-   */
-  async passed(): Promise<string[]> {
-    const file = Bun.file(join(this.root, '.cache/check/passed'))
-    return await file.exists() ? linesOf(await file.text()) : []
-  }
-
-  /**
    * Moves `origin/main` to `HEAD`, as a push to `main` would.
    */
   publish(): Promise<string> {
@@ -179,11 +164,6 @@ const removed = (path: Pinned): Change => repo => repo.git('rm', '--quiet', path
 const rewritten = (path: Pinned, from = '', to = ''): Change => repo =>
   repo.write(path, PINNED[path].replace(from, to))
 
-const staged = (path: string): Change => async repo => {
-  await edit(path)(repo)
-  await repo.git('add', path)
-}
-
 describe.concurrent('runTask', () => {
   it('refuses a task file the running test declares no read of in READS', ({ expect }) =>
     expect(runTask('site/serve', tmpdir(), { STAND_IN_CALLS: join(tmpdir(), 'calls') }))
@@ -196,35 +176,8 @@ describe.concurrent('site:check', () => {
     async ({ expect, repo }) => expect((await repo.run('site/check')).calls).toEqual([CHECKED])
   )
 
-  it.for<[string, Change, string]>([
-    ['an edit', edit('README.md'), 'README.md'],
-    ['a new file', edit('docs/new.md'), 'docs/new.md'],
-    ['a staged change', staged('rust/src/lib.rs'), 'rust/src/lib.rs']
-  ])(
-    'records the tree holding %s, leaving the index as it found it',
-    async ([, change, path], { expect, repo }) => {
-      await change(repo)
-      const index = await repo.index()
-      await repo.run('site/check')
-      const [tree] = await repo.passed()
-      expect([await repo.git('show', `${tree}:${path}`), await repo.index()]).toEqual(['edited\n', index])
-    }
-  )
-
-  it('records nothing for a run whose tasks fail, exiting with their status', async ({ expect, repo }) => {
-    const run = await repo.run('site/check', [], 3)
-    expect([run.code, await repo.passed()]).toEqual([3, []])
-  })
-
-  it.for<[string, Change, string[][]]>([
-    ['calls no task over the tree a passing run recorded', edit(), []],
-    ['calls every task again once an edit leaves that tree', edit('README.md'), [CHECKED]]
-  ])('%s', async ([, change, calls], { expect, repo }) => {
-    const passing = await repo.run('site/check')
-    await change(repo)
-    const again = await repo.run('site/check')
-    expect([passing.code, again.calls, again.code]).toEqual([0, calls, 0])
-  })
+  it('exits with the status of the tasks it runs', async ({ expect, repo }) =>
+    expect((await repo.run('site/check', [], 3)).code).toBe(3))
 })
 
 describe.concurrent('site:affected', () => {

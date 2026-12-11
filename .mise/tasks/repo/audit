@@ -2,5 +2,14 @@
 #MISE alias       = "declarations"
 #MISE depends     = ["site:install"]
 #MISE description = "Report each disagreement between the registries, the templates, the guide, the workflows, the tasks, and the rulesets, each label breaking the registry's form, each package in `package.json` at a range rather than one exact version, each action not pinned to one full commit, each stray matrix row key, each workflow ending on no gate, each workflow a pull request triggers that leaves out `ready_for_review`, runs a job on a draft, or shares a concurrency group between a draft run and a ready one, each publishing job missing or run under another condition, each job restoring the `mbx` cache that may not and each that must restoring none, each task alias one of mise's own commands takes, and a settings file leaving immutable releases off"
+#MISE sources     = [
+#MISE   ".github/**",
+#MISE   ".mise/**",
+#MISE   "bun.lock",
+#MISE   "docs/.vitepress/**",
+#MISE   "package.json",
+#MISE   "!docs/.vitepress/cache/**",
+#MISE   "!docs/.vitepress/dist/**"
+#MISE ]
 
 bun run docs/.vitepress/tools/repository.ts

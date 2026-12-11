@@ -2,6 +2,14 @@
 #MISE alias       = "lockfile"
 #MISE depends     = ["lock:mise"]
 #MISE description = "Verify each lockfile matches its manifest"
+#MISE sources     = [
+#MISE   "bun.lock",
+#MISE   "bunfig.toml",
+#MISE   "package.json",
+#MISE   "rust/Cargo.lock",
+#MISE   "rust/Cargo.toml",
+#MISE   "rust/src/**"
+#MISE ]
 
 bun install --dry-run --frozen-lockfile
 cargo metadata --format-version 1 --locked --manifest-path rust/Cargo.toml > /dev/null
