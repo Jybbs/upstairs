@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }     from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
-import { defineComponent }          from 'vue'
+import { flushPromises, mount }                 from '@vue/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { defineComponent }                      from 'vue'
 
 import { encode }                        from '../../../../docs/.vitepress/catalog/encode.ts'
 import { UNLOADED, agesOf, type Record } from '../../../../docs/.vitepress/lib/orbit/catalog.ts'
 import { ISS }                           from '../../../../docs/.vitepress/lib/orbit/looks.ts'
-import { UNDRAWN, titleOf, useDrawings } from '../../../../docs/.vitepress/lib/state/drawings.ts'
-import { START, drawingsOf }             from '../../common/drawings.ts'
+import { UNDRAWN, titleOf }              from '../../../../docs/.vitepress/lib/state/drawings.ts'
+import { START, drawingsOf, startedIn }  from '../../common/drawings.ts'
 import full                              from '../../fixtures/records.json' with { type: 'json' }
 
 const expected    = await drawingsOf()
@@ -18,9 +18,14 @@ const file        = encode(fetched, listed)
 const stationless = encode(fetched, listed.filter(record => record.NORAD_CAT_ID !== ISS))
 const served      = vi.fn(async () => new Response(file))
 
-vi.stubGlobal('fetch', served)
+beforeEach(() => {
+  vi.resetModules()
+  vi.stubGlobal('fetch', served)
+})
 
 const mounted = async () => {
+  await startedIn(await import('../../../../rust/pkg/orbit.js'))
+  const { useDrawings } = await import('../../../../docs/.vitepress/lib/state/drawings.ts')
   let state: ReturnType<typeof useDrawings> | undefined
   const component = defineComponent({ render: () => null, setup() { state = useDrawings() } })
   mount(component)

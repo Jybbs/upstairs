@@ -1,5 +1,5 @@
 import { flushPromises, mount }     from '@vue/test-utils'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { UNLOADED } from '../../../docs/.vitepress/lib/orbit/catalog.ts'
 import { UNDRAWN }  from '../../../docs/.vitepress/lib/state/drawings.ts'
@@ -13,13 +13,14 @@ type Component = Parameters<typeof mount>[0]
 export const WIDTH = 640
 
 /**
- * Stands in for `ResizeObserver`, reporting every drawing `WIDTH` wide.
+ * Stands in for `ResizeObserver` before each case, reporting every drawing
+ * `WIDTH` wide.
  */
-export const observeWidth = () => vi.stubGlobal('ResizeObserver', class {
+export const observeWidth = () => beforeEach(() => vi.stubGlobal('ResizeObserver', class {
   constructor(private readonly seen: ResizeObserverCallback) {}
   disconnect() {}
   observe() { queueMicrotask(() => this.seen([{ contentRect: { width: WIDTH } }] as never, this as never)) }
-})
+}))
 
 /**
  * Mounts `component` once the catalog is read, pressing each of `keys` on the
