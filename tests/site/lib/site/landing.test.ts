@@ -37,6 +37,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  location.hash = ''
   landers.forEach(listener => removeEventListener('hashchange', listener))
 })
 

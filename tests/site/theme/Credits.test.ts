@@ -2,11 +2,14 @@
 import { readFileSync } from 'node:fs'
 import { resolve }      from 'node:path'
 
-import { mount }                from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { enableAutoUnmount, mount }        from '@vue/test-utils'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { GLYPHS, PROVIDERS, SOURCES, sealAnchorOf } from '../../../docs/.vitepress/lib/site/seals.ts'
 import Credits                                      from '../../../docs/.vitepress/theme/Credits.tsx'
+
+enableAutoUnmount(afterEach)
+afterEach(() => { location.hash = '' })
 
 const DATA  = readFileSync(resolve(import.meta.dirname, '../../../docs/data/index.md'), 'utf8')
 const first = SOURCES.map((_, at) => at === 0)
@@ -71,13 +74,11 @@ describe('the strip of seals', () => {
     const chosen  = SOURCES.map((_, at) => at === to ? ['true', '0'] : ['false', '-1'])
     expect([chosenOf(wrapper), openOf(wrapper), document.activeElement?.id])
       .toEqual([chosen, SOURCES.map((_, at) => at === to), sealAnchorOf(SOURCES[to])])
-    wrapper.unmount()
   })
 
   it('leaves the choice where it stands on a key that moves nothing', async () => {
     const wrapper = await pressed('Enter')
     expect(openOf(wrapper)).toEqual(first)
-    wrapper.unmount()
   })
 
   it('keeps a key that moves along the strip from scrolling the page', () => {
@@ -85,7 +86,6 @@ describe('the strip of seals', () => {
     const press   = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'End' })
     wrapper.get('[role="tab"]').element.dispatchEvent(press)
     expect(press.defaultPrevented).toBe(true)
-    wrapper.unmount()
   })
 
   it.each(SOURCES)('opens the $name record when the address lands on its seal', async source => {
@@ -93,7 +93,6 @@ describe('the strip of seals', () => {
     const wrapper = mount(Credits)
     await wrapper.vm.$nextTick()
     expect(openOf(wrapper)).toEqual(SOURCES.map(other => other === source))
-    location.hash = ''
   })
 
   it.each(['#credits', '#credits-moon'])(
@@ -102,7 +101,6 @@ describe('the strip of seals', () => {
       const wrapper = mount(Credits)
       await wrapper.vm.$nextTick()
       expect(openOf(wrapper)).toEqual(first)
-      location.hash = ''
     })
 
   it('follows the address to another seal once the page is open', async () => {
@@ -111,7 +109,6 @@ describe('the strip of seals', () => {
     window.dispatchEvent(new HashChangeEvent('hashchange'))
     await wrapper.vm.$nextTick()
     expect(openOf(wrapper)).toEqual(SOURCES.map((_, at) => at === 2))
-    location.hash = ''
   })
 })
 

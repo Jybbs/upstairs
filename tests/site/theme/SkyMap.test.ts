@@ -123,7 +123,10 @@ vi.mock('../../../docs/.vitepress/lib/map/overlay.ts', async () => {
 })
 
 enableAutoUnmount(afterEach)
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  Reflect.deleteProperty(document, 'fonts')
+})
 
 /**
  * Runs every listener the map holds for `type` with `event`.

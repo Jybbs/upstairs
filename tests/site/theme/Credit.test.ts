@@ -38,7 +38,10 @@ Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
 })
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  Reflect.deleteProperty(document, 'fonts')
+})
 afterAll(() => offsetParent
   ? Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent)
   : Reflect.deleteProperty(HTMLElement.prototype, 'offsetParent'))

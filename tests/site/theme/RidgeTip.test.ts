@@ -1,10 +1,16 @@
 // @vitest-environment happy-dom
 import { mount }          from '@vue/test-utils'
-import { expect, it, vi } from 'vitest'
-import { ref }            from 'vue'
+import { beforeAll, expect, it, vi } from 'vitest'
+import { ref }                       from 'vue'
 
-import RidgeTip   from '../../../docs/.vitepress/theme/RidgeTip.tsx'
 import { passOf } from '../common/passes.ts'
+
+let RidgeTip: typeof import('../../../docs/.vitepress/theme/RidgeTip.tsx').default
+
+beforeAll(async () => {
+  vi.resetModules()
+  RidgeTip = (await import('../../../docs/.vitepress/theme/RidgeTip.tsx')).default
+})
 
 vi.mock('@vueuse/core', async original => ({
   ...await original<typeof import('@vueuse/core')>(),
