@@ -1,6 +1,6 @@
-import { Window, type Document }                         from 'happy-dom'
-import { type MarkdownRenderer, createMarkdownRenderer } from 'vitepress'
-import { beforeAll, expect, it }                         from 'vitest'
+import { Window, type Document }                                              from 'happy-dom'
+import { type MarkdownRenderer, createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
+import { beforeAll, expect, it }                                              from 'vitest'
 
 import { drawFootnotes, morseOf, nameOf } from '../../../../docs/.vitepress/lib/site/footnotes.ts'
 
@@ -11,6 +11,7 @@ let md: MarkdownRenderer
 let page: Document
 
 beforeAll(async () => {
+  disposeMdItInstance()
   md   = await createMarkdownRenderer('.', { config: drawFootnotes })
   page = new new Window().DOMParser().parseFromString(await md.renderAsync(PAGE, {}), 'text/html')
 })
