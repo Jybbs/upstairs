@@ -79,7 +79,7 @@ jobs:
 
   scanning:
     name            : 🔎 Scanning
-    if              : ${{ !cancelled() && !github.event.pull_request.draft && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if              : ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !github.event.pull_request.draft }}
     needs           : [check]
     permissions     : { contents: read, security-events: write }
     runs-on         : *runner
