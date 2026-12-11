@@ -66,15 +66,44 @@ jobs:
         if   : contains(matrix.task, 'site:coverage')
         run  : mise run gha:total -- .cache/coverage
 
+      - name              : Attach the advisory report
+        continue-on-error : true
+        if                : matrix.task == 'lock:audit' && !cancelled() && hashFiles('.cache/ci/audit.sarif') != ''
+        uses              : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with              : { name: audit-sarif, path: .cache/ci/audit.sarif, retention-days: 1 }
+
       - name : Attach the coverage report
         if   : contains(matrix.task, 'site:coverage') && !cancelled()
         uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with : { name: coverage, path: .cache/coverage, retention-days: 14 }
 
+  scanning:
+    name            : 🔎 Scanning
+    if              : ${{ !cancelled() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && !github.event.pull_request.draft }}
+    needs           : [check]
+    permissions     : { contents: read, security-events: write }
+    runs-on         : *runner
+    timeout-minutes : *timeout
+
+    steps:
+      - *checkout
+
+      - name              : Fetch the advisory report
+        continue-on-error : true
+        id                : fetch
+        uses              : actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with              : { name: audit-sarif, path: .cache/ci }
+
+      - name              : Upload the advisory report
+        continue-on-error : true
+        if                : steps.fetch.outcome == 'success'
+        uses              : github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with              : { category: mise-audit, sarif_file: .cache/ci/audit.sarif }
+
   logbook:
     name            : 📓 Logbook
     if              : always() && !github.event.pull_request.draft
-    needs           : [check]
+    needs           : [check, scanning]
     permissions     : { actions: read }
     runs-on         : *runner
     timeout-minutes : *timeout

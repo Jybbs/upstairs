@@ -15,6 +15,7 @@ const TOOLS     = [['ls', '--current', '--json'], ['run', 'docs/.vitepress/tools
 const DENY      = ['deny', '--locked', '--manifest-path', 'rust/Cargo.toml']
 const LIFTED    = 'GHSA-1111-1111-1111'
 const PATCHED   = 'GHSA-3h5v-q93c-6h6q'
+const SARIF     = ['audit', '--format', 'sarif']
 const RUST      = 'rust@1.100.0 is a tool the audit cannot check, so list it in AUDIT_UNCHECKED beside its reason'
 const UNPATCHED = 'GHSA-fc5q-39xc-vjpf'
 
@@ -54,7 +55,7 @@ const it = scratched.extend('advisories', { auto: true }, async ({ scratch }) =>
  * the status in `exit` at its place among every call, the `gh api` calls
  * counted, the last repeating.
  */
-const run = (
+const raw = (
   dir    : string,
   ignore : string,
   args   : string[]          = [],
@@ -64,6 +65,21 @@ const run = (
   STAND_IN_CALLS  : join(dir, 'calls'),
   STAND_IN_REMOTE : dir
 }, args, exit)
+
+/**
+ * Runs `raw` with the SARIF report's call, which opens every run and exits 0,
+ * left out of `exit` and of the run's `calls`, which the SARIF case alone
+ * asserts through `raw`.
+ */
+const run = async (
+  dir    : string,
+  ignore : string,
+  args   : string[]          = [],
+  exit   : number | number[] = 0
+): Promise<TaskRun> => {
+  const result = await raw(dir, ignore, args, typeof exit === 'number' ? exit : [0, ...exit])
+  return { ...result, calls: result.calls.slice(1) }
+}
 
 /**
  * Writes the `mise ls --current --json` report the stand-in prints, listing
@@ -79,6 +95,16 @@ const pinned = async (scratch: string, ...names: string[]) => {
 describe.concurrent('lock:audit', () => {
   it('runs the plain audit given an empty list', async ({ expect, scratch }) =>
     expect(await run(scratch, '')).toMatchObject({ calls: [...TOOLS, BUN, ...CARGO], code: 0, stderr: '' }))
+
+  it('writes the SARIF report ahead of the audits and carries on where it exits 1 for an advisory',
+    async ({ expect, scratch }) => {
+      const result = await raw(scratch, '', [], [1, 0])
+      expect(result).toMatchObject({ calls: [SARIF, ...TOOLS, BUN, ...CARGO], code: 0 })
+      expect(await Bun.file(join(scratch, '.cache/ci/audit.sarif')).exists()).toBe(true)
+    })
+
+  it('stops where the SARIF report fails with a usage error', async ({ expect, scratch }) =>
+    expect(await raw(scratch, '', [], 2)).toMatchObject({ calls: [SARIF], code: 1 }))
 
   it('audits only the tools the project config pins, whichever path the checkout is reached by',
     async ({ expect, scratch }) => {

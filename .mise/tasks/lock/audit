@@ -1,6 +1,9 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "advisories"
-#MISE description = "Fail on an advisory against a tool `.mise/config.toml` pins or a package `bun.lock` resolves, save one `AUDIT_IGNORE` lists that no release patches, on a listed advisory once a release patches it, a tool's where `mise audit` names a fixed version or the tool's newest release no longer reports it, on a pinned tool the audit cannot check unless `AUDIT_UNCHECKED` names it, or on an advisory, yanked crate, license, version, or source `rust/.cargo/deny.toml` denies for a crate `rust/Cargo.lock` resolves"
+#MISE description = "Write the `mise audit` SARIF report to `.cache/ci/audit.sarif`, then fail on an advisory against a tool `.mise/config.toml` pins or a package `bun.lock` resolves, save one `AUDIT_IGNORE` lists that no release patches, on a listed advisory once a release patches it, a tool's where `mise audit` names a fixed version or the tool's newest release no longer reports it, on a pinned tool the audit cannot check unless `AUDIT_UNCHECKED` names it, or on an advisory, yanked crate, license, version, or source `rust/.cargo/deny.toml` denies for a crate `rust/Cargo.lock` resolves"
+
+mkdir -p .cache/ci
+mise audit --format sarif > .cache/ci/audit.sarif || (($? == 1))
 
 patched=0
 while read -r id _; do
