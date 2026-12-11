@@ -1,4 +1,4 @@
-import { Window, type Document }                                          from 'happy-dom'
+import { Window, type Document }                                              from 'happy-dom'
 import { type MarkdownRenderer, createMarkdownRenderer, disposeMdItInstance } from 'vitepress'
 import { beforeAll, expect, it }                                              from 'vitest'
 
