@@ -4,7 +4,7 @@ import { join }          from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { createMarkdownRenderer, disposeMdItInstance, type MarkdownEnv } from 'vitepress'
-import { beforeAll, describe, expect, it }          from 'vitest'
+import { beforeAll, describe, expect, it }                               from 'vitest'
 
 import { FIGURES, citationsOf, markdownOf } from '../../../../docs/.vitepress/lib/site/markdown.ts'
 import { SHEETS }                           from '../../../../docs/.vitepress/lib/site/sheets.ts'

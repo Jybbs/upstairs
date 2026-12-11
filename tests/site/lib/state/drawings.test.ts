@@ -24,7 +24,7 @@ beforeEach(() => {
 })
 
 const mounted = async () => {
-  await startedIn(await import('../../../../rust/pkg/orbit.js'))
+  await startedIn((await import('../../../../rust/pkg/orbit.js')).default)
   const { useDrawings } = await import('../../../../docs/.vitepress/lib/state/drawings.ts')
   let state: ReturnType<typeof useDrawings> | undefined
   const component = defineComponent({ render: () => null, setup() { state = useDrawings() } })

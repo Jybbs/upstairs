@@ -22,17 +22,17 @@ const records      = full as unknown as catalog.Record[]
 const station      = records.filter(record => record.NORAD_CAT_ID === looks.ISS)
 
 /**
- * Starts the crate's build in `module`, an instance of the glue beside it.
+ * Starts the crate's build through `start`, the glue's `init` of one instance.
  */
-export const startedIn = async (module: { default: typeof init }) =>
-  module.default({ module_or_path: await readFile(join(import.meta.dirname, '../../../rust/pkg/orbit_bg.wasm')) })
+export const startedIn = async (start: typeof init) =>
+  start({ module_or_path: await readFile(join(import.meta.dirname, '../../../rust/pkg/orbit_bg.wasm')) })
 
 /**
  * Returns the station of the committed records watched over `spot` through
  * the day from `start`.
  */
 export const watchOf = async (spot: Spot = HOME.spot, start = START) => {
-  await startedIn({ default: init })
+  await startedIn(init)
   const orbits = new orbit.Orbits()
   orbits.extend(station.map(record => record.EPOCH), catalog.elementsOf(station))
   return new looks.Watch(orbits, 0, spot, start)

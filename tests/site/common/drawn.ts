@@ -1,4 +1,4 @@
-import { flushPromises, mount }     from '@vue/test-utils'
+import { flushPromises, mount }                 from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { UNLOADED } from '../../../docs/.vitepress/lib/orbit/catalog.ts'
