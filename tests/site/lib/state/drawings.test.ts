@@ -46,6 +46,8 @@ describe('the drawings read from the catalog', () => {
 
   it('reads the ages, the color, and the passes once for every drawing on the page after a failed read',
     async () => {
+      served.mockResolvedValueOnce(new Response(null, { status: 503 }))
+      await mounted()
       served.mockClear()
       const read = await mounted()
       expect([read.failure.value, served.mock.calls.length]).toEqual([undefined, 1])

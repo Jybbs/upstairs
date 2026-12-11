@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }       from '@vue/test-utils'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { flushPromises, mount }                        from '@vue/test-utils'
+import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { CREDITS, type pitchOf } from '../../../docs/.vitepress/lib/map/credit.ts'
 import { TILES }                 from '../common/credits.ts'
@@ -30,12 +30,18 @@ const mounted = async (matching: readonly string[] = []) => {
   return { sky, strip, wrapper }
 }
 
+const offsetParent = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent')
+
 Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
   configurable : true,
   get          : function (this: HTMLElement) { return this.closest('section') }
 })
 
 beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }))
+afterEach(() => vi.useRealTimers())
+afterAll(() => offsetParent
+  ? Object.defineProperty(HTMLElement.prototype, 'offsetParent', offsetParent)
+  : Reflect.deleteProperty(HTMLElement.prototype, 'offsetParent'))
 
 it('stands closed on load, then opens and closes the band on a press of the ring, emitting open as it opens',
   async () => {
