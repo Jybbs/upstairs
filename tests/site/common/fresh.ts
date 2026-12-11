@@ -25,7 +25,6 @@ afterAll(() => {
 })
 
 afterEach(() => {
-  vi.useRealTimers()
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
 })
