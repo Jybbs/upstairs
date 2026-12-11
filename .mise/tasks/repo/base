@@ -1,0 +1,8 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Write into `.cache/base/origin-main` the commit `origin/main` names, empty where it names none, for the tasks that measure a change against it to list among their `sources`"
+#MISE hide        = true
+
+mkdir -p .cache/base
+base=$(git rev-parse --quiet --verify origin/main || true)
+[[ "$base" == "$(cat .cache/base/origin-main 2>/dev/null || true)" ]] ||
+  echo "$base" > .cache/base/origin-main

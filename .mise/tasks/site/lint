@@ -2,5 +2,13 @@
 #MISE alias       = "lint"
 #MISE depends     = ["site:install"]
 #MISE description = "Lint the TypeScript with Oxlint, failing on any warning and passing any further arguments to it"
+#MISE sources     = [
+#MISE   "bun.lock",
+#MISE   "docs/.vitepress/**",
+#MISE   "package.json",
+#MISE   "tests/site/**",
+#MISE   "!docs/.vitepress/cache/**",
+#MISE   "!docs/.vitepress/dist/**"
+#MISE ]
 
 bun run oxlint --deny-warnings "$@" docs/.vitepress tests/site

@@ -1,5 +1,15 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "answers"
 #MISE description = "Run the orbit crate's tests, passing any further arguments to Cargo"
+#MISE sources     = [
+#MISE   ".mise/config.toml",
+#MISE   ".mise/mise.lock",
+#MISE   "rust/.cargo/**",
+#MISE   "rust/Cargo.lock",
+#MISE   "rust/Cargo.toml",
+#MISE   "rust/src/**",
+#MISE   "tests/rust/**",
+#MISE   "tests/site/fixtures/**"
+#MISE ]
 
 cargo test --locked --manifest-path rust/Cargo.toml "$@"

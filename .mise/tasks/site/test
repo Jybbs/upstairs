@@ -1,7 +1,23 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "test"
-#MISE depends     = ["crate:compile", "site:install"]
-#MISE description = "Run the site's suite, passing any further arguments to Vitest"
+#MISE depends     = ["crate:compile", "repo:base", "site:install"]
+#MISE description = "Run the site's suite, passing any further arguments to Vitest, unless an earlier run with the same arguments passed over the same files and the same `origin/main`"
 #MISE dir         = "{{config_root}}/docs"
+#MISE sources     = [
+#MISE   "../.cache/base/origin-main",
+#MISE   "../.github/**",
+#MISE   "../.mise/**",
+#MISE   "../LICENSE",
+#MISE   "../bun.lock",
+#MISE   "../bunfig.toml",
+#MISE   "../package.json",
+#MISE   "../rust/Cargo.lock",
+#MISE   "../rust/Cargo.toml",
+#MISE   "../rust/pkg/*",
+#MISE   "../tests/site/**",
+#MISE   "**",
+#MISE   "!.vitepress/cache/**",
+#MISE   "!.vitepress/dist/**"
+#MISE ]
 
 bun run --bun vitest run --config ../tests/site/vitest.config.ts "$@"

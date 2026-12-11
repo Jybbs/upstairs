@@ -1,6 +1,22 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "coverage"
-#MISE depends     = ["crate:compile", "site:install"]
+#MISE depends     = ["crate:compile", "repo:base", "site:install"]
 #MISE description = "Run the site's suite under coverage, failing below the thresholds `tests/site/vitest.config.ts` declares"
+#MISE sources     = [
+#MISE   ".cache/base/origin-main",
+#MISE   ".github/**",
+#MISE   ".mise/**",
+#MISE   "LICENSE",
+#MISE   "bun.lock",
+#MISE   "bunfig.toml",
+#MISE   "docs/**",
+#MISE   "package.json",
+#MISE   "rust/Cargo.lock",
+#MISE   "rust/Cargo.toml",
+#MISE   "rust/pkg/*",
+#MISE   "tests/site/**",
+#MISE   "!docs/.vitepress/cache/**",
+#MISE   "!docs/.vitepress/dist/**"
+#MISE ]
 
 mise run --skip-deps site:test --coverage "$@"

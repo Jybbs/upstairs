@@ -3,6 +3,7 @@
 #MISE depends     = ["site:press"]
 #MISE description = "Check every link, asset, and heading fragment in the pressed site against the files the build wrote"
 #MISE dir         = "{{config_root}}/docs"
+#MISE sources     = [".vitepress/dist/**"]
 
 lychee \
   --include-fragments \

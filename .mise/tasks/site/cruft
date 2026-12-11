@@ -2,5 +2,14 @@
 #MISE alias       = "cruft"
 #MISE depends     = ["crate:compile", "site:install"]
 #MISE description = "Report the unused files, exports, and dependencies knip finds in the site"
+#MISE sources     = [
+#MISE   "bun.lock",
+#MISE   "docs/**",
+#MISE   "package.json",
+#MISE   "rust/pkg/*",
+#MISE   "tests/site/**",
+#MISE   "!docs/.vitepress/cache/**",
+#MISE   "!docs/.vitepress/dist/**"
+#MISE ]
 
 bun run knip "$@"
