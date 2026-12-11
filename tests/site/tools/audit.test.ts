@@ -68,7 +68,8 @@ const raw = (
 
 /**
  * Runs `raw` with the SARIF report's call, which opens every run and exits 0,
- * left out of `exit` and of the run's `calls`.
+ * left out of `exit` and of the run's `calls`, which the SARIF case alone
+ * asserts through `raw`.
  */
 const run = async (
   dir    : string,
@@ -77,7 +78,6 @@ const run = async (
   exit   : number | number[] = 0
 ): Promise<TaskRun> => {
   const result = await raw(dir, ignore, args, typeof exit === 'number' ? exit : [0, ...exit])
-  expect(result.calls[0]).toEqual(SARIF)
   return { ...result, calls: result.calls.slice(1) }
 }
 
