@@ -8,6 +8,7 @@ const MARKER = (n: string) => `<sup class="footnote-ref"><a href="#footnote1">1<
 const RETURN = (n: string) => `<a href="#footnote-ref1${n}" class="footnote-backref">↑</a>`
 
 let page: Document
+let landers: EventListenerOrEventListenerObject[]
 
 const marked = () => [...page.querySelectorAll('.is-target')].map(node => node.id || node.tagName)
 const follow = (selector: string) => {
@@ -20,6 +21,12 @@ const follow = (selector: string) => {
 
 beforeEach(() => {
   vi.useFakeTimers()
+  landers = []
+  const add = window.addEventListener.bind(window)
+  vi.spyOn(window, 'addEventListener').mockImplementation((...args: Parameters<typeof add>) => {
+    if (args[0] === 'hashchange') landers.push(args[1])
+    add(...args)
+  })
   page = document.implementation.createHTMLDocument()
   page.body.innerHTML = `<p>A${MARKER('')} and B${MARKER(':1')}.</p><section class="footnotes"><ol>`
                       + '<li id="footnote1" class="footnote-item" tabindex="-1">Entry.'
@@ -28,7 +35,10 @@ beforeEach(() => {
   followFootnotes(page)
 })
 
-afterEach(() => vi.useRealTimers())
+afterEach(() => {
+  vi.useRealTimers()
+  landers.forEach(listener => removeEventListener('hashchange', listener))
+})
 
 it('marks the entry the address lands on as the page loads', () => {
   vi.advanceTimersToNextFrame()

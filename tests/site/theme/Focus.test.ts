@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { shallowMount }   from '@vue/test-utils'
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 
 import { DAY }                  from '../../../docs/.vitepress/lib/orbit/catalog.ts'
 import { KINDS, NOTES }         from '../../../docs/.vitepress/lib/orbit/kinds.ts'
@@ -25,10 +25,10 @@ const mounted = async (passes: Pass[], set: (sky: typeof Sky) => void = () => {}
   addScanned(sky, passes)
   if (passes.length) sky.pin(passes[0])
   set(sky)
-  const wrapper = shallowMount(Focus)
-  vi.useRealTimers()
-  return wrapper
+  return shallowMount(Focus)
 }
+
+afterEach(() => vi.useRealTimers())
 
 it.each([
   ['says no satellite matches once the scan finishes with none chosen',
