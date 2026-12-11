@@ -15,7 +15,7 @@ const TOOLS     = [['ls', '--current', '--json'], ['run', 'docs/.vitepress/tools
 const DENY      = ['deny', '--locked', '--manifest-path', 'rust/Cargo.toml']
 const LIFTED    = 'GHSA-1111-1111-1111'
 const PATCHED   = 'GHSA-3h5v-q93c-6h6q'
-const SARIF     = ['audit', '--format', 'sarif', '--no-global']
+const SARIF     = ['audit', '--format', 'sarif']
 const RUST      = 'rust@1.100.0 is a tool the audit cannot check, so list it in AUDIT_UNCHECKED beside its reason'
 const UNPATCHED = 'GHSA-fc5q-39xc-vjpf'
 
@@ -96,12 +96,15 @@ describe.concurrent('lock:audit', () => {
   it('runs the plain audit given an empty list', async ({ expect, scratch }) =>
     expect(await run(scratch, '')).toMatchObject({ calls: [...TOOLS, BUN, ...CARGO], code: 0, stderr: '' }))
 
-  it('writes the SARIF report ahead of the audits and carries on where that report fails',
+  it('writes the SARIF report ahead of the audits and carries on where it exits 1 for an advisory',
     async ({ expect, scratch }) => {
       const result = await raw(scratch, '', [], [1, 0])
       expect(result).toMatchObject({ calls: [SARIF, ...TOOLS, BUN, ...CARGO], code: 0 })
       expect(await Bun.file(join(scratch, '.cache/ci/audit.sarif')).exists()).toBe(true)
     })
+
+  it('stops where the SARIF report fails with a usage error', async ({ expect, scratch }) =>
+    expect(await raw(scratch, '', [], 2)).toMatchObject({ calls: [SARIF], code: 1 }))
 
   it('audits only the tools the project config pins, whichever path the checkout is reached by',
     async ({ expect, scratch }) => {
