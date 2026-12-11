@@ -248,11 +248,13 @@ function listingAll<T extends object>(module: T, names: (keyof T & string)[]): R
 
 /**
  * Resolves `path`, a string or a file URL, against `cwd`, keeping it only
- * where it lies in the worktree outside the temporary folder.
+ * where it lies in the worktree, outside the temporary folder unless the
+ * worktree itself lies in it.
  */
 function pathsOf(path: unknown, cwd = process.cwd()): string[] {
   const file = resolvedOf(path, cwd)
-  return file !== undefined && within(ROOT, file) && !within(tmpdir(), file) ? [file] : []
+  return file !== undefined && within(ROOT, file) && (within(tmpdir(), ROOT) || !within(tmpdir(), file))
+    ? [file] : []
 }
 
 /**

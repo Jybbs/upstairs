@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { shallowMount }   from '@vue/test-utils'
+import { shallowMount }              from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { DAY }                  from '../../../docs/.vitepress/lib/orbit/catalog.ts'

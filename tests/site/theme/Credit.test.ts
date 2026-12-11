@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount }                        from '@vue/test-utils'
+import { flushPromises, mount }                            from '@vue/test-utils'
 import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { CREDITS, type pitchOf } from '../../../docs/.vitepress/lib/map/credit.ts'

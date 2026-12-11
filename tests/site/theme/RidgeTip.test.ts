@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { mount }          from '@vue/test-utils'
+import { mount }                     from '@vue/test-utils'
 import { beforeAll, expect, it, vi } from 'vitest'
 import { ref }                       from 'vue'
 
