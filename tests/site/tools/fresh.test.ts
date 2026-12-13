@@ -1,4 +1,4 @@
-import { chmod, cp, mkdir }        from 'node:fs/promises'
+import { chmod, cp, mkdir, rename } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 
 import { $ }        from 'bun'
@@ -6,12 +6,13 @@ import { describe } from 'vitest'
 
 import { ROOT }            from '../common/reads.ts'
 import { it as scratched } from '../common/scratch.ts'
-import { callsIn }         from '../common/tasks.ts'
+import { callsIn, runTask } from '../common/tasks.ts'
 
 const MISE = Bun.which('mise')!
 
 const CHECKED = ['crate:affected', 'lock:mise', 'site:affected', 'site:lint', 'site:typecheck']
 const SKIP    = 'sources up-to-date, skipping'
+const SUITE   = '#!/usr/bin/env bash\n#MISE sources = ["docs/**"]\nmkdir -p .cache/coverage\necho site:test >> "$CALLS"\n'
 
 const SKIPPING = [
   'catalog:bundle', 'crate:lint', 'crate:notices', 'crate:test', 'lock:check', 'lock:mise', 'repo:audit',
@@ -65,9 +66,9 @@ class Project {
   /**
    * Runs `site:check` and returns its exit status and what it printed.
    */
-  async check(fail = 0): Promise<{ code: number, out: string }> {
+  async check(fail = 0, task = 'site:check'): Promise<{ code: number, out: string }> {
     await this.write('calls', '')
-    const run = await $`${MISE} run site:check`
+    const run = await $`${MISE} run ${task}`
       .cwd(this.root)
       .env({ ...this.env(), FAIL: String(fail) })
       .nothrow()
@@ -83,11 +84,32 @@ class Project {
   }
 
   /**
-   * Moves `origin/main` to a new commit that leaves every file as it was.
+   * Moves `origin/main` to a new commit on top of `HEAD` that leaves every file
+   * as it was, leaving `HEAD` where it stands.
    */
   async advance(): Promise<void> {
-    await this.commit('--allow-empty')
-    await this.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+    const tree = (await this.git('rev-parse', 'HEAD^{tree}')).trim()
+    const main = await this.git(
+      '-c', 'user.email=fresh@upstairs.fyi', '-c', 'user.name=fresh', 'commit-tree', tree, '-p', 'HEAD', '-m', 'main'
+    )
+    await this.git('update-ref', 'refs/remotes/origin/main', main.trim())
+  }
+
+  /**
+   * Stands in for what `site:coverage` runs, and copies its task file.
+   */
+  async coverable(): Promise<void> {
+    await Promise.all([
+      this.stand('crate:compile'), this.stand('site:install'),
+      mkdir(join(this.root, '.mise/tasks/site'), { recursive: true })
+    ])
+    await cp(join(ROOT, '.mise/tasks/site/coverage'), join(this.root, '.mise/tasks/site/coverage'))
+    await this.write('.mise/tasks/site/test', SUITE)
+    await chmod(join(this.root, '.mise/tasks/site/test'), 0o755)
+  }
+
+  gone(path: string): Promise<void> {
+    return rename(join(this.root, path), join(this.root, `${path}.gone`))
   }
 
   write(path: string, text: string): Promise<number> {
@@ -192,4 +214,34 @@ describe('the tasks that skip', () => {
     '%s runs repo:base first',
     async (name, { expect }) => expect((await named(name))[0].depends).toContain('repo:base')
   )
+})
+
+describe.concurrent('site:coverage', () => {
+  it('skips while .cache/coverage stands and runs the suite again once it is gone', async ({ expect, project }) => {
+    await project.coverable()
+    await project.check(0, 'site:coverage')
+    const kept      = await project.check(0, 'site:coverage')
+    const keptCalls = await project.checked()
+    await project.gone('.cache/coverage')
+    await project.check(0, 'site:coverage')
+    expect([kept.out.includes(SKIP), keptCalls.includes('site:test'), (await project.checked()).includes('site:test')])
+      .toEqual([true, false, true])
+  })
+})
+
+describe.concurrent('the lints', () => {
+  it('crate:lint fails on an #[ignore], running neither Clippy nor rustfmt', async ({ expect, scratch }) => {
+    await Promise.all([
+      Bun.write(join(scratch, 'rust/src/lib.rs'), ''),
+      Bun.write(join(scratch, 'tests/rust/answers/main.rs'), '#[test]\n#[ignore]\nfn a() {}\n')
+    ])
+    const run = await runTask('crate/lint', scratch, { STAND_IN_CALLS: join(scratch, 'calls') })
+    expect([run.code, run.calls]).toEqual([1, []])
+  })
+
+  it('site:lint denies a disabled test under the Vitest plugin', async ({ expect, scratch }) => {
+    const [call] = (await runTask('site/lint', scratch, { STAND_IN_CALLS: join(scratch, 'calls') })).calls
+    expect([call.join(' ').includes('--deny vitest/no-disabled-tests'), call.includes('--vitest-plugin')])
+      .toEqual([true, true])
+  })
 })

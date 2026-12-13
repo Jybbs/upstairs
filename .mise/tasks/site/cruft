@@ -12,4 +12,4 @@
 #MISE   "!docs/.vitepress/dist/**"
 #MISE ]
 
-bun run knip "$@"
+bun run knip --treat-config-hints-as-errors "$@"

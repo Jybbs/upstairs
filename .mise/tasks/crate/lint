@@ -12,6 +12,9 @@
 #MISE   "tests/site/fixtures/**"
 #MISE ]
 
-grep -rn --include="*.rs" "#\[ignore" rust/src tests/rust && exit 1
+if grep -rnE --include="*.rs" '#\[(ignore|cfg_attr\(.*\bignore\b)' rust/src tests/rust; then
+  echo "crate:lint found an ignored test above, which crate:test would skip" >&2
+  exit 1
+fi
 cargo clippy --all-targets --locked --manifest-path rust/Cargo.toml -- --deny warnings
 cargo fmt --check --manifest-path rust/Cargo.toml
