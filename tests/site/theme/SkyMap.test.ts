@@ -123,6 +123,10 @@ vi.mock('../../../docs/.vitepress/lib/map/overlay.ts', async () => {
 })
 
 enableAutoUnmount(afterEach)
+afterEach(() => {
+  vi.useRealTimers()
+  Reflect.deleteProperty(document, 'fonts')
+})
 
 /**
  * Runs every listener the map holds for `type` with `event`.
@@ -256,7 +260,6 @@ it.each([
   vi.useFakeTimers()
   fire('idle')
   vi.runAllTimers()
-  vi.useRealTimers()
   expect([
     made.mock.lastCall![0].interactive,
     handlers.has('click'),
@@ -284,7 +287,6 @@ it.each([
   invalidate.mockClear()
   vi.advanceTimersByTime(1)
   const after  = placeReads()
-  vi.useRealTimers()
   expect([before, after, invalidate.mock.calls.length]).toEqual([...reads, reads[1] - reads[0]])
 })
 
@@ -524,7 +526,6 @@ it.each([
   vi.useFakeTimers()
   events.forEach(type => fire(type))
   vi.runAllTimers()
-  vi.useRealTimers()
   expect((wrapper.get('[data-map]').element as HTMLElement).dataset.idle).toBe(idle)
 })
 

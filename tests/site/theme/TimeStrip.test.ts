@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
-import { type DOMWrapper, mount, type VueWrapper } from '@vue/test-utils'
-import { expect, it, onTestFinished, vi }        from 'vitest'
-import { nextTick, ref }                         from 'vue'
+import { type DOMWrapper, enableAutoUnmount, mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, expect, it, onTestFinished, vi }                  from 'vitest'
+import { nextTick, ref }                                              from 'vue'
 
 import { TRACK_WIDTH, type Pass } from '../../../docs/.vitepress/lib/orbit/scan.ts'
 import type { sky as Sky }        from '../../../docs/.vitepress/lib/state/sky.ts'
 import { passOf }                 from '../common/passes.ts'
 import { addScanned, freshSky }   from '../common/sky.ts'
 import { stubMatchMedia }         from '../common/stubs.ts'
+
+enableAutoUnmount(afterEach)
 
 /**
  * The width the strip measures, 800 px unless a case narrows it.

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi }     from 'vitest'
+import { enableAutoUnmount, flushPromises, mount }         from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { TRACK_STEP }                       from '../../../docs/.vitepress/lib/orbit/scan.ts'
 import { titleOf }                          from '../../../docs/.vitepress/lib/state/drawings.ts'
@@ -21,7 +21,7 @@ const drawings = await drawingsOf()
 describe('the peak search', () => {
   const x = (stop: number) => 16 + stop / 9 * (WIDTH - 32)
 
-  stubMatchMedia(() => true)
+  beforeEach(() => { stubMatchMedia(() => true) })
 
   it('names the station, the home spot, and the time its pass rises above the drawing', async () => {
     const wrapper = mount(PeakSearch)
