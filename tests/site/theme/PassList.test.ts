@@ -9,6 +9,22 @@ import { addScanned, lateSky } from '../common/sky.ts'
 import { stubMatchMedia }      from '../common/stubs.ts'
 
 /**
+ * Sets `sizes` on the element prototype for the running test, putting back
+ * each descriptor the prototype held once it finishes.
+ */
+const sizing = (sizes: PropertyDescriptorMap) => {
+  const originals = Object.keys(sizes).map(name =>
+    [name, Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)] as const)
+  Object.defineProperties(HTMLElement.prototype, Object.fromEntries(Object.entries(sizes)
+    .map(([name, size]) => [name, { ...size, configurable: true }])))
+  onTestFinished(() => {
+    originals.forEach(([name, original]) => original
+      ? Object.defineProperty(HTMLElement.prototype, name, original)
+      : Reflect.deleteProperty(HTMLElement.prototype, name))
+  })
+}
+
+/**
  * Mounts the pass list over a fresh copy of the shared state and a stand-in
  * worker, with the window opening at 11:47 PM in New York's time zone, every
  * pass the scan holds listed whatever the map frames, and `passes` in the
@@ -197,11 +213,7 @@ describe('the list in its box', () => {
       scrollHeight : { get: () => 12 * 48 },
       scrollTop    : { set: (top: number) => opened.push(top) }
     }
-    Object.defineProperties(HTMLElement.prototype, Object.fromEntries(Object.entries(sizes)
-      .map(([name, size]) => [name, { ...size, configurable: true }])))
-    onTestFinished(() => {
-      Object.keys(sizes).forEach(name => Reflect.deleteProperty(HTMLElement.prototype, name))
-    })
+    sizing(sizes)
     mount(PassList, { props: { boxed: true } })
     await flushPromises()
     expect(opened).toEqual([5 * 48])
@@ -258,11 +270,7 @@ describe('the list in its box', () => {
       },
       scrollTo     : { value: scrolls }
     }
-    Object.defineProperties(HTMLElement.prototype, Object.fromEntries(Object.entries(sizes)
-      .map(([name, size]) => [name, { ...size, configurable: true }])))
-    onTestFinished(() => {
-      Object.keys(sizes).forEach(name => Reflect.deleteProperty(HTMLElement.prototype, name))
-    })
+    sizing(sizes)
     const wrapper = mount(PassList, { props: { boxed: true } })
     sky.pin(sky.rows.value.list[2])
     await wrapper.vm.$nextTick()

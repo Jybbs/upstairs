@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
-import { mount, type VueWrapper } from '@vue/test-utils'
-import { describe, expect, it }   from 'vitest'
+import { enableAutoUnmount, mount, type VueWrapper } from '@vue/test-utils'
+import { afterEach, describe, expect, it }           from 'vitest'
 
 import { TRACK_STEP, TRACK_WIDTH, type Pass } from '../../../docs/.vitepress/lib/orbit/scan.ts'
 import { passOf }                             from '../common/passes.ts'
 import { lateSky }                            from '../common/sky.ts'
 import { stubMatchMedia }                     from '../common/stubs.ts'
+
+enableAutoUnmount(afterEach)
 
 /**
  * Matches the outline of a rise tick or a set arrowhead.

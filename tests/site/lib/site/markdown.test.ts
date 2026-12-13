@@ -3,8 +3,8 @@ import { readFileSync }  from 'node:fs'
 import { join }          from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { createMarkdownRenderer, type MarkdownEnv } from 'vitepress'
-import { beforeAll, describe, expect, it }          from 'vitest'
+import { createMarkdownRenderer, disposeMdItInstance, type MarkdownEnv } from 'vitepress'
+import { beforeAll, describe, expect, it }                               from 'vitest'
 
 import { FIGURES, citationsOf, markdownOf } from '../../../../docs/.vitepress/lib/site/markdown.ts'
 import { SHEETS }                           from '../../../../docs/.vitepress/lib/site/sheets.ts'
@@ -17,6 +17,7 @@ const PAGES = ['*.md', '*/*.md'].flatMap(pattern => Array.from(new Glob(pattern)
 let render: (src: string) => Promise<Rendered>
 
 beforeAll(async () => {
+  disposeMdItInstance()
   const md = await createMarkdownRenderer('.', { config: markdownOf() })
   render   = async src => {
     const env: MarkdownEnv = { cleanUrls: false, path: 'page.md', relativePath: 'page.md' }
