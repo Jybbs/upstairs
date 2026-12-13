@@ -27,13 +27,11 @@ export interface TaskRun {
  */
 export const STAND_IN_PATH = [join(import.meta.dirname, 'check'), process.env.PATH].join(delimiter)
 
-export const linesOf = (text: string): string[] => text.split('\n').filter(Boolean)
-
 /**
  * Each call a stand-in recorded in `file`, as its arguments.
  */
 export const callsIn = async (file: string): Promise<string[][]> =>
-  linesOf(await Bun.file(file).text()).map(call => call.split('\t'))
+  (await Bun.file(file).text()).split('\n').filter(Boolean).map(call => call.split('\t'))
 
 /**
  * Runs the task file at `.mise/tasks/<task>` of the worktree from `cwd` under

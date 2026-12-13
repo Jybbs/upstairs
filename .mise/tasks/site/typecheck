@@ -3,6 +3,15 @@
 #MISE depends     = ["crate:compile", "site:install"]
 #MISE description = "Type-check the site's TypeScript and TSX components against the DOM, and the catalog service, the preview's Pages Function, and their tests against the Workers runtime"
 #MISE dir         = "{{config_root}}/docs"
+#MISE sources     = [
+#MISE   "../bun.lock",
+#MISE   "../package.json",
+#MISE   "../rust/pkg/*",
+#MISE   "../tests/site/**",
+#MISE   ".vitepress/**",
+#MISE   "!.vitepress/cache/**",
+#MISE   "!.vitepress/dist/**"
+#MISE ]
 
 status=0
 bun run --bun vue-tsc --noEmit --project .vitepress || status=$?

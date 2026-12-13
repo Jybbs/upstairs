@@ -1,6 +1,29 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lint"
 #MISE depends     = ["site:install"]
-#MISE description = "Lint the TypeScript with Oxlint, failing on any warning and passing any further arguments to it"
+#MISE description = "Lint the TypeScript with Oxlint, failing on any warning and on a disabled, pending, or conditionally skipped test, and passing any further arguments to it"
+#MISE sources     = [
+#MISE   "bun.lock",
+#MISE   "docs/.vitepress/**",
+#MISE   "package.json",
+#MISE   "tests/site/**",
+#MISE   "!docs/.vitepress/cache/**",
+#MISE   "!docs/.vitepress/dist/**"
+#MISE ]
 
-bun run oxlint --deny-warnings "$@" docs/.vitepress tests/site
+if grep -rnE '\.(runIf|skipIf)\(|\bskip\(\)' tests/site; then
+  echo "site:lint found a case above that skips at run time, which site:test would hide behind a skip" >&2
+  exit 1
+fi
+bun run oxlint \
+  --allow vitest/no-conditional-expect \
+  --allow vitest/no-standalone-expect \
+  --allow vitest/require-mock-type-parameters \
+  --allow vitest/valid-expect \
+  --deny vitest/no-disabled-tests \
+  --deny vitest/warn-todo \
+  --deny-warnings \
+  --vitest-plugin \
+  "$@" \
+  docs/.vitepress \
+  tests/site

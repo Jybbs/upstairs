@@ -32,6 +32,7 @@ export const READS: Record<string, string[]> = {
   'tests/site/theme/style.test.ts'              : ['docs/.vitepress/theme/style.css'],
   'tests/site/tools/audit.test.ts'              : ['.mise/tasks/lock/audit', 'docs/.vitepress/tools/audit.ts'],
   'tests/site/tools/bump.test.ts'               : ['.mise/tasks/repo/bump'],
+  'tests/site/tools/fresh.test.ts'              : ['.mise/config.toml', '.mise/tasks/**'],
   'tests/site/tools/install.test.ts'            : ['.mise/config.toml', '.mise/tasks/site/install'],
   'tests/site/tools/lift.test.ts'               : [
     '.github/actions/*/action.yml', '.github/workflows/*.yml', '.mise/config.toml', 'bunfig.toml'

@@ -1,5 +1,13 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE description = "Write into `rust/pkg/licenses.txt` the license notice of each crate compiled into the WebAssembly module"
+#MISE outputs     = ["rust/pkg/licenses.txt"]
+#MISE sources     = [
+#MISE   ".mise/mise.lock",
+#MISE   "rust/.cargo/about.hbs",
+#MISE   "rust/.cargo/about.toml",
+#MISE   "rust/Cargo.lock",
+#MISE   "rust/Cargo.toml"
+#MISE ]
 
 mkdir -p rust/pkg
 cargo about generate \

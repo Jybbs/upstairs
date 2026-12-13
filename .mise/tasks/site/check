@@ -1,19 +1,25 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "check"
-#MISE description = "Verify `.mise/mise.lock`, lint and type-check the site while running the site's cases and the crate's tests the branch's changes since `origin/main` reach, skipping a tree an earlier run passed"
-
-cache=.cache/check
-mkdir -p "$cache"
-index=$(mktemp "$cache/index.XXXXXX")
-trap 'rm -f "$index"' EXIT
-cp "$(git rev-parse --git-path index)" "$index"
-GIT_INDEX_FILE=$index git add --all
-tree=$(GIT_INDEX_FILE=$index git write-tree)
-
-if grep -qsxF "$tree" "$cache/passed"; then
-  echo "site:check already passed over the tree $tree"
-  exit 0
-fi
+#MISE depends     = ["repo:base"]
+#MISE description = "Verify `.mise/mise.lock`, lint and type-check the site while running the site's cases and the crate's tests the branch's changes since `origin/main` reach, skipping a run an earlier one passed over the same files and the same `origin/main`"
+#MISE sources     = [
+#MISE   ".cache/base/origin-main",
+#MISE   ".github/**",
+#MISE   ".mise/**",
+#MISE   "LICENSE",
+#MISE   "bun.lock",
+#MISE   "bunfig.toml",
+#MISE   "docs/**",
+#MISE   "package.json",
+#MISE   "rust/.cargo/**",
+#MISE   "rust/Cargo.lock",
+#MISE   "rust/Cargo.toml",
+#MISE   "rust/pkg/*",
+#MISE   "rust/src/**",
+#MISE   "tests/**",
+#MISE   "!docs/.vitepress/cache/**",
+#MISE   "!docs/.vitepress/dist/**"
+#MISE ]
 
 mise run \
   lock:mise ::: \
@@ -21,4 +27,3 @@ mise run \
   site:typecheck ::: \
   site:affected ::: \
   crate:affected
-echo "$tree" >> "$cache/passed"
