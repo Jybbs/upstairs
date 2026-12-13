@@ -3,6 +3,11 @@
 #MISE description = "Compile the catalog service as a deploy would, sending nothing to Cloudflare and failing where a binding names a class the service does not export"
 #MISE dir         = "{{config_root}}/docs"
 #MISE env         = { WRANGLER_SEND_METRICS = "false" }
-#MISE sources     = ["../bun.lock", "../package.json", ".vitepress/catalog/**"]
+#MISE sources     = [
+#MISE   "../bun.lock",
+#MISE   "../package.json",
+#MISE   ".vitepress/catalog/**",
+#MISE   ".vitepress/lib/orbit/**"
+#MISE ]
 
 bun x --no-install wrangler deploy --config .vitepress/catalog/wrangler.json --dry-run

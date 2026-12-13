@@ -1,5 +1,5 @@
-import { cp, mkdir, writeFile } from 'node:fs/promises'
-import { dirname, join }         from 'node:path'
+import { chmod, cp, mkdir } from 'node:fs/promises'
+import { dirname, join }    from 'node:path'
 
 import { $ }        from 'bun'
 import { describe } from 'vitest'
@@ -51,16 +51,11 @@ class Project {
     return project
   }
 
-  /**
-   * Each task the runs so far called, in the order called.
-   */
-  calls(): Promise<string[]> {
-    return callsIn(join(this.root, 'calls')).then(calls => calls.flat())
-  }
-
-  async commit(): Promise<void> {
+  async commit(...flags: string[]): Promise<void> {
     await this.git('add', '--all')
-    await this.git('-c', 'user.email=fresh@upstairs.fyi', '-c', 'user.name=fresh', 'commit', '-m', 'change', '-q')
+    await this.git(
+      '-c', 'user.email=fresh@upstairs.fyi', '-c', 'user.name=fresh', 'commit', '-m', 'change', '-q', ...flags
+    )
   }
 
   git(...args: string[]): Promise<string> {
@@ -80,23 +75,23 @@ class Project {
     return { code: run.exitCode, out: run.stdout.toString() + run.stderr.toString() }
   }
 
+  /**
+   * Each task the last run called, sorted.
+   */
   async checked(): Promise<string[]> {
-    return (await this.calls()).toSorted()
+    return (await callsIn(join(this.root, 'calls'))).flat().toSorted()
   }
 
   /**
    * Moves `origin/main` to a new commit that leaves every file as it was.
    */
   async advance(): Promise<void> {
-    await this.git(
-      '-c', 'user.email=fresh@upstairs.fyi', '-c', 'user.name=fresh', 'commit', '--allow-empty', '-m', 'move', '-q'
-    )
+    await this.commit('--allow-empty')
     await this.git('update-ref', 'refs/remotes/origin/main', 'HEAD')
   }
 
-  async write(path: string, text: string): Promise<void> {
-    await mkdir(dirname(join(this.root, path)), { recursive: true })
-    await writeFile(join(this.root, path), text)
+  write(path: string, text: string): Promise<number> {
+    return Bun.write(join(this.root, path), text)
   }
 
   private env() {
@@ -112,7 +107,7 @@ class Project {
   private async stand(task: string): Promise<void> {
     const file = join('.mise/tasks', task.replace(':', '/'))
     await this.write(file, `#!/usr/bin/env bash\necho ${task} >> "$CALLS"\nexit "$FAIL"\n`)
-    await $`chmod +x ${join(this.root, file)}`
+    await chmod(join(this.root, file), 0o755)
   }
 }
 
@@ -122,7 +117,7 @@ describe.concurrent('site:check', () => {
   it('skips a second run over an unchanged tree', async ({ expect, project }) => {
     const first  = await project.check()
     const second = await project.check()
-    expect([first.code, await project.checked() , second.code, second.out.includes(SKIP)])
+    expect([first.code, await project.checked(), second.code, second.out.includes(SKIP)])
       .toEqual([0, [], 0, true])
     expect(first.out.includes(SKIP)).toBe(false)
   })
@@ -152,6 +147,14 @@ describe.concurrent('site:check', () => {
       expect(await project.checked()).toEqual([])
     })
 
+  it('skips a second run where origin/main names no commit', async ({ expect, project }) => {
+    await project.git('update-ref', '-d', 'refs/remotes/origin/main')
+    const first  = await project.check()
+    const second = await project.check()
+    expect([first.code, second.code, await project.checked(), second.out.includes(SKIP)])
+      .toEqual([0, 0, [], true])
+  })
+
   it('runs again after a failed run, which leaves no record of a pass', async ({ expect, project }) => {
     expect((await project.check(1)).code).not.toBe(0)
     expect((await project.check(1)).code).not.toBe(0)
@@ -160,7 +163,7 @@ describe.concurrent('site:check', () => {
 })
 
 describe('the tasks that skip', () => {
-  it('declare the sources and name the files they write in outputs', async ({ expect }) => {
+  it('each declare sources, while the tasks that never skip declare none', async ({ expect }) => {
     const tasks = JSON.parse(
       await $`${MISE} tasks ls --json`.cwd(ROOT).env({ ...process.env, MISE_TRUSTED_CONFIG_PATHS: ROOT }).quiet().text()
     ) as { name: string, sources: string[] }[]
