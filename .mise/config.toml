@@ -1,4 +1,4 @@
-min_version = "2026.11.12"
+min_version = "2026.12.2"
 
 [doctor.checks.catalog]
 description = "The satellite catalog is in docs/public/, which development reuses rather than downloading"
