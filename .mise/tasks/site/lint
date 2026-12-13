@@ -1,7 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lint"
 #MISE depends     = ["site:install"]
-#MISE description = "Lint the TypeScript with Oxlint, failing on any warning and passing any further arguments to it"
+#MISE description = "Lint the TypeScript with Oxlint, failing on any warning and on a disabled test, and passing any further arguments to it"
 #MISE sources     = [
 #MISE   "bun.lock",
 #MISE   "docs/.vitepress/**",
@@ -11,4 +11,8 @@
 #MISE   "!docs/.vitepress/dist/**"
 #MISE ]
 
-bun run oxlint --deny-warnings "$@" docs/.vitepress tests/site
+bun run oxlint --allow vitest/no-conditional-expect \
+  --allow vitest/no-standalone-expect \
+  --allow vitest/require-mock-type-parameters --allow vitest/valid-expect \
+  --deny vitest/no-disabled-tests --deny-warnings --vitest-plugin \
+  "$@" docs/.vitepress tests/site

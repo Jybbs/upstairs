@@ -18,5 +18,6 @@
 #MISE   "!docs/.vitepress/cache/**",
 #MISE   "!docs/.vitepress/dist/**"
 #MISE ]
+#MISE outputs     = [".cache/coverage"]
 
-mise run --skip-deps site:test --coverage "$@"
+mise run --force --skip-deps site:test --coverage "$@"

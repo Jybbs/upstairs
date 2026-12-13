@@ -1,6 +1,6 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "clippy"
-#MISE description = "Lint the orbit crate with Clippy, failing on any warning, and check its formatting with rustfmt"
+#MISE description = "Lint the orbit crate with Clippy, failing on any warning, check its formatting with rustfmt, and fail on an ignored test"
 #MISE sources     = [
 #MISE   ".mise/config.toml",
 #MISE   ".mise/mise.lock",
@@ -12,5 +12,6 @@
 #MISE   "tests/site/fixtures/**"
 #MISE ]
 
+grep -rn --include="*.rs" "#\[ignore" rust/src tests/rust && exit 1
 cargo clippy --all-targets --locked --manifest-path rust/Cargo.toml -- --deny warnings
 cargo fmt --check --manifest-path rust/Cargo.toml
