@@ -1,5 +1,5 @@
-import { chmod, cp, mkdir } from 'node:fs/promises'
-import { dirname, join }    from 'node:path'
+import { chmod, cp, mkdir }        from 'node:fs/promises'
+import { dirname, join, relative } from 'node:path'
 
 import { $ }        from 'bun'
 import { describe } from 'vitest'
@@ -162,14 +162,34 @@ describe.concurrent('site:check', () => {
   })
 })
 
+type Listed = { depends: string[], dir: string, name: string, sources: string[] }
+
+const named = async (...names: string[]): Promise<Listed[]> => {
+  const tasks: Listed[] = JSON.parse(
+    await $`${MISE} tasks ls --hidden --json`.cwd(ROOT).env({ ...process.env, MISE_TRUSTED_CONFIG_PATHS: ROOT }).quiet().text()
+  )
+  return tasks.filter(task => names.includes(task.name))
+}
+
 describe('the tasks that skip', () => {
   it('each declare sources, while the tasks that never skip declare none', async ({ expect }) => {
-    const tasks = JSON.parse(
-      await $`${MISE} tasks ls --json`.cwd(ROOT).env({ ...process.env, MISE_TRUSTED_CONFIG_PATHS: ROOT }).quiet().text()
-    ) as { name: string, sources: string[] }[]
-    const named = (names: string[]) => tasks.filter(task => names.includes(task.name))
-    expect(named(SKIPPING).map(task => task.name).toSorted()).toEqual(SKIPPING.toSorted())
-    expect(named(SKIPPING).filter(task => task.sources.length === 0)).toEqual([])
-    expect(named(UNSKIPPING).filter(task => task.sources.length > 0)).toEqual([])
+    const skipping = await named(...SKIPPING)
+    expect(skipping.map(task => task.name).toSorted()).toEqual(SKIPPING.toSorted())
+    expect(skipping.filter(task => task.sources.length === 0)).toEqual([])
+    expect((await named(...UNSKIPPING)).filter(task => task.sources.length > 0)).toEqual([])
   })
+
+  it.for<[string, string[]]>([
+    ['site:check', ['.cache/base/origin-main', '.github/**', 'tests/**']],
+    ['site:coverage', ['.cache/base/origin-main', '.github/**', 'tests/site/**']],
+    ['site:test', ['.cache/base/origin-main', '.github/**', 'tests/site/**']]
+  ])('%s lists %j among its sources', async ([name, globs], { expect }) => {
+    const [task] = await named(name)
+    expect(task.sources.map(glob => relative(ROOT, join(task.dir, glob)))).toEqual(expect.arrayContaining(globs))
+  })
+
+  it.for(['site:affected', 'site:check', 'site:coverage', 'site:test'])(
+    '%s runs repo:base first',
+    async (name, { expect }) => expect((await named(name))[0].depends).toContain('repo:base')
+  )
 })
