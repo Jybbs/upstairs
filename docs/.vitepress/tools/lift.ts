@@ -227,14 +227,55 @@ const USES = /\b([\w.-]+\/[\w.-]+)(?:\/[\w.-]+)*@([0-9a-f]{40})(?: +# *(\S+))?/g
 const catalogFile = join('docs/public', FILE)
 
 /**
- * Replaces `from` with `to`, each quoted, on the line of the TOML file at
- * `path` whose key is `key`, bare or quoted.
+ * Reads the version at a bare, quoted or dotted key. TOML resolves the
+ * quoting and separates keys even where a quoted name contains an equals sign.
  */
-const editLine = async (path: string, key: string, from: string, to: string) => {
-  const lines = (await Bun.file(path).text()).split('\n')
-  const index = lines.findIndex(line => [key, JSON.stringify(key)].includes(line.split('=')[0].trim()))
-  lines[index] = lines[index].replace(`"${from}"`, `"${to}"`)
-  await Bun.write(path, lines.join('\n'))
+const pinOn = (line: string, key: string) => {
+  let value: unknown
+  try {
+    value = TOML.parse(line + '\n')
+  } catch {
+    return
+  }
+  const parts: string[] = []
+  while (value && typeof value === 'object') {
+    if (parts.join('.') === key) return (value as { version?: string }).version
+    const entries = Object.entries(value)
+    if (entries.length !== 1) return
+    const [[name, field]] = entries
+    parts.push(name)
+    value = field
+  }
+  if (parts.join('.') === key) return value
+}
+
+/**
+ * Changes just the quoted version, leaving comments and other fields that
+ * happen to carry the same text alone. Require one matching assignment
+ * before writing any part of the file.
+ */
+export const editLine = async (path: string, key: string, from: string, to: string) => {
+  const lines   = (await Bun.file(path).text()).split('\n')
+  const matches = []
+  for (const [index, line] of lines.entries()) {
+    if (!line.includes('=') || pinOn(line, key) === undefined) continue
+    matches.push(index)
+  }
+  if (!matches.length) throw new Error(`Missing key ${key} in ${path}`)
+  if (matches.length > 1) throw new Error(`Ambiguous key ${key} in ${path}`)
+  const [index] = matches
+  const line    = lines[index]
+  const quoted  = new RegExp(`(["'])${RegExp.escape(from)}\\1`, 'g')
+  if (pinOn(line, key) !== from) throw new Error(`Expected version ${from} for key ${key} in ${path}`)
+  for (const match of line.matchAll(quoted)) {
+    const start  = match.index + 1
+    const edited = line.slice(0, start) + to + line.slice(start + from.length)
+    if (pinOn(edited, key) !== to) continue
+    lines[index] = edited
+    await Bun.write(path, lines.join('\n'))
+    return
+  }
+  throw new Error(`Missing version ${from} for key ${key} in ${path}`)
 }
 
 const fetched = async (url: string) => {
