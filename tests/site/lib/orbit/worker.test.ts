@@ -10,7 +10,7 @@ import answers from '../../fixtures/answers.json' with { type: 'json' }
 import full from '../../fixtures/records.json' with { type: 'json' }
 
 const FETCHED = Date.parse('2026-11-06T18:53:57.264Z')
-const LOAD: Asked = { helpers: [], type: 'load', url: '/catalog.bin' }
+const LOAD: Asked = { helpers: [], loadId: 1, type: 'load', url: '/catalog.bin' }
 const START = Date.parse(answers.start)
 const file = encode(FETCHED, full as unknown as Record[])
 /**
@@ -161,7 +161,74 @@ describe('loading the catalog', () => {
 
   it('reports why where the catalog cannot be read', async () => {
     await loaded(() => new Response(null, { status: 503 }))
-    expect(heard).toEqual([{ reason: 'Error: The catalog answered 503', type: 'failed' }])
+    expect(heard).toEqual([{ reason: 'Error: The catalog answered 503', loadId: 1, type: 'failed' }])
+  })
+
+  it.each(['reject', 'resolve'])('ignores a superseded download that settles late with %s', async result => {
+    await loaded()
+    heard = []
+    const late = Promise.withResolvers<Response>()
+    const cancel = vi.fn()
+    const close = vi.fn()
+    const fetch = vi
+      .fn(async (_url: string, _init: RequestInit) => new Response(file))
+      .mockReturnValueOnce(late.promise)
+    vi.stubGlobal('fetch', fetch)
+    const old = hear({ ...LOAD, helpers: [{ close } as unknown as MessagePort] })
+    await hear({ ...LOAD, loadId: 2 })
+    expect(fetch.mock.calls[0][1].signal?.aborted).toBe(true)
+    expect(close).toHaveBeenCalledOnce()
+    if (result === 'reject') late.reject(new Error('obsolete'))
+    else late.resolve(new Response(new ReadableStream({ cancel })))
+    await old
+    expect(heard.map(answer => 'loadId' in answer && answer.loadId)).toEqual([2, 2])
+    if (result === 'resolve') expect(cancel).toHaveBeenCalledOnce()
+  })
+
+  it('cancels a reader waiting for the next bytes and closes its helper ports on replacement', async () => {
+    await loaded()
+    heard = []
+    const close = vi.fn()
+    const cancel = vi.fn()
+    const read = Promise.withResolvers<void>()
+    const stream = new ReadableStream({
+      cancel,
+      pull(controller) {
+        controller.enqueue(file.slice(0, 1))
+        read.resolve()
+        return new Promise<void>(() => {})
+      }
+    })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(file)).mockResolvedValueOnce(new Response(stream)))
+    const old = hear({ ...LOAD, helpers: [{ close } as unknown as MessagePort] })
+    await read.promise
+    await new Promise(resolve => task(() => resolve(null)))
+    await hear({ ...LOAD, loadId: 2 })
+    await old
+    expect(close).toHaveBeenCalledOnce()
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(stream.locked).toBe(false)
+    expect(heard.map(answer => answer.type)).toEqual(['loaded', 'loaded'])
+  })
+
+  it('closes the body and ports while a superseded load still awaits the module', async () => {
+    await loaded()
+    heard = []
+    const ready = Promise.withResolvers<void>()
+    const close = vi.fn()
+    const cancel = vi.fn()
+    built.ready = ready.promise
+    const body = new ReadableStream({ cancel })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(file)).mockResolvedValueOnce(new Response(body)))
+    const old = hear({ ...LOAD, helpers: [{ close } as unknown as MessagePort] })
+    await new Promise(resolve => task(() => resolve(null)))
+    built.ready = Promise.resolve()
+    await hear({ ...LOAD, loadId: 2 })
+    expect(close).toHaveBeenCalledOnce()
+    expect(cancel).toHaveBeenCalledOnce()
+    ready.resolve()
+    await old
+    expect(heard.map(answer => 'loadId' in answer && answer.loadId)).toEqual([2, 2])
   })
 
   it('counts each satellite once on a second load, after dropping the catalog it held', async () => {
@@ -180,7 +247,7 @@ describe('loading the catalog', () => {
     await hear(LOAD)
     await hear(LOAD)
     expect(heard.map(answer => (answer.type === 'loaded' ? answer.count : answer))).toEqual([
-      { reason: 'TypeError: Failed to fetch', type: 'failed' },
+      { reason: 'TypeError: Failed to fetch', loadId: 1, type: 'failed' },
       ...counts
     ])
   })
@@ -235,12 +302,12 @@ describe('a scan', () => {
   })
 
   it.each([
-    ['while it builds the grid, before it posts anything', false, []],
-    ['over a grid it holds, before it finishes', true, ['counts', 'passes']]
-  ])('stops for a newer scan arriving %s', async (_, held, older) => {
+    ['while it builds the grid', false],
+    ['before it reads a grid it holds', true]
+  ])('stops for a newer scan arriving %s', async (_, held) => {
     if (held) await hear(scanOf(1))
     await Promise.all([hear(scanOf(2)), hear(scanOf(3))])
-    expect([typesOf(2), typesOf(3).at(-1)]).toEqual([older, 'done'])
+    expect([typesOf(2), typesOf(3).at(-1)]).toEqual([[], 'done'])
   })
 
   it('builds a new grid for the same window once a new load drops the catalog', async () => {
@@ -262,6 +329,12 @@ describe('a scan', () => {
 
 describe('a scan that throws', () => {
   beforeEach(() => loaded())
+
+  it('reports a bad start and traces the next scan on the same module', async () => {
+    await hear(scanOf(1, answers.spot, NaN))
+    await hear(scanOf(2))
+    expect([typesOf(1), typesOf(2).at(-1)]).toEqual([['untraced'], 'done'])
+  })
 
   it('answers that the passes could not be traced, and the next scan reuses its grid', async () => {
     built.throws = true
@@ -302,7 +375,9 @@ describe('a catalog shared with a helper', () => {
    */
   const shared = async () => {
     const shares: Share[] = []
-    await loaded(undefined, [{ postMessage: (share: Share) => shares.push(share) } as unknown as MessagePort])
+    const port = { close: vi.fn(), postMessage: (share: Share) => shares.push(share) }
+    await loaded(undefined, [port as unknown as MessagePort])
+    expect(port.close).toHaveBeenCalledOnce()
     return { lead: hear, shares }
   }
 
@@ -314,7 +389,7 @@ describe('a catalog shared with a helper', () => {
     const port = portOf()
     const helper = await started()
     heard = []
-    await helper({ from: port as unknown as MessagePort, type: 'follow' })
+    await helper({ from: port as unknown as MessagePort, loadId: 1, type: 'follow' })
     return { helper, port }
   }
 
@@ -359,10 +434,10 @@ describe('a catalog shared with a helper', () => {
       const { helper, port } = await followed()
       await port.onmessage!({ data: shares[0] })
       const first = port.onmessage!
-      await helper({ from: { close() {} } as unknown as MessagePort, type: 'follow' })
+      await helper({ from: { close() {} } as unknown as MessagePort, loadId: 1, type: 'follow' })
       await first({ data: shares[1] })
       expect([heard, port.close.mock.calls.length]).toEqual([
-        [{ count: shares[0].count, fetched: FETCHED, satellites: [], type: 'loaded' }],
+        [{ count: shares[0].count, fetched: FETCHED, loadId: 1, satellites: [], type: 'loaded' }],
         1
       ])
     }
@@ -373,7 +448,7 @@ describe('a catalog shared with a helper', () => {
     built.fails = 1
     const { port } = await followed()
     await port.onmessage!({ data: shares[0] })
-    expect(heard).toEqual([{ reason: 'TypeError: Failed to fetch', type: 'failed' }])
+    expect(heard).toEqual([{ reason: 'TypeError: Failed to fetch', loadId: 1, type: 'failed' }])
   })
 
   it('posts nothing where its module fails to load after it follows another port', async () => {
@@ -384,7 +459,7 @@ describe('a catalog shared with a helper', () => {
       fail = resolve
     })
     const { helper } = await followed()
-    await helper({ from: portOf() as unknown as MessagePort, type: 'follow' })
+    await helper({ from: portOf() as unknown as MessagePort, loadId: 1, type: 'follow' })
     fail()
     await new Promise(resolve => task(() => resolve(null)))
     expect(heard).toEqual([])
@@ -402,7 +477,10 @@ describe('a catalog shared with a helper', () => {
     const early = heard.length
     open()
     await held
-    expect([early, heard]).toEqual([0, [{ count: shares[0].count, fetched: FETCHED, satellites: [], type: 'loaded' }]])
+    expect([early, heard]).toEqual([
+      0,
+      [{ count: shares[0].count, fetched: FETCHED, loadId: 1, satellites: [], type: 'loaded' }]
+    ])
   })
 
   it('drops a share held for its module once the helper follows another port meanwhile', async () => {
@@ -413,7 +491,7 @@ describe('a catalog shared with a helper', () => {
     })
     const { helper, port } = await followed()
     const held = port.onmessage!({ data: shares[0] })
-    await helper({ from: portOf() as unknown as MessagePort, type: 'follow' })
+    await helper({ from: portOf() as unknown as MessagePort, loadId: 1, type: 'follow' })
     open()
     await held
     await helper(scanOf(1))

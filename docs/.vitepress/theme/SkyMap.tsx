@@ -236,7 +236,22 @@ export default defineComponent(
 
     useEventListener(frame, 'wheel', wheel, { capture: true, passive: false })
     useEventListener(frame, 'keydown', keyed, { capture: true })
-    if (!props.backdrop) useEventListener('hashchange', () => sky.reread())
+    if (!props.backdrop) {
+      const path = location.pathname
+      // A client-only map can mount after the router's first scroll, while
+      // the page is still too short to reach the saved position.
+      const restore = () => {
+        if (location.pathname !== path) return
+        sky.reread()
+        const top = history.state?.scrollPosition
+        if (Number.isFinite(top) && top !== window.scrollY) window.scrollTo(0, top)
+      }
+      onMounted(restore)
+      useEventListener('popstate', restore)
+      useEventListener('hashchange', () => {
+        if (location.pathname === path) sky.reread()
+      })
+    }
 
     const fit = () => {
       const { clientWidth, clientHeight } = frame.value!
@@ -348,7 +363,9 @@ export default defineComponent(
         get named() {
           return sky.named.value
         },
-        reduced: sky.reduced,
+        get reduced() {
+          return sky.reduced
+        },
         get selected() {
           return sky.selected.value
         },
@@ -431,6 +448,13 @@ export default defineComponent(
       if (room) overlay?.gather(sky.tracks, sky.seconds, count => numeralIn(room, count))
     }
 
+    watch(
+      () => sky.reduced,
+      reduced => {
+        if (reduced) map?.stop()
+        overlay?.invalidate()
+      }
+    )
     watch(sky.version, () => {
       if (!overlay) return
       overlay.invalidate()

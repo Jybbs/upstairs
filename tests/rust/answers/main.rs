@@ -132,7 +132,7 @@ impl Window {
     }
 
     fn grid(&self, orbits: &Orbits) -> Grid {
-        let mut grid = Grid::new(orbits, start(), self.samples(), self.step);
+        let mut grid = Grid::new(orbits, start(), self.samples(), self.step).unwrap();
         grid.fill(orbits, 0, orbits.size());
         grid
     }
@@ -145,6 +145,7 @@ impl Window {
             self.samples(),
             self.step,
         )
+        .unwrap()
     }
 }
 

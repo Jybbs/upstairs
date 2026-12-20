@@ -4,7 +4,6 @@
  * of `~/.netrc` once the secret is set, printing nothing of the token.
  */
 import { randomBytes } from 'node:crypto'
-import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
@@ -37,6 +36,7 @@ const BYTES = 32
 export const run = async (io: Io) => {
   const path = join(io.home, '.netrc')
   const netrc = await Netrc.read(path)
+  netrc.savedFor(RUN_ADDRESS.host)
   const token = randomBytes(BYTES).toString('base64url')
   if (io.set({ [SECRET]: token }) !== 0) {
     io.error(
@@ -47,7 +47,7 @@ export const run = async (io: Io) => {
     return 1
   }
   const login = { identity: SECRET, password: token }
-  await writeFile(path, netrc.withLogin(RUN_ADDRESS.host, login), { mode: 0o600 })
+  await netrc.save(RUN_ADDRESS.host, login)
   io.print(`Set a new token as the catalog service’s ${SECRET} secret and saved it in ${path}.`)
   return 0
 }

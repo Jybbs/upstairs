@@ -24,6 +24,7 @@ interface Stand {
 
 let posted: Asked[]
 let workers: Stand[]
+let motion: ReturnType<typeof stubMatchMedia>
 
 type Sky = Awaited<ReturnType<typeof loaded>>
 
@@ -92,7 +93,7 @@ const opened = async (fragment = '', reduced = false) => {
   history.replaceState(null, '', `/somewhere?at=1${fragment}`)
   posted = []
   workers = []
-  stubMatchMedia(() => reduced)
+  motion = stubMatchMedia(() => reduced)
   vi.stubGlobal(
     'Worker',
     class implements Stand {
@@ -128,7 +129,7 @@ const opened = async (fragment = '', reduced = false) => {
  */
 const loaded = async (fragment = '', reduced = false) => {
   const sky = await opened(fragment, reduced)
-  hear({ count: 1, fetched: NOW, satellites: [], type: 'loaded' })
+  hear({ count: 1, fetched: NOW, satellites: [], loadId: 1, type: 'loaded' })
   return sky
 }
 
@@ -457,6 +458,28 @@ describe('the spot in the address', () => {
     ])
   })
 
+  it('changes only the fragment even on a path beginning with two slashes', async () => {
+    const sky = await loaded()
+    const state = { data: { route: 3 }, scrollPosition: 458 }
+    const url = location.origin + '//map/view?item=one%20two&item=three'
+    history.replaceState(state, '', url)
+    sky.pick(SPOT, null)
+    sky.trace([])
+    expect([location.href, history.state]).toEqual([url + '#1.00,2.00?kinds=', state])
+    sky.locate(SPOT)
+    expect([location.href, history.state]).toEqual([url + '#?kinds=', state])
+  })
+
+  it('restores defaults for a cleared fragment without rewriting the history entry', async () => {
+    const sky = await loaded('#?kinds=')
+    expect(sky.showing.value).toEqual([])
+    history.replaceState({ scrollPosition: 89 }, '', location.pathname)
+    const write = vi.spyOn(history, 'replaceState')
+    sky.reread()
+    expect(sky.showing.value).toContain('crewed')
+    expect(write).not.toHaveBeenCalled()
+  })
+
   it('clears the address of any spot once the browser locates the reader', async () => {
     const sky = await loaded('#48.86,2.29')
     sky.locate({ latitude: 51.50073, longitude: -0.12463 })
@@ -598,12 +621,36 @@ describe('the catalog age', () => {
     ['places nothing from a catalog fetched more than 14 days before', 14.01, true]
   ])('%s', async (_, days, expired) => {
     const sky = await loaded()
-    hear({ count: 1, fetched: sky.start.value - days * catalog.DAY, satellites: [], type: 'loaded' })
+    const fetched = sky.start.value - days * catalog.DAY
+    hear({ count: 1, fetched, loadId: 1, satellites: [], type: 'loaded' })
     expect(sky.expired.value).toBe(expired)
   })
 })
 
 describe('the clock under reduced motion', () => {
+  it.each(['live', 'running'])('holds a %s clock immediately and resumes when motion returns', async mode => {
+    const sky = await loaded()
+    if (mode === 'running') sky.turn()
+    sky.advance(1)
+    const at = sky.seconds
+    motion(true)
+    sky.advance(5)
+    expect([sky.reduced, sky.clock.value, sky.at.value, sky.seconds]).toEqual([true, 'held', at, at])
+    motion(false)
+    expect([sky.reduced, sky.clock.value]).toEqual([false, 'live'])
+  })
+
+  it('keeps a frame the reader chose as the motion preference changes', async () => {
+    const sky = await loaded()
+    sky.seek(45)
+    motion(true)
+    sky.turn()
+    const at = sky.seconds
+    motion(false)
+    sky.advance(5)
+    expect([at > 45, sky.clock.value, sky.seconds]).toEqual([true, 'held', at])
+  })
+
   it('holds the frame it opened on while the present moves on', async () => {
     const sky = await loaded('', true)
     expect(sky.clock.value).toBe('held')
@@ -720,8 +767,8 @@ describe('the reading', () => {
 })
 
 describe('the stage', () => {
-  const arrived = () => hear({ count: 1, fetched: NOW, satellites: [], type: 'loaded' })
-  const failed = () => hear({ reason: 'Error: The catalog answered 503', type: 'failed' })
+  const arrived = () => hear({ count: 1, fetched: NOW, satellites: [], loadId: 1, type: 'loaded' })
+  const failed = () => hear({ reason: 'Error: The catalog answered 503', loadId: 1, type: 'failed' })
 
   it.each([
     ['fetches the catalog until it arrives', () => {}, 'fetching'],
@@ -755,14 +802,14 @@ describe('the stage', () => {
     [
       'places nothing from a catalog more than 14 days old',
       () => {
-        hear({ count: 1, fetched: NOW - 15 * catalog.DAY, satellites: [], type: 'loaded' })
+        hear({ count: 1, fetched: NOW - 15 * catalog.DAY, satellites: [], loadId: 1, type: 'loaded' })
       },
       'expired'
     ],
     [
       'reads a catalog more than 14 days old failing partway as expired',
       () => {
-        hear({ count: 1, fetched: NOW - 15 * catalog.DAY, satellites: [], type: 'loaded' })
+        hear({ count: 1, fetched: NOW - 15 * catalog.DAY, satellites: [], loadId: 1, type: 'loaded' })
         failed()
       },
       'expired'
@@ -811,10 +858,34 @@ describe('the stage', () => {
     expect([before, sky.placed.value]).toEqual([false, true])
   })
 
+  it('ignores late segments, failures and scan completions after a retry', async () => {
+    const sky = await loaded('#1,2?kinds=earth')
+    const id = scanned()
+    hear({ loadId: 1, reason: 'failed', type: 'failed' })
+    sky.load()
+    hear({ count: 1, fetched: NOW, loadId: 1, satellites: [OTHER], type: 'loaded' })
+    hear({ loadId: 1, reason: 'obsolete', type: 'failed' })
+    hear({ id, type: 'done' })
+    expect([sky.stage.value, sky.satellites.value, sky.done.value]).toEqual(['fetching', [], false])
+    hear({ count: 1, fetched: NOW, loadId: 2, satellites: [SATELLITE], type: 'loaded' })
+    hear({ id: scanned(), type: 'done' })
+    expect([sky.stage.value, sky.satellites.value, location.hash]).toEqual(['traced', [SATELLITE], '#1,2?kinds=earth'])
+  })
+
+  it('ignores messages and errors from a worker replaced after a crash', async () => {
+    const sky = await opened()
+    fail()
+    sky.load()
+    fail()
+    hearFrom(workers[0], { loadId: 1, reason: 'old', type: 'failed' })
+    expect(sky.stage.value).toBe('fetching')
+    expect(workers.slice(4).some(worker => worker.terminated)).toBe(false)
+  })
+
   it('holds every satellite of the segments loaded, dropping them on a fresh load', async () => {
     const sky = await opened()
-    hear({ count: 1, fetched: NOW, satellites: [SATELLITE], type: 'loaded' })
-    hear({ count: 2, fetched: NOW, satellites: [OTHER], type: 'loaded' })
+    hear({ count: 1, fetched: NOW, satellites: [SATELLITE], loadId: 1, type: 'loaded' })
+    hear({ count: 2, fetched: NOW, satellites: [OTHER], loadId: 1, type: 'loaded' })
     const held = sky.satellites.value
     sky.load()
     expect([held, sky.satellites.value]).toEqual([[SATELLITE, OTHER], []])
@@ -899,7 +970,7 @@ describe('the scan workers', () => {
 
   it('scans a segment only once every worker holds it', async () => {
     await opened()
-    const segment: Answer = { count: 1, fetched: NOW, satellites: [SATELLITE], type: 'loaded' }
+    const segment: Answer = { count: 1, fetched: NOW, satellites: [SATELLITE], loadId: 1, type: 'loaded' }
     const scans = () => posted.filter(({ type }) => type === 'scan').length
     const counted = workers.map((worker, index) => {
       hearFrom(worker, index ? quietOf(segment)! : segment)

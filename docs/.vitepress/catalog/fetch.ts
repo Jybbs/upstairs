@@ -15,7 +15,7 @@ import { FILE } from '../lib/orbit/catalog.ts'
 import * as celestrak from './celestrak.ts'
 import { AT_LEAST, activeOf } from './cycle.ts'
 import { encode } from './encode.ts'
-import { Netrc } from './netrc.ts'
+import { savedLogin } from './login.ts'
 import * as spacetrack from './spacetrack.ts'
 
 /**
@@ -39,23 +39,13 @@ const OPTIONS = { elements: { type: 'string' }, satcat: { type: 'string' } } as 
  */
 export const run = async (argv: string[], io: Io) => {
   const { elements, satcat } = parseArgs({ args: argv, options: OPTIONS }).values
-  const path = join(io.home, '.netrc')
-  const { identity, password } = (await Netrc.read(path)).savedFor(spacetrack.HOST)
-  const query =
-    elements !== undefined
-      ? async () => spacetrack.queriedOf(JSON.parse(await readFile(elements, 'utf8')))
-      : identity !== undefined && password !== undefined
-        ? () =>
-            new spacetrack.SpaceTrack(io.fetcher).elements({ identity, password }, error =>
-              io.error(`${error.message}, so the session may still be open.`)
-            )
-        : undefined
-  if (query === undefined) {
-    io.error(`No Space-Track login is saved in ${path}, so save one through mise run catalog:login.`)
-    return 1
-  }
   try {
-    const records = await query()
+    const records =
+      elements !== undefined
+        ? spacetrack.queriedOf(JSON.parse(await readFile(elements, 'utf8')))
+        : await new spacetrack.SpaceTrack(io.fetcher).elements(await savedLogin(join(io.home, '.netrc')), error =>
+            io.error(`${error.message}, so the session may still be open.`)
+          )
     const codes =
       satcat !== undefined
         ? celestrak.codesOf(await readFile(satcat, 'utf8'))

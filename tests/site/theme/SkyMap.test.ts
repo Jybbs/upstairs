@@ -29,6 +29,7 @@ const {
   made,
   queried,
   setStyle,
+  stop,
   thrown
 } = vi.hoisted(() => ({
   DARK: { scheme: null as null | { value: boolean } },
@@ -42,6 +43,7 @@ const {
     overlay: { covered: () => [] as unknown[], labels: [] as unknown[], scheme: null as unknown },
     state: {
       kinds: {} as Record<string, boolean>,
+      reduced: false,
       spot: null as unknown,
       tracks: { passes: [] as unknown[] }
     }
@@ -55,6 +57,7 @@ const {
   made: vi.fn(),
   queried: vi.fn(),
   setStyle: vi.fn(),
+  stop: vi.fn(),
   thrown: { value: null as Error | null },
   cameraForBounds: vi.fn((_bounds: { points: unknown[] }, _options: object) => ({ center: [-71, 42], zoom: 8 }))
 }))
@@ -88,6 +91,7 @@ vi.mock('maplibre-gl', () => ({
     easeTo = easeTo
     fitBounds = fitBounds
     setStyle = setStyle
+    stop = stop
     constructor(options: object) {
       made(options)
       if (thrown.value) throw thrown.value
@@ -212,6 +216,17 @@ const mounted = async (error: Error | null = null, props = {}) => {
   easeTo.mockClear()
   return { SkyMap, dark, pass, sky, turn, wrapper }
 }
+
+it('stops the moving camera and updates an existing overlay as the motion preference changes', async () => {
+  const { turn } = await mounted()
+  stop.mockClear()
+  turn(true)
+  await flushPromises()
+  expect(stop).toHaveBeenCalled()
+  expect(drawn.state.reduced).toBe(true)
+  turn(false)
+  expect(drawn.state.reduced).toBe(false)
+})
 
 it('hands the overlay the kinds shown as they are switched', async () => {
   const { sky } = await mounted()
@@ -390,6 +405,23 @@ it.each([
   history.replaceState(null, '', `${location.pathname}#48.86,2.29`)
   window.dispatchEvent(new Event('hashchange'))
   expect(sky.spot.value).toEqual(spot)
+})
+
+it('restores filters on history traversal without replacing the router’s scroll position', async () => {
+  const { sky } = await mounted()
+  const path = location.pathname
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  for (const [fragment, kinds, scrollPosition] of [
+    ['#?kinds=earth', ['earth'], 91],
+    ['#?kinds=', [], 120],
+    ['#?kinds=earth', ['earth'], 91]
+  ] as const) {
+    const state = { scrollPosition }
+    history.replaceState(state, '', path + fragment)
+    window.dispatchEvent(new PopStateEvent('popstate', { state }))
+    expect([sky.showing.value, history.state, location.hash]).toEqual([kinds, state, fragment])
+    expect(scroll).toHaveBeenLastCalledWith(0, scrollPosition)
+  }
 })
 
 it('lets the pinned pass go on a press of the empty map', async () => {

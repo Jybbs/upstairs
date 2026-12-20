@@ -76,7 +76,7 @@ describe('a run of the task', () => {
         prompt: true,
         replies: [answers.ACCEPTED, answers.LOGGED],
         status: 0,
-        line: 'Logged in to Space-Track as observer and saved the login in ~/.netrc.',
+        line: 'Logged in to Space-Track and saved the login in ~/.netrc.',
         written: `${OTHERS}${entryOf('observer')}\n`
       }
     ],
@@ -88,8 +88,8 @@ describe('a run of the task', () => {
         prompt: true,
         replies: [answers.ACCEPTED, answers.LOGGED],
         status: 0,
-        line: 'Logged in to Space-Track as observer and saved the login in ~/.netrc.',
-        written: `${OTHERS}${entryOf('observer')}\n`
+        line: 'Logged in to Space-Track and saved the login in ~/.netrc.',
+        written: SAVED.replace('login saved', 'login observer')
       }
     ],
     [
@@ -101,7 +101,7 @@ describe('a run of the task', () => {
         replies: [answers.REJECTED],
         status: 1,
         line:
-          'Space-Track rejected the login for observer, so check the username and password at ' +
+          'Space-Track rejected the login, so check the username and password at ' +
           'https://www.space-track.org and run mise run catalog:login again.'
       }
     ],
@@ -134,7 +134,7 @@ describe('a run of the task', () => {
         netrc: SAVED,
         replies: [answers.ACCEPTED, answers.LOGGED],
         status: 0,
-        line: 'Space-Track accepted the login saved for saved.'
+        line: 'Space-Track accepted the saved login.'
       }
     ],
     [
@@ -145,7 +145,7 @@ describe('a run of the task', () => {
         replies: [answers.REJECTED],
         status: 1,
         line:
-          'Space-Track rejected the login saved for saved, so renew the account at ' +
+          'Space-Track rejected the saved login, so renew the account at ' +
           'https://www.space-track.org or save a new password through mise run catalog:login.'
       }
     ],
@@ -192,7 +192,7 @@ describe('a run of the task', () => {
         netrc: SAVED,
         replies: [],
         status: 0,
-        line: 'Set the Space-Track login for saved as the catalog service’s secrets.'
+        line: 'Set the Space-Track login as the catalog service’s secrets.'
       }
     ],
     [
@@ -215,7 +215,7 @@ describe('a run of the task', () => {
         netrc: SAVED,
         replies: [],
         status: 1,
-        line: 'The task takes no --force, so run mise run catalog:login with --check, --worker, both, or neither.'
+        line: 'Run mise run catalog:login with --check, --worker, both, or neither.'
       }
     ],
     [
@@ -225,9 +225,7 @@ describe('a run of the task', () => {
         netrc: SAVED,
         replies: [],
         status: 1,
-        line:
-          'The task takes no --check observer, so run mise run catalog:login with --check, --worker, both, ' +
-          'or neither.'
+        line: 'Run mise run catalog:login with --check, --worker, both, ' + 'or neither.'
       }
     ],
     [
@@ -248,9 +246,54 @@ describe('a run of the task', () => {
     expect(ran.fetcher).toHaveBeenCalledTimes(poses.replies.length)
   })
 
+  it('uses a keychain pair for checks and uploads without reading the file or printing it', async ({ scratch }) => {
+    await mkdir(join(scratch, '.netrc'))
+    vi.stubEnv('SPACE_TRACK_IDENTITY', 'private-account')
+    vi.stubEnv('SPACE_TRACK_PASSWORD', 'private-password')
+    const ran = await runIn(scratch, {
+      argv: ['--check', '--worker'],
+      netrc: '',
+      replies: [answers.ACCEPTED, answers.LOGGED]
+    })
+    expect(ran.status).toBe(0)
+    expect(ran.io.set).toHaveBeenCalledWith({
+      SPACE_TRACK_IDENTITY: 'private-account',
+      SPACE_TRACK_PASSWORD: 'private-password'
+    })
+    expect(ran.lines.join()).not.toContain('private-')
+  })
+
+  it('never mixes a partial keychain login with a saved login', async ({ scratch }) => {
+    vi.stubEnv('SPACE_TRACK_PASSWORD', 'private-password')
+    const ran = await runIn(scratch, { argv: ['--worker'], netrc: SAVED, replies: [] })
+    expect(ran.status).toBe(1)
+    expect(ran.io.set).not.toHaveBeenCalled()
+    expect(ran.lines.join()).not.toContain('private-password')
+  })
+
   it('creates the saved file readable by its owner alone', async ({ scratch }) => {
     await runIn(scratch, { argv: [], netrc: '', prompt: true, replies: [answers.ACCEPTED, answers.LOGGED] })
     expect((await stat(join(scratch, '.netrc'))).mode & 0o777).toBe(0o600)
+  })
+
+  it('keeps an edit made while waiting for login acceptance', async ({ scratch }) => {
+    const path = join(scratch, '.netrc')
+    await writeFile(path, SAVED)
+    const accepts = async () => {
+      await writeFile(path, OTHERS)
+      return true
+    }
+    await expect(
+      login.run([], {
+        error: vi.fn(),
+        home: scratch,
+        print: vi.fn(),
+        prompt: { ask: async () => 'observer', conceal: async () => PASSWORD },
+        set: vi.fn(),
+        spaceTrack: { accepts }
+      })
+    ).rejects.toThrow(/changed/)
+    expect(await readFile(path, 'utf8')).toBe(OTHERS)
   })
 
   it('offers the username already saved', async ({ scratch }) => {
@@ -309,7 +352,7 @@ describe('wrangler', () => {
     expect(spawn).toHaveBeenCalledWith(
       'bun',
       ['x', '--no-install', 'wrangler', 'secret', 'bulk', '--config', 'wrangler.json'],
-      { cwd: CATALOG, input: JSON.stringify(SECRETS), stdio: ['pipe', 'inherit', 'inherit'] }
+      { cwd: CATALOG, input: JSON.stringify(SECRETS), stdio: ['pipe', 'ignore', 'ignore'] }
     )
   })
 

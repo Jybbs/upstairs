@@ -81,6 +81,14 @@ describe('the catalog task', () => {
     }
   )
 
+  it('queries with a keychain login and no saved file', async ({ scratch }) => {
+    vi.stubEnv('SPACE_TRACK_IDENTITY', 'private-account')
+    vi.stubEnv('SPACE_TRACK_PASSWORD', 'private-password')
+    const { lines, status } = await runIn(scratch, [], served)
+    expect(status).toBe(0)
+    expect(lines.join()).not.toContain('private-')
+  })
+
   it('writes the file where the logout fails, printing the failure', async ({ scratch }) => {
     await writeFile(join(scratch, '.netrc'), NETRC)
     const { lines, read, status } = await runIn(scratch, [], url =>

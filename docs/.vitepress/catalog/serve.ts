@@ -22,13 +22,14 @@ export const serve = async (
   request: Request,
   later: (promise: Promise<unknown>) => void
 ): Promise<Response> => {
-  if (new URL(request.url).pathname !== `/${FILE}` || request.method !== 'GET')
-    return new Response(null, { status: 404 })
-  const cached = await cache.match(request)
+  const url = new URL(request.url)
+  if (url.pathname !== `/${FILE}` || request.method !== 'GET') return new Response(null, { status: 404 })
+  const key = new Request(url.origin + url.pathname)
+  const cached = await cache.match(key)
   if (cached) return cached
   const file = await env.CATALOG.get(FILE, 'arrayBuffer')
   if (!file) return new Response('No catalog is stored yet', { status: 503 })
   const response = new Response(file, { headers: HEADERS })
-  later(cache.put(request, response.clone()))
+  later(cache.put(key, response.clone()))
   return response
 }

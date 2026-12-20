@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import manifest from '../../../package.json' with { type: 'json' }
 import type { Cycle } from './cycle.ts'
 import { Netrc } from './netrc.ts'
-import { RUN_PATH } from './requested.ts'
+import { RUN_PATH, SECRET } from './requested.ts'
 
 /**
  * What a run reads and writes beyond `~/.netrc`.
@@ -37,8 +37,8 @@ export const run = async (io: Io) => {
     return 1
   }
   const path = join(io.home, '.netrc')
-  const { password } = (await Netrc.read(path)).savedFor(RUN_ADDRESS.host)
-  if (password === undefined)
+  const password = process.env[SECRET] ?? (await Netrc.read(path)).savedFor(RUN_ADDRESS.host).password
+  if (!password)
     return fail(`No token for the catalog service is saved in ${path}, so make one through ` + 'mise run catalog:mint.')
   const init = { headers: { authorization: `Bearer ${password}` }, method: 'POST' }
   const response = await io.fetch(RUN_ADDRESS, init).catch((error: unknown) => {
@@ -54,7 +54,7 @@ export const run = async (io: Io) => {
   if (!response.ok)
     return fail(`${RUN_ADDRESS} answered ${response.status}, so read the catalog service’s Workers Logs.`)
   const outcome = (await response.json()) as Awaited<ReturnType<Cycle['run']>>
-  io.print(JSON.stringify(outcome))
+  io.print(JSON.stringify(outcome).replaceAll(password, '[redacted]'))
   if (outcome === 'early')
     return fail(
       'The last attempt was under an hour ago, so the cycle ran nothing, and a run of the task ' +
