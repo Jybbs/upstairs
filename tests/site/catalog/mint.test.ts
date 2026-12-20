@@ -52,6 +52,16 @@ describe('a run of the task', () => {
     expect((await stat(join(scratch, '.netrc'))).mode & 0o777).toBe(0o600)
   })
 
+  it('refuses duplicate hosts before rotating the remote token', async ({ scratch }) => {
+    const path = join(scratch, '.netrc')
+    const text = SAVED + 'machine UPSTAIRS.FYI login another password private\n'
+    await writeFile(path, text)
+    const set = vi.fn(() => 0)
+    await expect(run({ error: vi.fn(), home: scratch, print: vi.fn(), set })).rejects.toThrow(/Duplicate/)
+    expect(set).not.toHaveBeenCalled()
+    expect(await readFile(path, 'utf8')).toBe(text)
+  })
+
   it('sets no secret where the saved file cannot be read', async ({ scratch }) => {
     await mkdir(join(scratch, '.netrc'))
     const set = vi.fn(() => 0)
