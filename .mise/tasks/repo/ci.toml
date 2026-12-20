@@ -15,6 +15,5 @@ mise run --continue-on-error --report-file .cache/ci/report.json \
   site:cruft ::: \
   site:links ::: \
   site:lint ::: \
-  site:press ::: \
   site:typecheck
 """

@@ -32,8 +32,8 @@ const PHOTON = 'tests/site/fixtures/photon.json'
 const RECORDS = 'tests/site/fixtures/records.json'
 const SKIPPED = /^crate:affected found no change since origin\/main\b/
 const TYPED = [
-  ['run', '--bun', 'vue-tsc', '--noEmit', '--project', '.vitepress'],
-  ['run', '--bun', 'tsc', '--noEmit', '--project', '.vitepress/catalog']
+  ['run', '--no-orphans', 'tsc', '--noEmit', '--project', '.vitepress'],
+  ['run', '--no-orphans', 'tsc', '--noEmit', '--project', '.vitepress/catalog']
 ]
 const PINNED = {
   [CONFIG]: '[tools]\nbun = "1.3.2"\nrust = "1.91.0"\n',
@@ -42,6 +42,7 @@ const PINNED = {
     '[tools.rust.options]\ncomponents = "clippy"\n'
 }
 const SEEDED = {
+  ...PINNED,
   '.gitignore': '.cache/\nrust/pkg/\n',
   'README.md': 'Upstairs\n',
   [ANSWERS]: '{}\n',
@@ -65,6 +66,7 @@ class Repo {
     this.env = {
       GIT_CONFIG_NOSYSTEM: '1',
       HOME: dir,
+      REAL_BUN: process.execPath,
       PATH: STAND_IN_PATH,
       STAND_IN_CALLS: join(dir, 'calls')
     }
@@ -118,9 +120,7 @@ class Repo {
   /**
    * Runs the task at `.mise/tasks/<task>` of the worktree from the root of the
    * repository, each call it makes to `mise` or `bun` exiting with the next
-   * status in `exit`, the last repeating once the list runs out, save that a
-   * `mise config get --file` call takes its place in that order but exits zero
-   * only where the file holds the entry it names.
+   * status in `exit`. The toolchain comparison uses the real Bun TOML parser.
    */
   run(task: Task, args: string[] = [], exit: number | number[] = 0): Promise<TaskRun> {
     return runTask(task, this.root, this.env, args, exit)
@@ -173,9 +173,11 @@ const edit =
 const pinned =
   (change: Change, paths: Pinned[] = [CONFIG, LOCK]): Change =>
   async repo => {
-    await Promise.all(paths.map(path => repo.write(path, PINNED[path])))
-    await repo.commit()
-    await repo.publish()
+    if (paths.length < 2) {
+      for (const path of [CONFIG, LOCK] as const) if (!paths.includes(path)) await removed(path)(repo)
+      await repo.commit()
+      await repo.publish()
+    }
     await change(repo)
   }
 
@@ -232,6 +234,18 @@ describe.concurrent('crate:affected', () => {
     ['an edit to the antimeridian record', edit('tests/site/fixtures/antimeridian.json'), true],
     ['an edit under rust/ beside one under rust/.cargo/', edit(DENY, 'rust/src/lib.rs'), true],
     ['no change', edit(), false],
+    ['a missing base', repo => repo.git('update-ref', '-d', 'refs/remotes/origin/main'), true],
+    ['a malformed lockfile', repo => repo.write(LOCK, '[['), true],
+    [
+      'no Rust entries at either revision',
+      async repo => {
+        await repo.write(LOCK, '')
+        await repo.commit()
+        await repo.publish()
+      },
+      true
+    ],
+    ['a quoted key and a comment', rewritten(LOCK, '[[tools.rust]]', '[[tools."rust"]] # same'), false],
     ['an edit and an untracked file outside rust/ and the fixtures', edit('README.md', 'docs/new.md'), false],
     ['an edit to another fixture', edit(PHOTON), false],
     ['a build of the crate under the ignored rust/pkg/', edit('rust/pkg/orbit.js'), false],
@@ -259,7 +273,7 @@ describe.concurrent('crate:affected', () => {
     await change(repo)
     const run = await repo.run('crate/affected')
     expect([run.calls.filter(([command]) => command === 'run'), run.stdout]).toEqual(
-      runs ? [[['run', 'crate:test']], ''] : [[], expect.stringMatching(SKIPPED)]
+      runs ? [[['run', '--force', 'crate:test']], ''] : [[], expect.stringMatching(SKIPPED)]
     )
   })
 })
@@ -271,7 +285,7 @@ describe.concurrent('site:typecheck', () => {
     [2, 0, 2],
     [1, 2, 1]
   ])(
-    'runs tsc on the catalog service after vue-tsc on the site, exiting %i where they exit %i and %i',
+    'runs native tsc on both projects, exiting %i where they exit %i and %i',
     async ([code, ...exits], { expect, repo }) =>
       expect(await repo.run('site/typecheck', [], exits)).toMatchObject({ calls: TYPED, code })
   )

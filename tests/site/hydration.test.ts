@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { build } from 'vitepress'
+import { $ } from 'bun'
 import { expect, it } from 'vitest'
 
 import { FIGURES } from '../../docs/.vitepress/lib/site/markdown.ts'
@@ -21,7 +21,9 @@ it('keeps a paragraph of five links ahead of a figure whole in the lean page chu
     `import { markdownOf } from '${MARKDOWN}'\nexport default { markdown: { config: markdownOf() } }\n`
   )
   await writeFile(join(scratch.path, 'index.md'), `Read from ${LINKS.join(', ')} at {{ home }}.\n`)
-  await build(scratch.path)
+  // Run VitePress in its own process so Rolldown can start its workers
+  // independently of the Vitest thread pool.
+  await $`bun run --no-orphans --bun vitepress build ${scratch.path}`.quiet()
   const [paragraph] = (await readFile(join(scratch.path, '.vitepress/dist/index.html'), 'utf8')).match(
     /<p>Read from .*?<\/p>/
   )!

@@ -30,7 +30,7 @@ const mounted = async (count?: number, since = 2 * HOUR) => {
 it.each([
   [
     'opens on the shield, then counts the satellites the catalog holds beside the day and time it was ' +
-      'fetched and how long ago, in UTC and en-US',
+      'fetched and how long ago, in New York and en-US',
     12_345,
     [
       '12,345',
@@ -39,7 +39,7 @@ it.each([
         hour: 'numeric',
         minute: '2-digit',
         month: 'short',
-        timeZone: 'UTC'
+        timeZone: 'America/New_York'
       }).format(FETCHED)}, 2 hours ago`
     ]
   ],

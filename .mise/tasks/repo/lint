@@ -1,5 +1,9 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "workflows"
-#MISE description = "Audit the workflows and the action manifests with zizmor, passing any further arguments to it"
+#MISE description = "Validate TOML with Taplo and audit the workflows and the action manifests with zizmor, passing any further arguments to it"
 
-zizmor "$@" .github
+git ls-files -z -- '*.toml' | xargs -0 taplo lint
+for file in .mise/mise.lock rust/Cargo.lock; do
+  taplo lint - < "$file"
+done
+zizmor --strict-collection --config .github/zizmor.yml "$@" .github

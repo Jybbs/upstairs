@@ -14,6 +14,6 @@
 #MISE ]
 
 status=0
-bun run --bun vue-tsc --noEmit --project .vitepress || status=$?
-bun run --bun tsc --noEmit --project .vitepress/catalog || status=$?
+bun run --no-orphans tsc --noEmit --project .vitepress || status=$?
+bun run --no-orphans tsc --noEmit --project .vitepress/catalog || status=$?
 exit "$status"

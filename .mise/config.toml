@@ -17,7 +17,7 @@ GHSA-fc5q-39xc-vjpf A ReDoS in `picomatch`, which only the build and test tools 
 AUDIT_UNCHECKED                       = """
 rust A core tool that `mise audit` lists as not checked, since OSV.dev holds no advisories for it
 """
-BUN_INSTALL_CACHE_DIR                 = "{{config_root}}/.cache/bun"
+BUN_INSTALL_CACHE_DIR                 = "{{ exec(command='git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo .git') | dirname }}/.store/bun"
 CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE = "3 days"
 NODE_COMPILE_CACHE                    = "{{config_root}}/.cache/node"
 NPM_CONFIG_IGNORE_SCRIPTS             = "1"
@@ -33,13 +33,25 @@ source_freshness_hash_contents = true
 locked = true
 
 [tools]
+"aqua:WebAssembly/binaryen"        = "133"
 bun                                = "1.4.5"
 cargo-deny                         = { os = ["linux", "macos/arm64", "windows"], version = "0.22.0" }
+cargo-nextest                      = "0.9.154"
 "github:EmbarkStudios/cargo-about" = { os = ["linux", "macos/arm64", "windows"], version = "0.9.3" }
 "github:wasm-bindgen/wasm-bindgen" = "0.2.130"
+hk                                 = "1.58.1"
 jq                                 = "1.8.2"
 lychee                             = "0.24.2"
-mr-boxington                       = "1.31.0"
-pinact                             = "5.0.2"
+mr-boxington                       = "2.2.0"
 rust                               = { components = "clippy,rustfmt", mr_boxington = true, profile = "minimal", targets = "wasm32-unknown-unknown", version = "1.100.0" }
+taplo                              = "0.10.0"
 zizmor                             = "1.33.1"
+
+[tasks."crate:adopt"]
+description = "Keep existing Cargo outputs when bringing a worktree under mbx management"
+hide = true
+run = """
+if [ -d rust/target ] && [ ! -L rust/target ]; then
+  mbx adopt rust
+fi
+"""

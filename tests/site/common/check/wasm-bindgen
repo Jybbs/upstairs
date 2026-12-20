@@ -7,3 +7,5 @@ done
 mkdir -p "$out"
 : > "$out/orbit.js"
 : > "$out/orbit_bg.wasm"
+: > "$out/orbit.d.ts"
+: > "$out/orbit_bg.wasm.d.ts"

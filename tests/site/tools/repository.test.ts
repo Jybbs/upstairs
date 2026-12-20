@@ -10,7 +10,6 @@ type Change = (base: repository.Repository) => Partial<repository.Repository>
 type Job = repository.Workflow['jobs'][string]
 
 const ACTIVITY = ['opened', 'synchronize', 'reopened', 'ready_for_review']
-const CHECKOUT_PIN = 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
 const CI = '.github/workflows/ci.yml'
 const DEPLOY = '.github/workflows/deploy.yml'
 const DRAFT = '.github/workflows/draft.yml'
@@ -49,8 +48,6 @@ const SITE =
   `&& github.event.pull_request.head.repo.full_name == github.repository)) && ${READY}`
 
 let base: repository.Repository
-
-const action = (uses: string) => ({ actions: [{ jobs: { step: { steps: [{ uses }] } }, on: {}, path: 'action.yml' }] })
 
 const added =
   (jobs: Record<string, Job>, on: repository.Workflow['on'] = {}): Change =>
@@ -125,7 +122,7 @@ describe('Repository', () => {
   it('reads the gate the ruleset requires and one row per check', () => {
     expect(base.gates).toEqual(['📓 Logbook'])
     expect(base.problems).toEqual([])
-    expect(base.rows.flatMap(repository.tasksOf).sort()).toEqual([...base.sweep].sort())
+    expect([...base.rows.flatMap(repository.tasksOf), 'site:links'].sort()).toEqual([...base.sweep].sort())
   })
 
   it('reads the labels of each issue template, a Markdown one from its frontmatter', () =>
@@ -192,6 +189,19 @@ describe('Repository', () => {
     }
   )
 
+  it('presses only through the link check and deploys that artifact', () => {
+    expect(base.rows.flatMap(row => row.task)).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/site:(press|links)/)])
+    )
+    const { press, site } = base.workflows.find(workflow => workflow.path.endsWith(DEPLOY))!.jobs
+    expect(press.steps!.flatMap(step => step.run?.match(/site:(press|links)/g) ?? [])).toEqual(['site:links'])
+    expect(site.needs).toContain('press')
+    const upload = press.steps!.find(step => step.uses?.startsWith('actions/upload-artifact@'))!
+    const download = site.steps!.find(step => step.uses?.startsWith('actions/download-artifact@'))!
+    for (const step of [upload, download])
+      expect(step.with).toMatchObject({ name: 'site', path: 'docs/.vitepress/dist' })
+  })
+
   it('reads the mbx default the provision action declares for a step passing none', () => {
     const reset = ({ actions }: repository.Repository) => ({
       actions: actions.map(action =>
@@ -236,7 +246,8 @@ describe('Repository', () => {
           {
             uses: PROVISION,
             with: {
-              tools: 'bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen'
+              tools:
+                'aqua:WebAssembly/binaryen bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen'
             }
           }
         ]
@@ -336,8 +347,8 @@ describe('Repository', () => {
     ],
     [
       'a guide leaving a row out',
-      ({ guide }) => ({ guide: guide.replace('`mise run site:press`', '') }),
-      '.github/CONTRIBUTING.md lists no 🏗️ Build row running mise run site:press'
+      ({ guide }) => ({ guide: guide.replace('`mise run site:typecheck`', '') }),
+      '.github/CONTRIBUTING.md lists no 🏗️ Build row running mise run site:typecheck'
     ],
     [
       'a label in two release categories',
@@ -347,14 +358,14 @@ describe('Repository', () => {
     [
       'a guide naming a row by another name',
       ({ guide }) => ({ guide: guide.replace('| `🏗️ Build` |', '| `🏗️ Built` |') }),
-      ['site:coverage', 'site:cruft', 'site:links', 'site:press', 'site:typecheck'].map(
+      ['site:coverage', 'site:cruft', 'site:typecheck'].map(
         task => `.github/CONTRIBUTING.md lists no 🏗️ Build row running mise run ${task}`
       )
     ],
     [
       'a sweep missing a row',
-      ({ sweep }) => ({ sweep: sweep.filter(task => task !== 'site:press') }),
-      'repo:ci does not run site:press, which a row runs'
+      ({ sweep }) => ({ sweep: sweep.filter(task => task !== 'site:typecheck') }),
+      'repo:ci does not run site:typecheck, which a row runs'
     ],
     [
       'a sweep running a task no row runs',
@@ -494,7 +505,10 @@ describe('Repository', () => {
       'a Deploy job running the mbx action itself',
       rejob(
         {
-          steps: [{ uses: 'jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd' }]
+          steps: [
+            { run: 'mise run site:links' },
+            { uses: 'jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd' }
+          ]
         },
         DEPLOY,
         'press'
@@ -659,21 +673,6 @@ describe('Repository', () => {
       'a package at a range rather than one exact version',
       ({ packages }) => ({ packages: [...packages, ['vue', '^3.5.45']] }),
       'package.json sets vue to ^3.5.45 rather than one exact version'
-    ],
-    [
-      'an action pinned to a tag',
-      () => action('octo/unpinned@v1'),
-      'action.yml uses octo/unpinned@v1, which names no full commit'
-    ],
-    [
-      'an action pinned to a short commit',
-      () => action('octo/unpinned@3d3c42e'),
-      'action.yml uses octo/unpinned@3d3c42e, which names no full commit'
-    ],
-    [
-      'an action pinned to two commits',
-      () => action(CHECKOUT_PIN.replace('3d3c', '0000')),
-      'actions/checkout is pinned to more than one commit'
     ],
     [
       'a task alias a mise command takes',

@@ -1,8 +1,9 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "lint"
 #MISE depends     = ["site:install"]
-#MISE description = "Lint the TypeScript with Oxlint, failing on any warning and on a disabled, pending, or conditionally skipped test, and passing any further arguments to it"
+#MISE description = "Check TypeScript formatting with oxfmt and lint with Oxlint, failing on any warning and on a disabled, pending, or conditionally skipped test, and passing any further arguments to it"
 #MISE sources     = [
+#MISE   ".oxfmtrc.json",
 #MISE   "bun.lock",
 #MISE   "docs/.vitepress/**",
 #MISE   "package.json",
@@ -27,3 +28,4 @@ bun run oxlint \
   "$@" \
   docs/.vitepress \
   tests/site
+bun run oxfmt --check 'docs/.vitepress/{catalog,lib,preview,theme,tools}/**/*.{ts,tsx}' 'docs/.vitepress/*.ts' 'tests/site/**/*.{ts,tsx}'

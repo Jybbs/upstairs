@@ -92,18 +92,10 @@ const past = (name: string, current: string) => name in NEWEST && Bun.semver.ord
  * releases.
  */
 const registriesAt = (root: string): lift.Registries => ({
-  actions: async () => new Map(['github/codeql-action', 'jdx/mise-action'].map(name => [name, 'v5.2.9'])),
+  action: async name =>
+    ['github/codeql-action', 'jdx/mise-action'].includes(name) ? { tag: 'v5.2.9', sha: LIFTED } : undefined,
   crate: released,
   pack: released,
-
-  packs: async () => {
-    const manifest = JSON.parse(await Bun.file(join(root, 'package.json')).text())
-    return new Map(
-      Object.entries<string>({ ...manifest.dependencies, ...manifest.devDependencies })
-        .filter(([name, current]) => past(name, current))
-        .map(([name]) => [name, { held: false, newest: NEWEST[name] }])
-    )
-  },
 
   tools: async () => {
     const { tools } = Bun.TOML.parse(await Bun.file(join(root, '.mise/config.toml')).text()) as {
@@ -121,51 +113,9 @@ const registriesAt = (root: string): lift.Registries => ({
 })
 
 /**
- * Writes `NEWEST` for each pin named by the write `command` into the files
- * of the tree at `cwd`, as the tool the command runs would.
- */
-const upgraded = async (cwd: string, command: string[]) => {
-  const name = command.at(-1)!.split('@')[0]
-  const write = async (path: string, edit: (text: string) => string) =>
-    Bun.write(join(cwd, path), edit(await Bun.file(join(cwd, path)).text()))
-  if (command[0] === 'mise') {
-    await write('.mise/config.toml', text =>
-      text
-        .split('\n')
-        .map(line =>
-          line.startsWith(`"${name}"`) || line.startsWith(`${name} `)
-            ? line.replace(/"(\d[^"]*)"/, `"${NEWEST[name]}"`)
-            : line
-        )
-        .join('\n')
-    )
-  } else if (command[0] === 'bun') {
-    await write('package.json', text => {
-      const manifest = JSON.parse(text)
-      for (const key of ['dependencies', 'devDependencies'])
-        if (key in manifest && name in manifest[key]) {
-          manifest[key][name] = NEWEST[name]
-        }
-      return JSON.stringify(manifest, null, 2)
-    })
-  } else {
-    const include = new RegExp(name)
-    const pinned = /([\w.-]+\/[\w.-]+)((?:\/[\w.-]+)*@)[0-9a-f]{40} # \S+/g
-    for (const path of await Array.fromAsync(new Bun.Glob('.github/**/*.yml').scan({ cwd, dot: true }))) {
-      await write(path, text =>
-        text.replace(pinned, (line, repository, rest) =>
-          include.test(repository) ? `${repository}${rest}${LIFTED} # v5.2.9` : line
-        )
-      )
-    }
-  }
-}
-
-/**
  * A scratch repository holding `SEEDED` in one commit, where a trial's `mise`
  * calls go to a stand-in recording each and failing a check where the tree it
- * runs in holds a text the case names, and each upgrade command writes the
- * newest release into the tree, while `git` runs for real.
+ * runs in holds a text the case names. Git runs for real.
  */
 class Repo {
   readonly calls: string[][] = []
@@ -186,15 +136,11 @@ class Repo {
   }
 
   /**
-   * Runs `git` for real, applies each upgrade command, and answers every other
+   * Runs `git` for real and answers every
    * `mise` call, exiting 1 where every text `failing` lists beside the call's
    * last argument sits in one of the trial's manifests.
    */
   readonly run: lift.Run = async (command, cwd, env) => {
-    if (command[0] === 'bun' || command[0] === 'pinact' || (command[1] === 'lock' && command.length > 2)) {
-      await upgraded(cwd, command)
-      return { exitCode: 0, output: '' }
-    }
     if (command[0] !== 'mise') return lift.shell(command, cwd, env)
     this.calls.push(command)
     const texts = await Promise.all(Object.keys(SEEDED).map(path => Bun.file(join(cwd, path)).text()))
@@ -253,10 +199,8 @@ describe.concurrent('lift', () => {
     async ({ args }, { expect, scratch }) => {
       const repo = await Repo.seeded(scratch)
       const waiting = [{ clears: '2026-12-04T10:00:00.000Z', version: '0.19.3' }]
-      const pack = async () => ({ newest: '0.19.1', waiting })
-      const packs = async () =>
-        new Map([...(await repo.registries.packs()), ['katex', { held: true, newest: '0.19.1' }]])
-      const text = await lift.lift(args, repo.root, { ...repo.registries, pack, packs }, repo.run)
+      const pack = async (name: string) => (name === 'katex' ? { newest: '0.19.1', waiting } : released(name))
+      const text = await lift.lift(args, repo.root, { ...repo.registries, pack }, repo.run)
       expect(text.split('\n').slice(-3)).toEqual([
         '',
         'SOURCE  PIN    WAITING  CLEARS',
@@ -329,17 +273,11 @@ describe.concurrent('lift', () => {
     expect(JSON.parse(await repo.read('package.json')).devDependencies['@types/bun']).toBe('1.4.5')
   })
 
-  it('names the pin whose write command fails and still prints the table of every lift', async ({
-    expect,
-    scratch
-  }) => {
+  it('names a pin whose required metadata is missing', async ({ expect, scratch }) => {
     const repo = await Repo.seeded(scratch)
-    const run: lift.Run = async (command, cwd, env) =>
-      command[0] === 'mise' && command[1] === 'lock' && command.length > 2
-        ? { exitCode: 1, output: 'No lockfile URL found' }
-        : repo.run(command, cwd, env)
-    const table = await lift.lift(['--try'], scratch, repo.registries, run)
-    expect(table).toMatch(/^mise +rust .* fails write rust$/m)
+    const action = async () => ({ tag: 'v8.0.0', sha: '' })
+    const table = await lift.lift(['--try'], scratch, { ...repo.registries, action }, repo.run)
+    expect(table).toMatch(/^actions +jdx\/mise-action .* fails write jdx\/mise-action$/m)
     expect(table).toMatch(/^cargo /m)
   })
 
@@ -352,7 +290,10 @@ describe.concurrent('lift', () => {
     await repo.commit({
       'package.json': `${JSON.stringify({ ...manifest, overrides: { ...manifest.overrides, ws: '8.23.0' } }, null, 2)}\n`
     })
-    const registries = { ...repo.registries, pack: async () => ({ newest: '8.23.1', waiting: [] }) }
+    const registries = {
+      ...repo.registries,
+      pack: async (name: string) => (name === 'ws' ? { newest: '8.23.1', waiting: [] } : released(name))
+    }
     const updated: string[][] = []
     const run: lift.Run = async (command, cwd, env) => {
       if (command[0] === 'bun') updated.push(command)
@@ -552,10 +493,10 @@ describe.concurrent('lift', () => {
   it('names an action pinned with no version comment by its short commit', async ({ expect, scratch }) => {
     const repo = await Repo.seeded(scratch)
     await repo.commit({
-      '.github/workflows/scan.yml': `jobs:\n  scan:\n    steps:\n      - uses : actions/checkout@${CHECKOUT}\n`
+      '.github/workflows/ci.yml': `jobs:\n  scan:\n    steps:\n      - uses : actions/checkout@${CHECKOUT}\n`
     })
-    const actions = async () => new Map([['actions/checkout', 'v7.0.2']])
-    const table = await lift.lift([], scratch, { ...repo.registries, actions }, repo.run)
+    const action = async () => ({ tag: 'v7.0.2', sha: LIFTED })
+    const table = await lift.lift([], scratch, { ...repo.registries, action }, repo.run)
     expect(
       table
         .split('\n')
@@ -564,20 +505,67 @@ describe.concurrent('lift', () => {
     ).toEqual([['actions', 'actions/checkout', CHECKOUT.slice(0, 7), 'v7.0.2']])
   })
 
-  it('moves an action through pinact held to the window in days and to its own repository', async ({
-    expect,
-    scratch
-  }) => {
+  it('checks the entire patch before applying it and preserves modes and local holds', async ({ expect, scratch }) => {
     const repo = await Repo.seeded(scratch)
+    await repo.git('update-index', '--chmod=+x', 'package.json')
+    await repo.git('-c', 'user.email=lift@upstairs.fyi', '-c', 'user.name=lift', 'commit', '-qm', 'mode')
+    await repo.git('checkout-index', '-f', 'package.json')
+    await Bun.write(join(scratch, lift.HOLDS), 'rust = "keep"\n')
     const commands: string[][] = []
+    await lift.lift(['--write'], scratch, repo.registries, async (command, cwd, env) => {
+      if (command[1] === 'apply') commands.push(command)
+      return repo.run(command, cwd, env)
+    })
+    expect(commands.map(args => args.includes('--check'))).toEqual([true, false])
+    expect(await repo.git('diff', '--summary')).toBe('')
+    expect(await repo.read(lift.HOLDS)).toBe('rust = "keep"\n')
+    expect(await repo.read('package.json')).toContain('7.0.2')
+  })
+
+  it('rejects a late conflict without writing any other file', async ({ expect, scratch }) => {
+    const repo = await Repo.seeded(scratch)
     const run: lift.Run = async (command, cwd, env) => {
-      if (command[0] === 'pinact') commands.push(command)
+      if (command.at(-1) === 'crate:test') await Bun.write(join(scratch, 'package.json'), 'concurrent change')
       return repo.run(command, cwd, env)
     }
-    await lift.lift(['--write'], scratch, repo.registries, run)
-    expect(commands).toEqual([
-      ['pinact', 'run', '--update', '--min-age', '3', '--include', '^\\x6adx\\/mise\\x2daction(/|$)']
-    ])
+    await expect(lift.lift(['--write', '--hold', 'rust', 'Waits'], scratch, repo.registries, run)).rejects.toThrow(
+      /apply/
+    )
+    expect(await Bun.file(join(scratch, lift.HOLDS)).exists()).toBe(false)
+    expect(await repo.read('package.json')).toBe('concurrent change')
+    expect(await repo.git('diff', '--name-only')).toBe('package.json\n')
+  })
+
+  it('leaves a hold made during verification in place and rejects the lift', async ({ expect, scratch }) => {
+    const repo = await Repo.seeded(scratch)
+    const run: lift.Run = async (command, cwd, env) => {
+      if (command.at(-1) === 'crate:test') await Bun.write(join(scratch, lift.HOLDS), 'rust = "keep"\n')
+      return repo.run(command, cwd, env)
+    }
+    await expect(lift.lift(['--write'], scratch, repo.registries, run)).rejects.toThrow(/checkout changed/)
+    expect(await repo.read(lift.HOLDS)).toBe('rust = "keep"\n')
+    expect(await repo.git('diff')).toBe('')
+  })
+
+  it('refuses a lockfile mode change during preparation', async ({ expect, scratch }) => {
+    const repo = await Repo.seeded(scratch)
+    await repo.commit({ 'bun.lock': 'locked\n' })
+    const run: lift.Run = async (command, cwd, env) => {
+      if (command.at(-1) === 'lock:sync') await $`chmod +x bun.lock`.cwd(cwd)
+      return repo.run(command, cwd, env)
+    }
+    await expect(lift.lift(['--write'], scratch, repo.registries, run)).rejects.toThrow(/file modes/)
+    expect(await repo.git('diff')).toBe('')
+  })
+
+  it('refuses an unrelated change made by a check in the trial', async ({ expect, scratch }) => {
+    const repo = await Repo.seeded(scratch)
+    const run: lift.Run = async (command, cwd, env) => {
+      if (command.at(-1) === 'crate:test') await Bun.write(join(cwd, 'package.json'), 'unverified')
+      return repo.run(command, cwd, env)
+    }
+    await expect(lift.lift(['--write'], scratch, repo.registries, run)).rejects.toThrow(/trial changed/)
+    expect(await repo.git('diff')).toBe('')
   })
 
   it('writes nothing where the lifts passing alone fail together, naming the check', async ({ expect, scratch }) => {
@@ -726,68 +714,33 @@ describe('LiveRegistries', () => {
     (exitCode: number, output: string): lift.Run =>
     async () => ({ exitCode, output })
 
-  test('reads the version each action pinact would move to from the lines its diff adds', async () => {
-    const registries = new lift.LiveRegistries(
-      '.',
-      ran(
-        1,
-        [
-          'INF skip release due to cooldown tag=v5.5.0',
-          '.github/actions/provision/action.yml:31',
-          `-       uses : jdx/mise-action@${MISE} # v5.3.0`,
-          `+       uses : jdx/mise-action@${LIFTED} # v5.4.0`,
-          '.github/workflows/scan.yml:12',
-          `-       - uses : github/codeql-action/init@${CODEQL} # v4.1.0`,
-          `+       - uses : github/codeql-action/init@${LIFTED} # v4.2.0`,
-          ''
-        ].join('\n')
+  test('resolves the highest eligible GitHub release to a full commit', async () => {
+    const stable = { published_at: '2026-11-28T00:00:00Z', tag_name: 'v1.9.0' }
+    const releases = [
+      { ...stable, tag_name: 'v1.11.0', prerelease: true },
+      { ...stable, tag_name: 'v1.13.0', draft: true },
+      { ...stable, tag_name: 'v1.14.0', published_at: '2026-11-28T00:00:01Z' },
+      { ...stable, tag_name: 'v1.10.0' },
+      stable
+    ]
+    const run = vi.fn<lift.Run>(async args => ({
+      exitCode: 0,
+      output: JSON.stringify(args[2].includes('releases') ? releases : { sha: LIFTED })
+    }))
+    const registries = new lift.LiveRegistries('.', run)
+    expect(await registries.action('jdx/mise-action', 'v1.0.0')).toEqual({ tag: 'v1.10.0', sha: LIFTED })
+    expect(run.mock.calls[1][0]).toEqual(['gh', 'api', 'repos/jdx/mise-action/commits/v1.10.0'])
+    expect(await registries.action('jdx/mise-action', 'v2.0.0')).toBeUndefined()
+  })
+
+  test('rejects a short commit for an action', async () => {
+    const run: lift.Run = async args => ({
+      exitCode: 0,
+      output: JSON.stringify(
+        args[2].includes('releases') ? [{ published_at: '2026-11-01T00:00:00Z', tag_name: 'v2.0.0' }] : { sha: '1234' }
       )
-    )
-    expect(await registries.actions()).toEqual(
-      new Map([
-        ['jdx/mise-action', 'v5.4.0'],
-        ['github/codeql-action', 'v4.2.0']
-      ])
-    )
-  })
-
-  test('reads no action to move where pinact exits 0, and fails with what a failing run printed', async () => {
-    const quiet = new lift.LiveRegistries('.', ran(0, 'INF skip release due to cooldown'))
-    expect(await quiet.actions()).toEqual(new Map())
-    await expect(new lift.LiveRegistries('.', ran(1, 'HTTP 404')).actions()).rejects.toThrow('failed with HTTP 404')
-  })
-
-  test('asks pinact for the diff of an update held to the window in days', async () => {
-    const run = vi.fn<lift.Run>(async () => ({ exitCode: 0, output: '' }))
-    await new lift.LiveRegistries('.', run).actions()
-    expect(run).toHaveBeenCalledWith(['pinact', 'run', '--update', '--min-age', '3', '--diff'], '.')
-  })
-
-  test('reads each package bun outdated lists with its newest release and whether the window holds one back', async () => {
-    const registries = new lift.LiveRegistries(
-      '.',
-      ran(
-        0,
-        [
-          'bun outdated v1.4.5 (a7733435c)',
-          '|--------------------------------------------------------------------------------|',
-          '| Package                         | Current      | Update       | Latest         |',
-          '|---------------------------------|--------------|--------------|----------------|',
-          '| maplibre-gl                     | 6.19.0       | 6.19.0       | 6.20.0         |',
-          '|---------------------------------|--------------|--------------|----------------|',
-          '| @cloudflare/workers-types (dev) | 5.20261124.1 | 5.20261124.1 | 5.20261129.1 * |',
-          '|--------------------------------------------------------------------------------|',
-          "Note: The * indicates that version isn't true latest due to minimum release age",
-          ''
-        ].join('\n')
-      )
-    )
-    expect(await registries.packs()).toEqual(
-      new Map([
-        ['@cloudflare/workers-types', { held: true, newest: '5.20261129.1' }],
-        ['maplibre-gl', { held: false, newest: '6.20.0' }]
-      ])
-    )
+    })
+    await expect(new lift.LiveRegistries('.', run).action('actions/cache', 'v1.0.0')).rejects.toThrow('Invalid commit')
   })
 
   test('reads each tool mise outdated lists with its request and the release a bump writes', async () => {
@@ -816,11 +769,10 @@ describe('the window', () => {
 
   test('sets the window in bunfig.toml, for Cargo, and for mise to the span lift uses', async () => {
     const { install } = await read<{ install: { minimumReleaseAge: number } }>('bunfig.toml')
-    const { env, settings, tools } = await read<Record<string, Record<string, string>>>('.mise/config.toml')
+    const { env, settings } = await read<Record<string, Record<string, string>>>('.mise/config.toml')
     expect(install.minimumReleaseAge).toBe(lift.WINDOW)
     expect(env.CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE).toBe(`${lift.WINDOW / 86_400} days`)
     expect(settings.minimum_release_age).toBe(`${lift.WINDOW / 86_400}d`)
-    expect(tools).toHaveProperty('pinact')
   })
 
   test('comments the version of every action pinned by commit', async () => {

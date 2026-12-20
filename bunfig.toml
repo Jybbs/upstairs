@@ -1,2 +1,5 @@
+[run]
+noOrphans = true
+
 [install]
 minimumReleaseAge = 259200

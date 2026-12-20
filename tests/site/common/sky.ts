@@ -36,7 +36,6 @@ export const freshSky = async <T>(load: () => Promise<{ default: T }>) => {
  * 2026.
  */
 export const lateSky = async <T>(load: () => Promise<{ default: T }>) => {
-  vi.stubEnv('TZ', 'America/New_York')
   const fresh = await freshSky(load)
   fresh.sky.start.value = new Date(2026, 10, 10, 23, 47).getTime()
   return fresh

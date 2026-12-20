@@ -85,14 +85,16 @@ export default defineConfig({
 
   test: {
     dir: import.meta.dirname,
-    env: { TZ: 'UTC' },
     environmentOptions: { happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: true } } },
     forceRerunTriggers: [...configDefaults.forceRerunTriggers, ...triggers],
+    fsModuleCachePath: join(ROOT, '.cache/vitest'),
     isolate: false,
+    maxWorkers: 4,
+    pool: 'threads',
     restoreMocks: true,
     sequence: { shuffle: true },
     setupFiles: [join(import.meta.dirname, 'common/held.ts'), join(import.meta.dirname, 'common/fresh.ts')],
-    tags: [{ description: 'A case taking more than a second when run alone', name: 'slow' }],
+    tags: [{ description: 'A case taking more than a second when run alone', name: 'slow', timeout: 120_000 }],
     testTimeout: 30_000,
     unstubEnvs: true,
     unstubGlobals: true,

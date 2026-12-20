@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 
+import { $ } from 'bun'
 import { describe, expect, it, vi } from 'vitest'
 
 import { encode } from '../../../../docs/.vitepress/catalog/encode.ts'
@@ -120,9 +121,12 @@ describe('the ages of a catalog', () => {
 })
 
 describe('the epoch of a record', () => {
-  it.each(['America/New_York', 'Asia/Tokyo'])('reads an epoch as UTC to the millisecond in %s', zone => {
-    vi.stubEnv('TZ', zone)
-    expect(catalog.timeOf('2026-11-06T11:57:30.504672')).toBe(Date.UTC(2026, 10, 6, 11, 57, 30, 504))
+  it.each(['America/New_York', 'Asia/Tokyo'])('reads an epoch as UTC to the millisecond in %s', async zone => {
+    // Bun threads share the process time zone. Start each clock in its own process.
+    const read = `import { timeOf } from './.vitepress/lib/orbit/catalog.ts'
+      console.log(timeOf('2026-11-06T11:57:30.504672'))`
+    const epoch = await $`TZ=${zone} bun -e ${read}`.text()
+    expect(Number(epoch)).toBe(Date.UTC(2026, 10, 6, 11, 57, 30, 504))
   })
 })
 

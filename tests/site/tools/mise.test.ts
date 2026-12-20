@@ -20,7 +20,6 @@ const CHECKS = [
   'site:cruft',
   'site:links',
   'site:lint',
-  'site:press',
   'site:typecheck'
 ]
 const COMPILE = '.mise/tasks/crate/compile'
@@ -92,7 +91,7 @@ describe.concurrent('crate:compile', () => {
     await project.run('crate:compile')
     await Promise.all(SOURCES.map(file => project.change(file)))
     const again = await project.run('crate:compile')
-    expect([again.code, await project.programs()]).toEqual([0, ['build', 'wasm-bindgen']])
+    expect([again.code, await project.programs()]).toEqual([0, ['build', 'wasm-bindgen', 'run']])
   })
 
   it.for([...SOURCES, '.mise/mise.lock'])(
@@ -101,7 +100,17 @@ describe.concurrent('crate:compile', () => {
       await project.run('crate:compile')
       await project.change(file, 'edited\n')
       await project.run('crate:compile')
-      expect(await project.programs()).toEqual(['build', 'wasm-bindgen', 'build', 'wasm-bindgen'])
+      expect(await project.programs()).toEqual(['build', 'wasm-bindgen', 'run', 'build', 'wasm-bindgen', 'run'])
+    }
+  )
+
+  it.for(['orbit.js', 'orbit.d.ts', 'orbit_bg.wasm', 'orbit_bg.wasm.d.ts'])(
+    'regenerates a missing %s even with all other outputs present',
+    async (file, { expect, project }) => {
+      await project.run('crate:compile')
+      await rename(join(project.root, 'rust/pkg', file), join(project.root, file))
+      expect((await project.run('crate:compile')).code).toBe(0)
+      expect(await project.programs()).toEqual(['build', 'wasm-bindgen', 'run', 'build', 'wasm-bindgen', 'run'])
     }
   )
 
@@ -109,7 +118,7 @@ describe.concurrent('crate:compile', () => {
     await project.run('crate:compile')
     await rename(join(project.root, 'rust/pkg'), join(project.root, 'rust/pkg.junk'))
     await project.run('crate:compile')
-    expect(await project.programs()).toEqual(['build', 'wasm-bindgen', 'build', 'wasm-bindgen'])
+    expect(await project.programs()).toEqual(['build', 'wasm-bindgen', 'run', 'build', 'wasm-bindgen', 'run'])
   })
 })
 

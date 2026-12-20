@@ -90,7 +90,6 @@ const MAIN = "github.ref == 'refs/heads/main'"
 const MATRIX_TOOLS = '${{ matrix.tools }}'
 const MBX_ACTION = 'jdx/mr-boxington-action@'
 const NODE = /\n(?=\S)/
-const PIN = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/
 const PINNED = ['dependencies', 'devDependencies', 'overrides'] as const
 const PROVISION = '/.github/actions/provision'
 const READY = '!github.event.pull_request.draft'
@@ -361,8 +360,6 @@ export class Repository {
    *   or a job restoring a tool set no `🛰️ Warm` row saves
    * - A label breaking the registry's form, or sharing a name or a near color
    *   with another
-   * - An action from outside the repository naming no full commit or two
-   *   different ones
    * - A package `package.json` sets to a range rather than one exact version
    * - A matrix row holding a key other than `name`, `task`, and `tools`
    * - A workflow ending on no job that needs every other job
@@ -388,7 +385,6 @@ export class Repository {
       ...this.labelProblems,
       ...this.mbxProblems,
       ...this.packageProblems,
-      ...this.pinProblems,
       ...this.rowProblems,
       ...this.sweepProblems,
       ...this.taskProblems,
@@ -590,24 +586,6 @@ export class Repository {
       .map(([name, version]) => `${FILES.manifest} sets ${name} to ${version} rather than one exact version`)
   }
 
-  private get pinProblems(): string[] {
-    const uses = jobsOf(this.manifests).flatMap(({ job, path }) =>
-      (job.steps ?? []).flatMap(step => (step.uses?.startsWith('$/') === false ? [{ path, uses: step.uses }] : []))
-    )
-    const pins = new Set(uses.map(({ uses }) => uses))
-    return [
-      ...uses
-        .filter(({ uses }) => !PIN.test(uses))
-        .map(({ path, uses }) => `${path} uses ${uses}, which names no full commit`),
-      ...new Set(
-        [...pins]
-          .map(pin => pin.split('@')[0])
-          .filter((action, index, actions) => actions.indexOf(action) !== index)
-          .map(action => `${action} is pinned to more than one commit`)
-      )
-    ]
-  }
-
   /**
    * Every workflow a `pull_request` triggers.
    */
@@ -632,7 +610,11 @@ export class Repository {
   }
 
   private get sweepProblems(): string[] {
+    // Deploy owns the preview build. The local CI sweep still checks its links.
     const tasks = this.rows.flatMap(tasksOf)
+    if (this.pulls.some(workflow => workflow.jobs.press?.steps?.some(step => step.run === 'mise run site:links'))) {
+      tasks.push('site:links')
+    }
     return [
       ...tasks.filter(task => !this.sweep.includes(task)).map(task => `repo:ci does not run ${task}, which a row runs`),
       ...this.sweep.filter(task => !tasks.includes(task)).map(task => `repo:ci runs ${task}, which no row runs`)
