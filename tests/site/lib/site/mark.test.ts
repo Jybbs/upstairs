@@ -1,23 +1,23 @@
-import { Resvg }                from '@resvg/resvg-js'
+import { Resvg } from '@resvg/resvg-js'
 import { describe, expect, it } from 'vitest'
 
-import MARK                 from '../../../../docs/.vitepress/lib/site/mark.json' with { type: 'json' }
-import * as mark            from '../../../../docs/.vitepress/lib/site/mark.ts'
+import MARK from '../../../../docs/.vitepress/lib/site/mark.json' with { type: 'json' }
+import * as mark from '../../../../docs/.vitepress/lib/site/mark.ts'
 import { SCHEMES, type SchemeName } from '../../../../docs/.vitepress/lib/site/palette.ts'
 import { README, publicOf } from '../../common/shipped.ts'
 
 const DRAWINGS = [
-  { drawing: 'the word’s drawing alone',            height: 69.7, outlined: false, u: MARK.word },
-  { drawing: 'the word’s drawing over the outline', height: 69.6, outlined: true,  u: MARK.word },
-  { drawing: 'the word’s drawing over the outline', height: 29.1, outlined: true,  u: MARK.word },
-  { drawing: 'the 16 px drawing over the outline',  height: 29,   outlined: true,  u: MARK.s16.d }
+  { drawing: 'the word’s drawing alone', height: 69.7, outlined: false, u: MARK.word },
+  { drawing: 'the word’s drawing over the outline', height: 69.6, outlined: true, u: MARK.word },
+  { drawing: 'the word’s drawing over the outline', height: 29.1, outlined: true, u: MARK.word },
+  { drawing: 'the 16 px drawing over the outline', height: 29, outlined: true, u: MARK.s16.d }
 ]
-const NAMES    = Object.keys(SCHEMES) as SchemeName[]
-const WORDS    = [
+const NAMES = Object.keys(SCHEMES) as SchemeName[]
+const WORDS = [
   { drawn: mark.drawnWordOf, word: 'the settled word' },
   { drawn: mark.fadedWordOf, word: 'the faded word' }
 ]
-const DRAWN    = DRAWINGS.flatMap(drawing => WORDS.map(word => ({ ...drawing, ...word })))
+const DRAWN = DRAWINGS.flatMap(drawing => WORDS.map(word => ({ ...drawing, ...word })))
 
 const sizeOf = (svg: string) => {
   const [, width, height] = svg.match(/ width="([\d.]+)" height="([\d.]+)"/)!.map(Number)
@@ -31,10 +31,12 @@ describe('the word', () => {
     expect(word.includes(`d="${MARK.capital}"`)).toBe(outlined)
   })
   it.each(WORDS)('sets the U of $word in its own color', ({ drawn }) =>
-    expect(drawn(72, '#000000', '#ffffff')).toContain(`d="${MARK.word}" fill="#ffffff"`))
+    expect(drawn(72, '#000000', '#ffffff')).toContain(`d="${MARK.word}" fill="#ffffff"`)
+  )
   it('sets the settled word’s lowercase and tittle in ink', () =>
-    expect(mark.drawnWordOf(72, '#000000', '#ffffff'))
-      .toContain(`<path d="${MARK.lowercase}${MARK.tittle}" fill="#000000"/>`))
+    expect(mark.drawnWordOf(72, '#000000', '#ffffff')).toContain(
+      `<path d="${MARK.lowercase}${MARK.tittle}" fill="#000000"/>`
+    ))
   it('fills the faded word’s lowercase from the U’s color to ink across the p to the a', () => {
     const faded = mark.fadedWordOf(72, '#000000', '#ffffff')
     expect(faded).toContain(`x1="${MARK.fade.from}" x2="${MARK.fade.to}" y1="0" y2="0"`)
@@ -48,7 +50,8 @@ describe('the word', () => {
 describe('the files the README and the browser read', () => {
   it('ships the favicon the mark draws', () => expect(publicOf('favicon.svg')).toBe(mark.faviconOf()))
   it.each(NAMES)('ships the README’s word in the %s scheme', scheme =>
-    expect(publicOf(`wordmark-${scheme}.svg`)).toBe(mark.wordmarkOf(scheme)))
+    expect(publicOf(`wordmark-${scheme}.svg`)).toBe(mark.wordmarkOf(scheme))
+  )
   it.each(NAMES)('fades the README’s word in the %s scheme as the cards draw it', scheme => {
     const word = mark.wordmarkOf(scheme)
     expect(word).toContain(mark.fadedWordOf(sizeOf(word).height, SCHEMES[scheme].ink, SCHEMES[scheme].u))
@@ -69,7 +72,8 @@ describe('the files the README and the browser read', () => {
   it('opens the README’s sections on their emoji in order', () =>
     expect(README.match(/^## \S+/gmu)).toEqual(['## 🛰️', '## 📍', '## ⌨️', '## ©️']))
   it.each(NAMES)('colors the favicon’s U as the %s scheme colors the word’s', scheme =>
-    expect(mark.faviconOf()).toContain(`fill:${SCHEMES[scheme].u}`))
+    expect(mark.faviconOf()).toContain(`fill:${SCHEMES[scheme].u}`)
+  )
 
   describe('the touch icon', () => {
     const touch = new Resvg(mark.touchIconOf(), { font: { loadSystemFonts: false } }).render()
@@ -84,8 +88,7 @@ describe('the files the README and the browser read', () => {
 
     it('fills every corner with the Daylight U, leaving no pixel transparent', () => {
       const last = mark.TOUCH.size - 1
-      expect([pixel(0, 0), pixel(last, 0), pixel(0, last), pixel(last, last)])
-        .toEqual(Array(4).fill(SCHEMES.day.u))
+      expect([pixel(0, 0), pixel(last, 0), pixel(0, last), pixel(last, last)]).toEqual(Array(4).fill(SCHEMES.day.u))
     })
 
     it('knocks the favicon’s drawing out of the ground in the Daylight page’s color', () => {

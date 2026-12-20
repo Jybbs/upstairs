@@ -2,48 +2,49 @@
  * Writes a workflow run's summary from the jobs of the run and the `needs`
  * context of its gate.
  */
-import { $ }          from 'bun'
+import { $ } from 'bun'
 import { appendFile } from 'node:fs/promises'
-import { basename }   from 'node:path'
+import { basename } from 'node:path'
 
 interface Context {
-  fields   : Fields
-  jobs     : string
-  needs    : Needs
-  summary  : string
-  template : string
+  fields: Fields
+  jobs: string
+  needs: Needs
+  summary: string
+  template: string
 }
 
 interface Job {
-  conclusion : string | null
-  name       : string
-  status     : string
-  steps?     : { name: string }[]
+  conclusion: string | null
+  name: string
+  status: string
+  steps?: { name: string }[]
 }
 
 interface Logbook {
-  passed  : boolean
-  summary : string
+  passed: boolean
+  summary: string
 }
 
 type Fields = Record<string, string>
 
-type Needs = Record<string, { outputs?: Fields, result: string }>
+type Needs = Record<string, { outputs?: Fields; result: string }>
 
-const FAILED  = /^Failed task ([^$].*)$/
-const FIELD   = /\{\{([\w.-]+)\}\}/g
-const LIST    = new Intl.ListFormat('en')
+const FAILED = /^Failed task ([^$].*)$/
+const FIELD = /\{\{([\w.-]+)\}\}/g
+const LIST = new Intl.ListFormat('en')
 const PASSING = new Set(['skipped', 'success'])
 
 /**
  * Fills each `{{field}}` in `template` from `fields`, leaving out each line
  * naming a field that is unset or empty.
  */
-const filledOf = (template: string, fields: Fields) => template
-  .split('\n')
-  .filter(line => [...line.matchAll(FIELD)].every(([, key]) => fields[key]))
-  .map(line => line.replace(FIELD, (_, key) => fields[key]))
-  .join('\n')
+const filledOf = (template: string, fields: Fields) =>
+  template
+    .split('\n')
+    .filter(line => [...line.matchAll(FIELD)].every(([, key]) => fields[key]))
+    .map(line => line.replace(FIELD, (_, key) => fields[key]))
+    .join('\n')
 
 /**
  * The suffix of a job's row naming each task its `Failed task` step lists, as
@@ -57,10 +58,12 @@ const failedIn = ({ steps = [] }: Job): string => {
 /**
  * Keys each output of each job in `needs` as `job.output`.
  */
-const outputsOf = (needs: Needs): Fields => Object.fromEntries(
-  Object.entries(needs).flatMap(([job, { outputs = {} }]) =>
-    Object.entries(outputs).map(([key, value]) => [`${job}.${key}`, value]))
-)
+const outputsOf = (needs: Needs): Fields =>
+  Object.fromEntries(
+    Object.entries(needs).flatMap(([job, { outputs = {} }]) =>
+      Object.entries(outputs).map(([key, value]) => [`${job}.${key}`, value])
+    )
+  )
 
 /**
  * Reads the summary file, the jobs endpoint, the `needs` context, the summary
@@ -72,17 +75,17 @@ const outputsOf = (needs: Needs): Fields => Object.fromEntries(
  */
 export const contextOf = (env: Record<string, string | undefined>): Context => {
   const repository = `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}`
-  const file       = basename(env.GITHUB_WORKFLOW_REF?.split('@')[0] ?? '', '.yml')
+  const file = basename(env.GITHUB_WORKFLOW_REF?.split('@')[0] ?? '', '.yml')
   return {
-    fields   : {
-      commit : env.SHA ? `[\`${env.SHA.slice(0, 7)}\`](${repository}/commit/${env.SHA})` : '',
-      ref    : env.REF ?? '',
-      run    : `${repository}/actions/runs/${env.GITHUB_RUN_ID}`
+    fields: {
+      commit: env.SHA ? `[\`${env.SHA.slice(0, 7)}\`](${repository}/commit/${env.SHA})` : '',
+      ref: env.REF ?? '',
+      run: `${repository}/actions/runs/${env.GITHUB_RUN_ID}`
     },
-    jobs     : `repos/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/jobs?per_page=100`,
-    needs    : JSON.parse(env.NEEDS ?? '{}'),
-    summary  : env.GITHUB_STEP_SUMMARY ?? '/dev/stdout',
-    template : `.github/scripts/summaries/${file}.md`
+    jobs: `repos/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}/jobs?per_page=100`,
+    needs: JSON.parse(env.NEEDS ?? '{}'),
+    summary: env.GITHUB_STEP_SUMMARY ?? '/dev/stdout',
+    template: `.github/scripts/summaries/${file}.md`
   }
 }
 
@@ -102,22 +105,22 @@ export const contextOf = (env: Record<string, string | undefined>): Context => {
  */
 export const logbookOf = (jobs: Job[], needs: Needs, template: string, fields: Fields): Logbook => {
   const finished = jobs.filter(job => job.status === 'completed')
-  const rows     = finished.map(job => `| \`${job.name}\` | ${job.conclusion}${failedIn(job)} |`).join('\n')
-  const failed   = finished.filter(job => job.conclusion === 'failure').map(job => `\`${job.name}\``)
+  const rows = finished.map(job => `| \`${job.name}\` | ${job.conclusion}${failedIn(job)} |`).join('\n')
+  const failed = finished.filter(job => job.conclusion === 'failure').map(job => `\`${job.name}\``)
   return {
-    passed  : Object.values(needs).every(({ result }) => PASSING.has(result)),
-    summary : filledOf(template.replace('{{jobs}}', rows), {
+    passed: Object.values(needs).every(({ result }) => PASSING.has(result)),
+    summary: filledOf(template.replace('{{jobs}}', rows), {
       ...fields,
       ...outputsOf(needs),
-      failed : LIST.format(failed)
+      failed: LIST.format(failed)
     })
   }
 }
 
 if (import.meta.main) {
-  const context  = contextOf(process.env)
+  const context = contextOf(process.env)
   const { jobs } = await $`gh api ${context.jobs}`.json()
-  const logbook  = logbookOf(jobs, context.needs, await Bun.file(context.template).text(), context.fields)
+  const logbook = logbookOf(jobs, context.needs, await Bun.file(context.template).text(), context.fields)
   await appendFile(context.summary, logbook.summary)
   process.exit(logbook.passed ? 0 : 1)
 }

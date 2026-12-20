@@ -1,17 +1,17 @@
-import { Glob }          from 'bun'
-import { readFileSync }  from 'node:fs'
-import { join }          from 'node:path'
+import { Glob } from 'bun'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { createMarkdownRenderer, disposeMdItInstance, type MarkdownEnv } from 'vitepress'
-import { beforeAll, describe, expect, it }                               from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 import { FIGURES, citationsOf, markdownOf } from '../../../../docs/.vitepress/lib/site/markdown.ts'
-import { SHEETS }                           from '../../../../docs/.vitepress/lib/site/sheets.ts'
+import { SHEETS } from '../../../../docs/.vitepress/lib/site/sheets.ts'
 
-type Rendered = { env: MarkdownEnv, html: string }
+type Rendered = { env: MarkdownEnv; html: string }
 
-const ROOT  = fileURLToPath(new URL('../../../../docs', import.meta.url))
+const ROOT = fileURLToPath(new URL('../../../../docs', import.meta.url))
 const PAGES = ['*.md', '*/*.md'].flatMap(pattern => Array.from(new Glob(pattern).scanSync(ROOT))).sort()
 
 let render: (src: string) => Promise<Rendered>
@@ -19,22 +19,26 @@ let render: (src: string) => Promise<Rendered>
 beforeAll(async () => {
   disposeMdItInstance()
   const md = await createMarkdownRenderer('.', { config: markdownOf() })
-  render   = async src => {
+  render = async src => {
     const env: MarkdownEnv = { cleanUrls: false, path: 'page.md', relativePath: 'page.md' }
     return { env, html: await md.renderAsync(src, env) }
   }
 })
 
 describe('citationsOf', () => {
-  it.each([...citationsOf()])('keys %s by surname and year '
-                            + 'and links its DOI or its publisher page', (key, citation) => {
-    expect(key).toMatch(/^[a-z]+\d{4}$/)
-    expect(citation).toMatch(/<a href="https:\/\/[^"]+">/)
-  })
+  it.each([...citationsOf()])(
+    'keys %s by surname and year ' + 'and links its DOI or its publisher page',
+    (key, citation) => {
+      expect(key).toMatch(/^[a-z]+\d{4}$/)
+      expect(citation).toMatch(/<a href="https:\/\/[^"]+">/)
+    }
+  )
 
   it('breaks an address only after a slash', () =>
-    expect(citationsOf().get('kelso2007')).toContain('<span class="fn-seg">https://</span><wbr>'
-      + '<span class="fn-seg">celestrak.org/</span><wbr><span class="fn-seg">publications/</span>'))
+    expect(citationsOf().get('kelso2007')).toContain(
+      '<span class="fn-seg">https://</span><wbr>' +
+        '<span class="fn-seg">celestrak.org/</span><wbr><span class="fn-seg">publications/</span>'
+    ))
 })
 
 describe('markdownOf', () => {
@@ -57,45 +61,49 @@ describe('markdownOf', () => {
   })
 
   it('fails on a footnote whose key names no entry and no definition', () =>
-    expect(render('A guess[^nobody1999].'))
-      .rejects.toThrow('The footnote nobody1999 names no entry in docs/.vitepress/lib/site/references.bib'))
+    expect(render('A guess[^nobody1999].')).rejects.toThrow(
+      'The footnote nobody1999 names no entry in docs/.vitepress/lib/site/references.bib'
+    ))
 
   it('fails on an inline footnote beside a keyed footnote', () =>
-    expect(render('A claim^[a note] and a check[^kelso2007].'))
-      .rejects.toThrow(
-        'The inline footnote ^[a note] names no entry in docs/.vitepress/lib/site/references.bib'
-      ))
+    expect(render('A claim^[a note] and a check[^kelso2007].')).rejects.toThrow(
+      'The inline footnote ^[a note] names no entry in docs/.vitepress/lib/site/references.bib'
+    ))
 
   it.each([
     ['a code span', 'Write `[^surname2024]` after the claim.', []],
     ['a code span between double backticks', 'Write ``[^surname2024]`` after the claim.', []],
     ['a fenced block', '```md\nA claim[^surname2024].\n```\n\nA check[^kelso2007].', ['kelso2007']],
     ['a block fenced by tildes', '~~~md\nA claim[^surname2024].\n~~~\n\nA check[^kelso2007].', ['kelso2007']],
-    ['a fenced block in a list item',
+    [
+      'a fenced block in a list item',
       '- item\n\n  ```md\n  A[^surname2024].\n\n  A[^surname2024].\n  ```\n\nA check[^kelso2007].',
-      ['kelso2007']]
+      ['kelso2007']
+    ]
   ])('reads no footnote key inside %s', async (_, src, keys) =>
-    expect([...(await render(src)).html.matchAll(/data-csl-entry-id="(\w+)"/g)].map(([, key]) => key))
-      .toEqual(keys))
+    expect([...(await render(src)).html.matchAll(/data-csl-entry-id="(\w+)"/g)].map(([, key]) => key)).toEqual(keys)
+  )
 
   it('sets the entry for a key whose only definition sits inside code', async () =>
-    expect((await render('A check[^kelso2007].\n\n```md\n[^kelso2007]: Kelso.\n```')).html)
-      .toContain('<div data-csl-entry-id="kelso2007"'))
+    expect((await render('A check[^kelso2007].\n\n```md\n[^kelso2007]: Kelso.\n```')).html).toContain(
+      '<div data-csl-entry-id="kelso2007"'
+    ))
 
   it.each(Object.entries(FIGURES))('writes the figure %s as the value %s', async (name, value) =>
-    expect((await render(`A figure of {{ ${name} }} and {{${name}}}.`)).html)
-      .toContain(`<p>A figure of ${value} and ${value}.</p>`))
+    expect((await render(`A figure of {{ ${name} }} and {{${name}}}.`)).html).toContain(
+      `<p>A figure of ${value} and ${value}.</p>`
+    )
+  )
 
   it.each(['nobody', 'toString', 'AGES.limit', '$frontmatter.title'])('fails on the figure %s', name =>
-    expect(render(`A guess of {{ ${name} }}.`))
-      .rejects.toThrow(`The figure ${name} names no entry in FIGURES`))
+    expect(render(`A guess of {{ ${name} }}.`)).rejects.toThrow(`The figure ${name} names no entry in FIGURES`)
+  )
 
   it.each([
     ['a code span', 'Write `{{ home }}` at {{ steep }}.'],
     ['a fenced block', '```md\n{{ home }}\n```\n\nRead at {{ steep }}.'],
     ['a block fenced by tildes', '~~~md\n{{ home }}\n~~~\n\nRead at {{ steep }}.'],
-    ['a fenced block in a list item',
-      '- item\n\n  ```md\n  {{ home }}\n\n  {{ home }}\n  ```\n\nRead at {{ steep }}.'],
+    ['a fenced block in a list item', '- item\n\n  ```md\n  {{ home }}\n\n  {{ home }}\n  ```\n\nRead at {{ steep }}.'],
     ['an HTML comment', '<!-- {{ home }} -->\n\nRead at {{ steep }}.'],
     ['a v-pre container', '::: v-pre\n{{ home }}\n:::\n\nRead at {{ steep }}.'],
     ['inline math', 'Write $\\text{{{ home }}}$ at {{ steep }}.'],
@@ -108,24 +116,26 @@ describe('markdownOf', () => {
   })
 
   it('writes a figure whose first brace is escaped', async () =>
-    expect((await render('A figure of \\{{ steep }}.')).html)
-      .toContain(`<p>A figure of ${FIGURES.steep}.</p>`))
+    expect((await render('A figure of \\{{ steep }}.')).html).toContain(`<p>A figure of ${FIGURES.steep}.</p>`))
 
   it.each([
     ['a block element', '<div v-pre>\n\nA sign.\n\n</div>\n\n{{ steep }} degrees is steep.'],
     ['an inline element', 'Write <span v-pre>{{ home }}</span> at {{ steep }}.']
   ])('fails on a figure beside %s marked v-pre', (_, src) =>
-    expect(render(src)).rejects.toThrow('A page writing a figure marks verbatim text with ::: v-pre'))
+    expect(render(src)).rejects.toThrow('A page writing a figure marks verbatim text with ::: v-pre')
+  )
 
   it.each([
     ['writing no figure', '<div v-pre>{{ home }}</div>'],
     ['writing braces only in a v-pre container', '::: v-pre\n{{ home }}\n:::\n\n<div v-pre>{{ home }}</div>']
   ])('keeps the braces inside an element marked v-pre on a page %s', async (_, src) =>
-    expect((await render(src)).html).toContain('<div v-pre>{{ home }}</div>'))
+    expect((await render(src)).html).toContain('<div v-pre>{{ home }}</div>')
+  )
 
   it('writes a figure beside the attributes data-v-pre and v-prefix', async () =>
-    expect((await render('<div data-v-pre v-prefix>\n\nRead at {{ steep }}.\n\n</div>')).html)
-      .toContain(`at ${FIGURES.steep}.`))
+    expect((await render('<div data-v-pre v-prefix>\n\nRead at {{ steep }}.\n\n</div>')).html).toContain(
+      `at ${FIGURES.steep}.`
+    ))
 
   it.each([
     ['inline between single dollars', 'An angle $\\theta$ rises.'],
@@ -166,7 +176,8 @@ describe('markdownOf', () => {
     ['a dollar before a letter', 'A $x at {{ steep }}$s b.'],
     ['three dollars', 'A $$$x at {{ steep }}$ b.']
   ])('writes a figure beside %s that opens no formula', async (_, src) =>
-    expect((await render(src)).html).toContain(`at ${FIGURES.steep}$`))
+    expect((await render(src)).html).toContain(`at ${FIGURES.steep}$`)
+  )
 
   it('marks a formula KaTeX cannot set', async () =>
     expect((await render('A broken $\\frac{1}$ formula.')).html).toContain('<span class="katex-error"'))

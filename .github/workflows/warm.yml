@@ -10,6 +10,8 @@ on:
       - .github/workflows/warm.yml
       - .mise/config.toml
       - .mise/mise.lock
+      - bun.lock
+      - bunfig.toml
       - rust/Cargo.lock
 
   workflow_dispatch:
@@ -30,11 +32,12 @@ jobs:
         include:
           - { name: 🔥 Bun,                                                    tools: &bun bun }
           - { name: 🔥 Bun and Rust,                                           tools: bun mr-boxington rust }
-          - { name: "🔥 Bun, cargo-about, Lychee, Rust, and wasm-bindgen",     tools: bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen }
-          - { name: "🔥 Bun, cargo-about, jq, Lychee, Rust, and wasm-bindgen", tools: bun github:EmbarkStudios/cargo-about jq lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen }
+          - { name: 🔥 Deploy,                                                 tools: aqua:WebAssembly/binaryen bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen }
+          - { name: 🔥 Build,                                                  tools: aqua:WebAssembly/binaryen bun jq mr-boxington rust github:wasm-bindgen/wasm-bindgen }
+          - { name: 🔥 Nextest,                                                tools: cargo-nextest mr-boxington rust }
           - { name: "🔥 Bun, cargo-deny, and Rust",                            tools: bun cargo-deny mr-boxington rust }
           - { name: 🔥 Rust,                                                   tools: mr-boxington rust }
-          - { name: 🔥 Zizmor,                                                 tools: zizmor }
+          - { name: 🔥 Zizmor,                                                 tools: taplo zizmor }
 
     steps:
       - &checkout
@@ -46,6 +49,17 @@ jobs:
         uses : $/.github/actions/provision
         with : { save: 'true', tools: "${{ matrix.tools }}" }
 
+      - name : Populate the Bun download store
+        if   : &downloads github.ref == 'refs/heads/main' && matrix.tools == 'bun'
+        run  : mise run site:install
+
+      - name : Save Bun downloads
+        if   : *downloads
+        uses : actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with :
+          path : .store/bun
+          key  : bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+
   crate:
     name            : 🔥 Crate
     runs-on         : *runner
@@ -56,7 +70,7 @@ jobs:
 
       - name : Provision
         uses : $/.github/actions/provision
-        with : { mbx: 'true', save: 'true', tools: "mr-boxington rust github:wasm-bindgen/wasm-bindgen" }
+        with : { mbx: 'true', save: 'true', tools: "aqua:WebAssembly/binaryen bun cargo-nextest mr-boxington rust github:wasm-bindgen/wasm-bindgen" }
 
       - name : Compile the crate through each task CI runs
         run  : "mise run crate:lint ::: crate:test ::: crate:compile"

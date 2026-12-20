@@ -1,8 +1,8 @@
 import { writeFile } from 'node:fs/promises'
-import { join }      from 'node:path'
+import { join } from 'node:path'
 
 interface Summary {
-  total : { lines: { pct: number } }
+  total: { lines: { pct: number } }
 }
 
 /**

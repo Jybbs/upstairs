@@ -2,50 +2,52 @@ import { readFile } from 'node:fs/promises'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { encode }                    from '../../../../docs/.vitepress/catalog/encode.ts'
-import type { Record }               from '../../../../docs/.vitepress/lib/orbit/catalog.ts'
-import { kindOf }                    from '../../../../docs/.vitepress/lib/orbit/kinds.ts'
+import { encode } from '../../../../docs/.vitepress/catalog/encode.ts'
+import type { Record } from '../../../../docs/.vitepress/lib/orbit/catalog.ts'
+import { kindOf } from '../../../../docs/.vitepress/lib/orbit/kinds.ts'
 import type { Answer, Asked, Share } from '../../../../docs/.vitepress/lib/orbit/worker.ts'
-import answers                       from '../../fixtures/answers.json' with { type: 'json' }
-import full                          from '../../fixtures/records.json' with { type: 'json' }
+import answers from '../../fixtures/answers.json' with { type: 'json' }
+import full from '../../fixtures/records.json' with { type: 'json' }
 
-const FETCHED     = Date.parse('2026-11-06T18:53:57.264Z')
+const FETCHED = Date.parse('2026-11-06T18:53:57.264Z')
 const LOAD: Asked = { helpers: [], loadId: 1, type: 'load', url: '/catalog.bin' }
-const START       = Date.parse(answers.start)
-const file        = encode(FETCHED, full as unknown as Record[])
+const START = Date.parse(answers.start)
+const file = encode(FETCHED, full as unknown as Record[])
 /**
  * The committed records copied under new catalog numbers until more of them
  * rise over the spot than the 100 the worker traces in one batch.
  */
-const batches = encode(FETCHED, Array.from(
-  { length: Math.ceil(101 / answers.grid.risen.length) },
-  (_, copy) => full.map(record => ({ ...record, NORAD_CAT_ID: record.NORAD_CAT_ID + copy * 100_000 }))
-).flat() as unknown as Record[])
+const batches = encode(
+  FETCHED,
+  Array.from({ length: Math.ceil(101 / answers.grid.risen.length) }, (_, copy) =>
+    full.map(record => ({ ...record, NORAD_CAT_ID: record.NORAD_CAT_ID + copy * 100_000 }))
+  ).flat() as unknown as Record[]
+)
 
 const built = vi.hoisted(() => ({
-  fails  : 0,
-  grids  : 0,
-  ready  : Promise.resolve() as Promise<unknown>,
-  throws : false
+  fails: 0,
+  grids: 0,
+  ready: Promise.resolve() as Promise<unknown>,
+  throws: false
 }))
 
 vi.mock('../../../../rust/pkg/orbit.js', async importOriginal => {
   const crate = await importOriginal<typeof import('../../../../rust/pkg/orbit.js')>()
-  const wasm  = new URL('../../../../rust/pkg/orbit_bg.wasm', import.meta.url)
+  const wasm = new URL('../../../../rust/pkg/orbit_bg.wasm', import.meta.url)
   return {
     ...crate,
-    default : async () => {
+    default: async () => {
       await built.ready
       if (built.fails-- > 0) throw new TypeError('Failed to fetch')
       return crate.default({ module_or_path: await readFile(wasm) })
     },
-    Grid    : class extends crate.Grid {
+    Grid: class extends crate.Grid {
       constructor(...made: ConstructorParameters<typeof crate.Grid>) {
         super(...made)
         built.grids++
       }
     },
-    Tracer  : class extends crate.Tracer {
+    Tracer: class extends crate.Tracer {
       override trace(...traced: Parameters<typeof crate.Tracer.prototype.trace>) {
         if (built.throws) throw new Error('unreachable')
         return super.trace(...traced)
@@ -57,7 +59,7 @@ vi.mock('../../../../rust/pkg/orbit.js', async importOriginal => {
 let heard: Answer[]
 let hear: (asked: Asked) => Promise<void>
 let heed: (answer: Answer) => void
-let scope: { onmessage: unknown, postMessage: (posted: Answer) => void }
+let scope: { onmessage: unknown; postMessage: (posted: Answer) => void }
 
 /**
  * Queues `run` as the worker's next task, after every task queued before it,
@@ -80,21 +82,24 @@ class Channel {
  * to `heed`, and every yield it takes queued through `task`.
  */
 const loaded = async (answer = () => new Response(file), helpers: MessagePort[] = []) => {
-  heard        = []
-  heed         = () => {}
-  built.fails  = 0
-  built.grids  = 0
-  built.ready  = Promise.resolve()
+  heard = []
+  heed = () => {}
+  built.fails = 0
+  built.grids = 0
+  built.ready = Promise.resolve()
   built.throws = false
-  scope        = {
-    onmessage   : null,
-    postMessage : (posted: Answer) => {
+  scope = {
+    onmessage: null,
+    postMessage: (posted: Answer) => {
       heard.push(posted)
       heed(posted)
     }
   }
   vi.stubGlobal('self', scope)
-  vi.stubGlobal('fetch', vi.fn(async () => answer()))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => answer())
+  )
   vi.stubGlobal('MessageChannel', Channel)
   hear = await started()
   await hear({ ...LOAD, helpers })
@@ -115,8 +120,13 @@ const started = async () => {
  * Returns the message asking for scan `id` of the hour from `start` over
  * `spot`, each the known answers' own where none is given.
  */
-const scanOf = (id: number, spot = answers.spot, start = START): Extract<Asked, { type: 'scan' }> =>
-  ({ id, minutes: answers.grid.minutes, spot, start, type: 'scan' })
+const scanOf = (id: number, spot = answers.spot, start = START): Extract<Asked, { type: 'scan' }> => ({
+  id,
+  minutes: answers.grid.minutes,
+  spot,
+  start,
+  type: 'scan'
+})
 
 /**
  * Returns every answer of type `type` the worker has posted.
@@ -127,25 +137,26 @@ const answersOf = <T extends Answer['type']>(type: T) =>
 /**
  * Returns the type of each answer to scan `id`, in the order it was posted.
  */
-const typesOf = (id: number) =>
-  heard.filter(answer => 'id' in answer && answer.id === id).map(({ type }) => type)
+const typesOf = (id: number) => heard.filter(answer => 'id' in answer && answer.id === id).map(({ type }) => type)
 
 afterEach(() => vi.unstubAllGlobals())
 
 describe('loading the catalog', () => {
-  it('counts the satellites loaded so far as each segment arrives, '
-   + 'beside the catalog’s fetch time', async () => {
+  it('counts the satellites loaded so far as each segment arrives, ' + 'beside the catalog’s fetch time', async () => {
     await loaded()
     const first = full.filter(record => kindOf(record.OBJECT_NAME) !== 'starlink').length
-    expect(heard.map(answer => answer.type === 'loaded' && [answer.count, answer.fetched]))
-      .toEqual([[first, FETCHED], [full.length, FETCHED]])
+    expect(heard.map(answer => answer.type === 'loaded' && [answer.count, answer.fetched])).toEqual([
+      [first, FETCHED],
+      [full.length, FETCHED]
+    ])
   })
 
   it('posts each satellite of the catalog once across its segments', async () => {
     await loaded()
     const posted = answersOf('loaded').flatMap(({ satellites }) => satellites)
-    expect(posted.map(({ id, name }) => [id, name]).sort())
-      .toEqual(full.map(record => [record.NORAD_CAT_ID, record.OBJECT_NAME]).sort())
+    expect(posted.map(({ id, name }) => [id, name]).sort()).toEqual(
+      full.map(record => [record.NORAD_CAT_ID, record.OBJECT_NAME]).sort()
+    )
   })
 
   it('reports why where the catalog cannot be read', async () => {
@@ -156,10 +167,11 @@ describe('loading the catalog', () => {
   it.each(['reject', 'resolve'])('ignores a superseded download that settles late with %s', async result => {
     await loaded()
     heard = []
-    const late   = Promise.withResolvers<Response>()
+    const late = Promise.withResolvers<Response>()
     const cancel = vi.fn()
-    const close  = vi.fn()
-    const fetch  = vi.fn(async (_url: string, _init: RequestInit) => new Response(file))
+    const close = vi.fn()
+    const fetch = vi
+      .fn(async (_url: string, _init: RequestInit) => new Response(file))
       .mockReturnValueOnce(late.promise)
     vi.stubGlobal('fetch', fetch)
     const old = hear({ ...LOAD, helpers: [{ close } as unknown as MessagePort] })
@@ -176,9 +188,9 @@ describe('loading the catalog', () => {
   it('cancels a reader waiting for the next bytes and closes its helper ports on replacement', async () => {
     await loaded()
     heard = []
-    const close  = vi.fn()
+    const close = vi.fn()
     const cancel = vi.fn()
-    const read   = Promise.withResolvers<void>()
+    const read = Promise.withResolvers<void>()
     const stream = new ReadableStream({
       cancel,
       pull(controller) {
@@ -202,11 +214,11 @@ describe('loading the catalog', () => {
   it('closes the body and ports while a superseded load still awaits the module', async () => {
     await loaded()
     heard = []
-    const ready  = Promise.withResolvers<void>()
-    const close  = vi.fn()
+    const ready = Promise.withResolvers<void>()
+    const close = vi.fn()
     const cancel = vi.fn()
-    built.ready  = ready.promise
-    const body   = new ReadableStream({ cancel })
+    built.ready = ready.promise
+    const body = new ReadableStream({ cancel })
     vi.stubGlobal('fetch', vi.fn(async () => new Response(file)).mockResolvedValueOnce(new Response(body)))
     const old = hear({ ...LOAD, helpers: [{ close } as unknown as MessagePort] })
     await new Promise(resolve => task(() => resolve(null)))
@@ -229,13 +241,15 @@ describe('loading the catalog', () => {
   it('downloads the orbit module again on a load after it failed to download', async () => {
     await loaded()
     const counts = answersOf('loaded').map(({ count }) => count)
-    built.fails  = 1
-    hear         = await started()
-    heard        = []
+    built.fails = 1
+    hear = await started()
+    heard = []
     await hear(LOAD)
     await hear(LOAD)
-    expect(heard.map(answer => answer.type === 'loaded' ? answer.count : answer))
-      .toEqual([{ reason: 'TypeError: Failed to fetch', loadId: 1, type: 'failed' }, ...counts])
+    expect(heard.map(answer => (answer.type === 'loaded' ? answer.count : answer))).toEqual([
+      { reason: 'TypeError: Failed to fetch', loadId: 1, type: 'failed' },
+      ...counts
+    ])
   })
 
   it('answers no scan asked for before a catalog has loaded', async () => {
@@ -248,29 +262,35 @@ describe('loading the catalog', () => {
 describe('a scan', () => {
   beforeEach(() => loaded())
 
-  it.each([answers, ...answers.elsewhere])('counts the sky over $spot as the known answers do, then traces '
-                                         + 'each pass and finishes', async ({ grid, spot }) => {
-    await hear(scanOf(1, spot))
-    const [counts] = answersOf('counts')
-    expect(Array.from(counts.counts)).toEqual(grid.counts)
-    const types = typesOf(1)
-    expect(types).toEqual(['counts', ...types.slice(1, -1).map(() => 'passes'), 'done'])
-  })
+  it.each([answers, ...answers.elsewhere])(
+    'counts the sky over $spot as the known answers do, then traces ' + 'each pass and finishes',
+    async ({ grid, spot }) => {
+      await hear(scanOf(1, spot))
+      const [counts] = answersOf('counts')
+      expect(Array.from(counts.counts)).toEqual(grid.counts)
+      const types = typesOf(1)
+      expect(types).toEqual(['counts', ...types.slice(1, -1).map(() => 'passes'), 'done'])
+    }
+  )
 
-  it.each([answers, ...answers.elsewhere])('traces the highest pass of each satellite over $spot where the '
-                                         + 'known answers do', async ({ passes, spot }) => {
-    await hear({ ...scanOf(1, spot), minutes: answers.track.minutes })
-    const traced  = answersOf('passes').flatMap(answer => answer.passes)
-    const highest = (id: number) => traced.filter(pass => pass.id === id).toSorted((a, b) => b.peak - a.peak)[0]
-    const known   = passes.filter(pass => pass !== null)
-    expect([...new Set(traced.map(pass => pass.id))].toSorted()).toEqual(known.map(pass => pass.id).toSorted())
-    expect(known.map(({ id }) => [id, highest(id)?.riseAt, highest(id)?.setAt]))
-      .toEqual(known.map(({ id, riseAt, setAt }) => [id, riseAt, setAt]))
-  })
+  it.each([answers, ...answers.elsewhere])(
+    'traces the highest pass of each satellite over $spot where the ' + 'known answers do',
+    async ({ passes, spot }) => {
+      await hear({ ...scanOf(1, spot), minutes: answers.track.minutes })
+      const traced = answersOf('passes').flatMap(answer => answer.passes)
+      const highest = (id: number) => traced.filter(pass => pass.id === id).toSorted((a, b) => b.peak - a.peak)[0]
+      const known = passes.filter(pass => pass !== null)
+      expect([...new Set(traced.map(pass => pass.id))].toSorted()).toEqual(known.map(pass => pass.id).toSorted())
+      expect(known.map(({ id }) => [id, highest(id)?.riseAt, highest(id)?.setAt])).toEqual(
+        known.map(({ id, riseAt, setAt }) => [id, riseAt, setAt])
+      )
+    }
+  )
 
   it('traces every satellite but Starlink before any Starlink', async () => {
     await hear(scanOf(1))
-    const starlink = answersOf('passes').flatMap(answer => answer.passes)
+    const starlink = answersOf('passes')
+      .flatMap(answer => answer.passes)
       .map(pass => pass.kind === 'starlink')
     expect(starlink).toEqual(starlink.toSorted((a, b) => Number(a) - Number(b)))
     expect(new Set(starlink)).toEqual(new Set([false, true]))
@@ -329,16 +349,17 @@ describe('a scan of more than one batch', () => {
   it('stops after the batch under way once a newer scan arrives', async () => {
     await loaded(() => new Response(batches))
     let newer = Promise.resolve()
-    heed      = answer => {
+    heed = answer => {
       if (answer.type !== 'passes') return
       heed = () => {}
-      task(() => { newer = hear({ ...scanOf(2), minutes: 1 }) })
+      task(() => {
+        newer = hear({ ...scanOf(2), minutes: 1 })
+      })
     }
     await hear(scanOf(1))
     await newer
     const [first] = answersOf('passes')
-    expect([typesOf(1), first.done < first.total, typesOf(2).at(-1)])
-      .toEqual([['counts', 'passes'], true, 'done'])
+    expect([typesOf(1), first.done < first.total, typesOf(2).at(-1)]).toEqual([['counts', 'passes'], true, 'done'])
   })
 })
 
@@ -346,8 +367,7 @@ describe('a catalog shared with a helper', () => {
   /**
    * Returns a stand-in port holding the listener a helper sets on it.
    */
-  const portOf = () =>
-    ({ close: vi.fn(), onmessage: null as ((event: { data: Share }) => Promise<void>) | null })
+  const portOf = () => ({ close: vi.fn(), onmessage: null as ((event: { data: Share }) => Promise<void>) | null })
 
   /**
    * Loads the catalog into a lead handing a helper its share over a stand-in
@@ -366,16 +386,16 @@ describe('a catalog shared with a helper', () => {
    * far forgotten, returning its handler and the port.
    */
   const followed = async () => {
-    const port   = portOf()
+    const port = portOf()
     const helper = await started()
-    heard        = []
+    heard = []
     await helper({ from: port as unknown as MessagePort, loadId: 1, type: 'follow' })
     return { helper, port }
   }
 
   it('hands the helper every other row of the catalog and posts every satellite from the lead', async () => {
     const { shares } = await shared()
-    const posted     = answersOf('loaded').flatMap(({ satellites }) => satellites)
+    const posted = answersOf('loaded').flatMap(({ satellites }) => satellites)
     expect([
       shares.flatMap(share => share.records.map(record => record.NORAD_CAT_ID)),
       shares.map(({ count, fetched }) => [count, fetched])
@@ -385,51 +405,59 @@ describe('a catalog shared with a helper', () => {
     ])
   })
 
-  it('counts the sky as the known answers do and traces every pass once, '
-   + 'between the lead and the helper', async () => {
-    await loaded()
-    await hear(scanOf(1))
-    const alone            = answersOf('passes').flatMap(answer => answer.passes)
-    const { lead, shares } = await shared()
-    const { helper, port } = await followed()
-    for (const data of shares) await port.onmessage!({ data })
-    heard = []
-    await lead(scanOf(1))
-    await helper(scanOf(1))
-    const counts = answersOf('counts').map(answer => Array.from(answer.counts))
-    const passes = answersOf('passes').flatMap(answer => answer.passes)
-    expect([
-      counts[0].map((count, index) => count + counts[1][index]),
-      passes.map(pass => pass.key).sort(),
-      typesOf(1).filter(type => type === 'done')
-    ]).toEqual([answers.grid.counts, alone.map(pass => pass.key).sort(), ['done', 'done']])
-  })
+  it(
+    'counts the sky as the known answers do and traces every pass once, ' + 'between the lead and the helper',
+    async () => {
+      await loaded()
+      await hear(scanOf(1))
+      const alone = answersOf('passes').flatMap(answer => answer.passes)
+      const { lead, shares } = await shared()
+      const { helper, port } = await followed()
+      for (const data of shares) await port.onmessage!({ data })
+      heard = []
+      await lead(scanOf(1))
+      await helper(scanOf(1))
+      const counts = answersOf('counts').map(answer => Array.from(answer.counts))
+      const passes = answersOf('passes').flatMap(answer => answer.passes)
+      expect([
+        counts[0].map((count, index) => count + counts[1][index]),
+        passes.map(pass => pass.key).sort(),
+        typesOf(1).filter(type => type === 'done')
+      ]).toEqual([answers.grid.counts, alone.map(pass => pass.key).sort(), ['done', 'done']])
+    }
+  )
 
-  it('posts the count of every row loaded once it holds each share, '
-   + 'and nothing after following another port', async () => {
-    const { shares }       = await shared()
-    const { helper, port } = await followed()
-    await port.onmessage!({ data: shares[0] })
-    const first            = port.onmessage!
-    await helper({ from: { close() {} } as unknown as MessagePort, loadId: 1, type: 'follow' })
-    await first({ data: shares[1] })
-    expect([heard, port.close.mock.calls.length])
-      .toEqual([[{ count: shares[0].count, fetched: FETCHED, loadId: 1, satellites: [], type: 'loaded' }], 1])
-  })
+  it(
+    'posts the count of every row loaded once it holds each share, ' + 'and nothing after following another port',
+    async () => {
+      const { shares } = await shared()
+      const { helper, port } = await followed()
+      await port.onmessage!({ data: shares[0] })
+      const first = port.onmessage!
+      await helper({ from: { close() {} } as unknown as MessagePort, loadId: 1, type: 'follow' })
+      await first({ data: shares[1] })
+      expect([heard, port.close.mock.calls.length]).toEqual([
+        [{ count: shares[0].count, fetched: FETCHED, loadId: 1, satellites: [], type: 'loaded' }],
+        1
+      ])
+    }
+  )
 
   it('posts why where its module fails to load, holding no share it is handed', async () => {
     const { shares } = await shared()
-    built.fails      = 1
-    const { port }   = await followed()
+    built.fails = 1
+    const { port } = await followed()
     await port.onmessage!({ data: shares[0] })
     expect(heard).toEqual([{ reason: 'TypeError: Failed to fetch', loadId: 1, type: 'failed' }])
   })
 
   it('posts nothing where its module fails to load after it follows another port', async () => {
     await shared()
-    let fail         = () => {}
-    built.fails      = 1
-    built.ready      = new Promise<void>(resolve => { fail = resolve })
+    let fail = () => {}
+    built.fails = 1
+    built.ready = new Promise<void>(resolve => {
+      fail = resolve
+    })
     const { helper } = await followed()
     await helper({ from: portOf() as unknown as MessagePort, loadId: 1, type: 'follow' })
     fail()
@@ -439,24 +467,30 @@ describe('a catalog shared with a helper', () => {
 
   it('holds a share that arrives before its module is ready until the module is ready', async () => {
     const { shares } = await shared()
-    let open         = () => {}
-    built.ready      = new Promise<void>(resolve => { open = resolve })
-    const { port }   = await followed()
-    const held       = port.onmessage!({ data: shares[0] })
+    let open = () => {}
+    built.ready = new Promise<void>(resolve => {
+      open = resolve
+    })
+    const { port } = await followed()
+    const held = port.onmessage!({ data: shares[0] })
     await new Promise(resolve => task(() => resolve(null)))
-    const early      = heard.length
+    const early = heard.length
     open()
     await held
-    expect([early, heard])
-      .toEqual([0, [{ count: shares[0].count, fetched: FETCHED, loadId: 1, satellites: [], type: 'loaded' }]])
+    expect([early, heard]).toEqual([
+      0,
+      [{ count: shares[0].count, fetched: FETCHED, loadId: 1, satellites: [], type: 'loaded' }]
+    ])
   })
 
   it('drops a share held for its module once the helper follows another port meanwhile', async () => {
-    const { shares }       = await shared()
-    let open               = () => {}
-    built.ready            = new Promise<void>(resolve => { open = resolve })
+    const { shares } = await shared()
+    let open = () => {}
+    built.ready = new Promise<void>(resolve => {
+      open = resolve
+    })
     const { helper, port } = await followed()
-    const held             = port.onmessage!({ data: shares[0] })
+    const held = port.onmessage!({ data: shares[0] })
     await helper({ from: portOf() as unknown as MessagePort, loadId: 1, type: 'follow' })
     open()
     await held

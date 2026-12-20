@@ -5,8 +5,8 @@ import type { Pass, Satellite, Spot } from '../orbit/scan.ts'
  * from and the GeocodeJson address of the place.
  */
 export interface Feature {
-  geometry   : { coordinates: readonly number[] }
-  properties : Record<string, number | string | undefined>
+  geometry: { coordinates: readonly number[] }
+  properties: Record<string, number | string | undefined>
 }
 
 /**
@@ -14,15 +14,15 @@ export interface Feature {
  * spot in the window, or null where it has none.
  */
 export interface Match {
-  pass      : Pass | null
-  satellite : Satellite
+  pass: Pass | null
+  satellite: Satellite
 }
 
 /**
  * A place found, keyed by the OpenStreetMap object it stands for, labeled by
  * its name and region, beside the kind of place it is.
  */
-export type Place = Spot & { key: string, kind: string, label: string }
+export type Place = Spot & { key: string; kind: string; label: string }
 
 /**
  * Compares two passes of one satellite for which comes next at `present`
@@ -31,8 +31,8 @@ export type Place = Spot & { key: string, kind: string, label: string }
  * the one setting last.
  */
 const sooner = (pass: Pass, other: Pass, present: number) =>
-  Number(other.setAt >= present) - Number(pass.setAt >= present)
-    || (pass.setAt >= present ? pass.riseAt - other.riseAt : other.setAt - pass.setAt)
+  Number(other.setAt >= present) - Number(pass.setAt >= present) ||
+  (pass.setAt >= present ? pass.riseAt - other.riseAt : other.setAt - pass.setAt)
 
 /**
  * Returns at most `most` satellites whose names hold `name`, in capitals,
@@ -41,20 +41,18 @@ const sooner = (pass: Pass, other: Pass, present: number) =>
  * the rest of `satellites` in catalog order.
  */
 export const matchesOf = (
-  most       : number,
-  name       : string,
-  passes     : readonly Pass[],
-  present    : number,
-  satellites : readonly Satellite[]
+  most: number,
+  name: string,
+  passes: readonly Pass[],
+  present: number,
+  satellites: readonly Satellite[]
 ): Match[] => {
   const next = new Map<number, Pass>()
   for (const pass of passes) {
     const held = next.get(pass.id)
     if (pass.name.includes(name) && (!held || sooner(pass, held, present) < 0)) next.set(pass.id, pass)
   }
-  const passing = [...next.values()]
-    .sort((a, b) => sooner(a, b, present))
-    .map(pass => ({ pass, satellite: pass }))
+  const passing = [...next.values()].sort((a, b) => sooner(a, b, present)).map(pass => ({ pass, satellite: pass }))
   const resting = satellites
     .filter(satellite => satellite.name.includes(name) && !next.has(satellite.id))
     .map(satellite => ({ pass: null, satellite }))
@@ -68,9 +66,9 @@ export const matchesOf = (
  * words and spelled the American way.
  */
 export const placeOf = ({ geometry, properties }: Feature): Place => ({
-  key       : `${properties.osm_type}${properties.osm_id}`,
-  latitude  : geometry.coordinates[1],
-  longitude : geometry.coordinates[0],
+  key: `${properties.osm_type}${properties.osm_id}`,
+  latitude: geometry.coordinates[1],
+  longitude: geometry.coordinates[0],
 
   kind: String((properties.osm_key === 'place' ? properties.osm_value : properties.type) ?? '')
     .replaceAll('_', ' ')

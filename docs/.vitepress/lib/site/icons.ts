@@ -1,4 +1,4 @@
-import ICONS         from './icons.json' with { type: 'json' }
+import ICONS from './icons.json' with { type: 'json' }
 import type { Kind } from '../orbit/kinds.ts'
 
 /**

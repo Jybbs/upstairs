@@ -9,7 +9,7 @@ const SLOP = 8
  */
 export const turnOf = (x: number, y: number, { clientX, clientY }: PointerEvent) => {
   const across = Math.abs(clientX - x)
-  const along  = Math.abs(clientY - y)
+  const along = Math.abs(clientY - y)
   if (Math.max(across, along) < SLOP) return null
   return across > along ? 'across' : 'along'
 }

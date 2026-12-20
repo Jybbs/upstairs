@@ -7,12 +7,14 @@ const widthOf = (longest: string) => `calc(${longest.length}ch + ${(longest.leng
  * longest value it takes, so a changing value moves nothing.
  */
 export default defineComponent(
-  (props: { readings: { label: string, longest: string, value: string }[] }) => () => (
+  (props: { readings: { label: string; longest: string; value: string }[] }) => () => (
     <dl class="m-0 mt-3 flex flex-wrap gap-x-8 gap-y-3">
       {props.readings.map(({ label, longest, value }) => (
         <div key={label}>
           <dt class="caps m-0 text-base text-soft">{label}</dt>
-          <dd class="caps m-0 text-[22px] text-ink" style={{ minWidth: widthOf(longest) }}>{value}</dd>
+          <dd class="caps m-0 text-[22px] text-ink" style={{ minWidth: widthOf(longest) }}>
+            {value}
+          </dd>
         </div>
       ))}
     </dl>

@@ -1,7 +1,7 @@
-import manifest                     from '../../../../package.json' with { type: 'json' }
-import type { Faces }               from './faces.ts'
+import manifest from '../../../../package.json' with { type: 'json' }
+import type { Faces } from './faces.ts'
 import { SCHEMES, type SchemeName } from './palette.ts'
-import { linkOf }                   from './sections.ts'
+import { linkOf } from './sections.ts'
 
 /**
  * The colors a README image of a seal draws in.
@@ -13,11 +13,11 @@ type Colors = Record<'hair' | 'ink' | 'page' | 'u', string>
  * who made the data, the license it carries, and the glyph at its center.
  */
 export interface Source {
-  glyph   : keyof typeof GLYPHS
-  id      : 'omt' | 'osm' | 'st' | 'tt'
-  license : string
-  maker   : string
-  name    : string
+  glyph: keyof typeof GLYPHS
+  id: 'omt' | 'osm' | 'st' | 'tt'
+  license: string
+  maker: string
+  name: string
 }
 
 /**
@@ -27,10 +27,10 @@ export interface Source {
  * where it is `clipped`.
  */
 export interface Stroke {
-  d        : string
-  kind     : 'border' | 'lake' | 'land' | 'line'
-  at?      : string
-  clipped? : boolean
+  d: string
+  kind: 'border' | 'lake' | 'land' | 'line'
+  at?: string
+  clipped?: boolean
 }
 
 const COAST = 'M7 -30 C3 -20 11 -14 8 -6 C5 2 -3 3 0 11 C3 19 11 21 7 30'
@@ -40,18 +40,26 @@ const COAST = 'M7 -30 C3 -20 11 -14 8 -6 C5 2 -3 3 0 11 C3 19 11 21 7 30'
  * https://primer.style/foundations/primitives/color.
  */
 const GITHUB = {
-  day   : { hair: '#59636e', ink: '#1f2328', page: '#ffffff', u: SCHEMES.day.u },
-  night : { hair: '#9198a1', ink: '#e6edf3', page: '#0d1117', u: SCHEMES.night.u }
+  day: { hair: '#59636e', ink: '#1f2328', page: '#ffffff', u: SCHEMES.day.u },
+  night: { hair: '#9198a1', ink: '#e6edf3', page: '#0d1117', u: SCHEMES.night.u }
 } satisfies Record<SchemeName, Colors>
-const LAKE  = 'M2.5 8.5c0-3 2.8-5 5.6-5s5.4 2 5.4 4.6c0 2.9-2.6 4.6-5.3 4.6s-5.7-1.3-5.7-4.2z'
+const LAKE = 'M2.5 8.5c0-3 2.8-5 5.6-5s5.4 2 5.4 4.6c0 2.9-2.6 4.6-5.3 4.6s-5.7-1.3-5.7-4.2z'
 const LAYER = 'M0 -14 L17 -6 L0 2 L-17 -6 Z'
-const LOOP  = 'M-18 5 C-19 -7 -8 -17 3 -16 C13 -15 20 -6 18 4 C16 13 7 17 -3 16 C-11 15 -17 12 -18 5 Z'
+const LOOP = 'M-18 5 C-19 -7 -8 -17 3 -16 C13 -15 20 -6 18 4 C16 13 7 17 -3 16 C-11 15 -17 12 -18 5 Z'
 /**
  * The fixes along a tracked pass, a dot of radius 1.1 centered every 15
  * degrees from -150 to -60 round a circle of radius 24 centered 16 below the
  * core's center.
  */
-const pass = [[-20.78, 4], [-16.97, -0.97], [-12, -4.78], [-6.21, -7.18], [0, -8], [6.21, -7.18], [12, -4.78]]
+const pass = [
+  [-20.78, 4],
+  [-16.97, -0.97],
+  [-12, -4.78],
+  [-6.21, -7.18],
+  [0, -8],
+  [6.21, -7.18],
+  [12, -4.78]
+]
   .map(([x, y]) => `M${x} ${y}m-1.1 0a1.1 1.1 0 1 0 2.2 0a1.1 1.1 0 1 0-2.2 0`)
   .join('')
 /**
@@ -63,43 +71,45 @@ const pass = [[-20.78, 4], [-16.97, -0.97], [-12, -4.78], [-6.21, -7.18], [0, -8
  */
 export const PROVIDERS = [
   {
-    license : 'PGC policy',
-    notice  : 'DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, '
-            + '1810976, and 2129685',
-    region  : 'ArcticDEM'
+    license: 'PGC policy',
+    notice:
+      'DEMs provided by the Polar Geospatial Center under NSF-OPP awards 1043681, 1559691, 1542736, ' +
+      '1810976, and 2129685',
+    region: 'ArcticDEM'
   },
   {
-    license : 'CC BY 4.0',
-    notice  : '© Commonwealth of Australia (Geoscience Australia) 2017',
-    region  : 'Australia'
+    license: 'CC BY 4.0',
+    notice: '© Commonwealth of Australia (Geoscience Australia) 2017',
+    region: 'Australia'
   },
   {
-    license : 'CC BY 3.0 AT',
-    notice  : '© offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich',
-    region  : 'Austria'
+    license: 'CC BY 3.0 AT',
+    notice: '© offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich',
+    region: 'Austria'
   },
   {
-    license : 'OGL Canada',
-    notice  : 'Contains information licensed under the Open Government Licence – Canada',
-    region  : 'Canada'
+    license: 'OGL Canada',
+    notice: 'Contains information licensed under the Open Government Licence – Canada',
+    region: 'Canada'
   },
   {
-    license : 'Copernicus',
-    notice  : 'Produced using Copernicus data and information funded by the European Union - EU-DEM layers',
-    region  : 'Europe'
+    license: 'Copernicus',
+    notice: 'Produced using Copernicus data and information funded by the European Union - EU-DEM layers',
+    region: 'Europe'
   },
   { license: 'INEGI terms', notice: 'Source: INEGI, Continental relief, 2016', region: 'Mexico' },
   {
-    license : 'CC BY 3.0 NZ',
-    notice  : 'Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand '
-            + 'Government. All rights reserved',
-    region  : 'New Zealand'
+    license: 'CC BY 3.0 NZ',
+    notice:
+      'Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand ' +
+      'Government. All rights reserved',
+    region: 'New Zealand'
   },
   { license: 'CC BY 4.0', notice: '© Kartverket', region: 'Norway' },
   {
-    license : 'OGL 3.0',
-    notice  : '© Environment Agency copyright and/or database right 2015. All rights reserved',
-    region  : 'United Kingdom'
+    license: 'OGL 3.0',
+    notice: '© Environment Agency copyright and/or database right 2015. All rights reserved',
+    region: 'United Kingdom'
   }
 ]
 /**
@@ -114,58 +124,58 @@ const SATELLITE = 'translate(16.5 -1) rotate(-48) scale(.72)'
  * a dot in each gap on `dot`.
  */
 export const SEAL = {
-  advance : 7.4 * 0.6,
-  center  : 48,
-  clip    : 26.2,
-  core    : 27,
-  dot     : 37.7,
-  edge    : 46,
-  hair    : 43.2,
-  high    : 35,
-  low     : 35 + 7.4 * 0.73,
-  size    : 7.4
+  advance: 7.4 * 0.6,
+  center: 48,
+  clip: 26.2,
+  core: 27,
+  dot: 37.7,
+  edge: 46,
+  hair: 43.2,
+  high: 35,
+  low: 35 + 7.4 * 0.73,
+  size: 7.4
 }
 /**
  * The README's image of a seal, `width` by `height`, the seal drawn from
  * `seal` and its source's name set in the mono on a baseline at `name`.
  */
 const SEAL_IMAGE = {
-  height : 124,
-  name   : { base: 118, size: 11, tracking: 0.06 },
-  seal   : { x: 12, y: 2 },
-  width  : 120
+  height: 124,
+  name: { base: 118, size: 11, tracking: 0.06 },
+  seal: { x: 12, y: 2 },
+  width: 120
 }
 /**
  * The sources whose terms require a credit, in the order their seals stand.
  */
 export const SOURCES: readonly Source[] = [
   {
-    glyph   : 'map',
-    id      : 'osm',
-    license : 'ODbL 1.0',
-    maker   : 'OpenStreetMap contributors',
-    name    : 'OpenStreetMap'
+    glyph: 'map',
+    id: 'osm',
+    license: 'ODbL 1.0',
+    maker: 'OpenStreetMap contributors',
+    name: 'OpenStreetMap'
   },
   {
-    glyph   : 'schema',
-    id      : 'omt',
-    license : 'CC BY 4.0',
-    maker   : 'OpenMapTiles · tile schema',
-    name    : 'OpenMapTiles'
+    glyph: 'schema',
+    id: 'omt',
+    license: 'CC BY 4.0',
+    maker: 'OpenMapTiles · tile schema',
+    name: 'OpenMapTiles'
   },
   {
-    glyph   : 'relief',
-    id      : 'tt',
-    license : 'Nine licenses',
-    maker   : 'Mapzen · Terrain Tiles',
-    name    : 'Terrain Tiles'
+    glyph: 'relief',
+    id: 'tt',
+    license: 'Nine licenses',
+    maker: 'Mapzen · Terrain Tiles',
+    name: 'Terrain Tiles'
   },
   {
-    glyph   : 'track',
-    id      : 'st',
-    license : 'Citation required',
-    maker   : 'USSPACECOM',
-    name    : 'Space-Track'
+    glyph: 'track',
+    id: 'st',
+    license: 'Citation required',
+    maker: 'USSPACECOM',
+    name: 'Space-Track'
   }
 ]
 /**
@@ -173,9 +183,12 @@ export const SOURCES: readonly Source[] = [
  * the lakes, the coastlines, the borders, and the tiles carrying them.
  */
 export const CHIP_MARKS = {
-  borders : [{ d: 'M1.5 10c3-2.5 5 1.5 8-1s3.5-2.5 5-2', kind: 'border' }],
-  lakes   : [{ d: LAKE, kind: 'land' }, { d: LAKE, kind: 'line' }],
-  link    : [{ d: 'M5 11l6-6M6 5h5v5', kind: 'line' }],
+  borders: [{ d: 'M1.5 10c3-2.5 5 1.5 8-1s3.5-2.5 5-2', kind: 'border' }],
+  lakes: [
+    { d: LAKE, kind: 'land' },
+    { d: LAKE, kind: 'line' }
+  ],
+  link: [{ d: 'M5 11l6-6M6 5h5v5', kind: 'line' }],
 
   coasts: [
     { d: 'M1.5 2h7c-2 2.2 1 4-1 6.5s.5 3.8 1.5 5.5h-7.5z', kind: 'land' },
@@ -233,10 +246,10 @@ const round = (value: number) => Math.round(value * 100) / 100
  */
 const strokeOf = ({ at, clipped, d, kind }: Stroke, clip: string, colors: Colors) => {
   const paint = {
-    border : `fill="none" stroke="${colors.u}" stroke-dasharray="2.5 2.5" stroke-width="1.1"`,
-    lake   : `fill="${colors.page}" stroke="${colors.u}"`,
-    land   : `fill="${colors.u}" fill-opacity=".22"`,
-    line   : `fill="none" stroke="${colors.u}"`
+    border: `fill="none" stroke="${colors.u}" stroke-dasharray="2.5 2.5" stroke-width="1.1"`,
+    lake: `fill="${colors.page}" stroke="${colors.u}"`,
+    land: `fill="${colors.u}" fill-opacity=".22"`,
+    line: `fill="none" stroke="${colors.u}"`
   }[kind]
   const place = `${at ? ` transform="${at}"` : ''}${clipped ? ` clip-path="url(#${clip})"` : ''}`
   return `<path d="${d}" ${paint}${place} vector-effect="non-scaling-stroke"/>`
@@ -251,24 +264,28 @@ const strokeOf = ({ at, clipped, d, kind }: Stroke, clip: string, colors: Colors
 export const rimOf = (source: Source) => {
   const { advance, center, dot, high, low } = SEAL
   const [top, under] = [source.maker.toUpperCase(), source.license.toUpperCase()]
-  const step         = 2 * Math.PI / (top.length + under.length + 6)
-  const arc          = (text: string, middle: number, sign: number, radius: number) =>
+  const step = (2 * Math.PI) / (top.length + under.length + 6)
+  const arc = (text: string, middle: number, sign: number, radius: number) =>
     [...text].map((char, index) => {
       const angle = middle + sign * (index - (text.length - 1) / 2) * step
       return {
         char,
-        rotate : round((angle + sign * Math.PI / 2) * 180 / Math.PI),
-        x      : round(center + radius * Math.cos(angle)),
-        y      : round(center + radius * Math.sin(angle))
+        rotate: round(((angle + (sign * Math.PI) / 2) * 180) / Math.PI),
+        x: round(center + radius * Math.cos(angle)),
+        y: round(center + radius * Math.sin(angle))
       }
     })
-  const span   = (text: string, radius: number) => (text.length - 1) * step + advance / radius
-  const gap    = Math.PI + (span(under, low) - span(top, high)) / 4
+  const span = (text: string, radius: number) => (text.length - 1) * step + advance / radius
+  const gap = Math.PI + (span(under, low) - span(top, high)) / 4
   const [x, y] = [round(dot * Math.cos(gap)), round(dot * Math.sin(gap))]
   return {
-    dots    : [{ x: center + x, y: center + y }, { x: center - x, y: center + y }],
-    letters : [...arc(top, -Math.PI / 2, 1, high), ...arc(under, Math.PI / 2, -1, low)]
-      .filter(letter => letter.char !== ' ')
+    dots: [
+      { x: center + x, y: center + y },
+      { x: center - x, y: center + y }
+    ],
+    letters: [...arc(top, -Math.PI / 2, 1, high), ...arc(under, Math.PI / 2, -1, low)].filter(
+      letter => letter.char !== ' '
+    )
   }
 }
 
@@ -289,36 +306,39 @@ export const sealFileOf = (source: Source, scheme: SchemeName) => `seals/${sourc
 export const sealImageOf = (faces: Faces, source: Source, scheme: SchemeName, layout = SEAL_IMAGE) => {
   const { height, name, seal, width } = layout
   const { center, clip: radius, core, edge, hair, size } = SEAL
-  const colors                        = GITHUB[scheme]
-  const clip                          = `${source.id}-${scheme}-core`
-  const { dots, letters }             = rimOf(source)
+  const colors = GITHUB[scheme]
+  const clip = `${source.id}-${scheme}-core`
+  const { dots, letters } = rimOf(source)
 
-  const rim   = letters.map(({ char, rotate, x, y }) => {
-    const d = faces.mono.outline({ size, text: char }, -faces.mono.widthOf({ size, text: char }) / 2, 0)
-    return `<path d="${d}" transform="translate(${x} ${y}) rotate(${rotate})"/>`
-  }).join('')
+  const rim = letters
+    .map(({ char, rotate, x, y }) => {
+      const d = faces.mono.outline({ size, text: char }, -faces.mono.widthOf({ size, text: char }) / 2, 0)
+      return `<path d="${d}" transform="translate(${x} ${y}) rotate(${rotate})"/>`
+    })
+    .join('')
   const spots = dots.map(dot => `<circle cx="${dot.x}" cy="${dot.y}" r="1"/>`).join('')
   const glyph = GLYPHS[source.glyph].map(stroke => strokeOf(stroke, clip, colors)).join('')
   const label = { ...name, text: source.name.toUpperCase() }
   const title = faces.mono.outline(label, (width - faces.mono.widthOf(label)) / 2, name.base)
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" `
-       + `viewBox="0 0 ${width} ${height}" role="img" aria-label="${source.name}">`
-       + `<defs><clipPath id="${clip}"><circle r="${radius}"/></clipPath></defs>`
-       + `<g transform="translate(${seal.x} ${seal.y})">`
-       + `<circle cx="${center}" cy="${center}" r="${edge}" fill="none" stroke="${colors.u}" `
-       + 'stroke-width="1.5"/>'
-       + `<circle cx="${center}" cy="${center}" r="${hair}" fill="none" stroke="${colors.hair}" `
-       + 'stroke-width=".7"/>'
-       + `<circle cx="${center}" cy="${center}" r="${core}" fill="${colors.u}" fill-opacity=".07" `
-       + `stroke="${colors.u}" stroke-width="1.1"/>`
-       + `<g fill="${colors.ink}">${rim}${spots}</g>`
-       + `<g transform="translate(${center} ${center})" stroke-linecap="round" stroke-linejoin="round" `
-       + `stroke-width="1.5">${glyph}</g>`
-       + `</g><path d="${title}" fill="${colors.ink}"/></svg>\n`
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
+    `viewBox="0 0 ${width} ${height}" role="img" aria-label="${source.name}">` +
+    `<defs><clipPath id="${clip}"><circle r="${radius}"/></clipPath></defs>` +
+    `<g transform="translate(${seal.x} ${seal.y})">` +
+    `<circle cx="${center}" cy="${center}" r="${edge}" fill="none" stroke="${colors.u}" ` +
+    'stroke-width="1.5"/>' +
+    `<circle cx="${center}" cy="${center}" r="${hair}" fill="none" stroke="${colors.hair}" ` +
+    'stroke-width=".7"/>' +
+    `<circle cx="${center}" cy="${center}" r="${core}" fill="${colors.u}" fill-opacity=".07" ` +
+    `stroke="${colors.u}" stroke-width="1.1"/>` +
+    `<g fill="${colors.ink}">${rim}${spots}</g>` +
+    `<g transform="translate(${center} ${center})" stroke-linecap="round" stroke-linejoin="round" ` +
+    `stroke-width="1.5">${glyph}</g>` +
+    `</g><path d="${title}" fill="${colors.ink}"/></svg>\n`
+  )
 }
 
 /**
  * Returns the link on the site a source's seal in the README opens.
  */
-export const sealLinkOf = (source: Source) =>
-  new URL(`${linkOf('Data')}#${sealAnchorOf(source)}`, manifest.homepage)
+export const sealLinkOf = (source: Source) => new URL(`${linkOf('Data')}#${sealAnchorOf(source)}`, manifest.homepage)

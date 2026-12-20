@@ -1,7 +1,7 @@
 import { defineComponent } from 'vue'
 
-import type { Kind }    from '../lib/orbit/kinds.ts'
-import { kindColor }    from '../lib/site/palette.ts'
+import type { Kind } from '../lib/orbit/kinds.ts'
+import { kindColor } from '../lib/site/palette.ts'
 import type { ridgeOf } from '../lib/site/ridges.ts'
 
 /**
@@ -11,24 +11,12 @@ import type { ridgeOf } from '../lib/site/ridges.ts'
  * dot at its peak.
  */
 export default defineComponent(
-  (props: {
-    dash   : string
-    kind   : Kind
-    ridge  : ReturnType<typeof ridgeOf>
-    shade  : number
-    weight : number
-  }) => () => {
+  (props: { dash: string; kind: Kind; ridge: ReturnType<typeof ridgeOf>; shade: number; weight: number }) => () => {
     const color = kindColor(props.kind)
     return (
       <>
         <path d={props.ridge.outline} fill={`color-mix(in oklab, ${color} ${props.shade}%, var(--panel))`} />
-        <g
-          fill="none"
-          stroke={color}
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width={props.weight}
-        >
+        <g fill="none" stroke={color} stroke-linecap="round" stroke-linejoin="round" stroke-width={props.weight}>
           <path d={props.ridge.seen} />
           <path d={props.ridge.unseen} stroke-dasharray={props.dash} />
         </g>

@@ -5,20 +5,29 @@
  */
 
 import * as orbit from '../../../../rust/pkg/orbit.js'
-import * as scan  from './scan.ts'
+import * as scan from './scan.ts'
 
-export interface Look { azimuth: number, elevation: number, time: number }
+export interface Look {
+  azimuth: number
+  elevation: number
+  time: number
+}
 
 /**
  * A pass the scan traced, with its peak in degrees and its times as Unix times
  * in milliseconds.
  */
-export interface Peaked { peak: number, peakAt: number, riseAt: number, setAt: number }
+export interface Peaked {
+  peak: number
+  peakAt: number
+  riseAt: number
+  setAt: number
+}
 
 /**
  * The catalog number of the International Space Station.
  */
-export const ISS       = 25544
+export const ISS = 25544
 /**
  * Seconds between the looks a pass is drawn from.
  */
@@ -31,17 +40,19 @@ export const LOOK_STEP = 5
  */
 export class Watched {
   constructor(
-    readonly pass  : Peaked,
-    readonly curve : Float64Array,
-    readonly from  : number,
-    readonly looks : Look[],
-    readonly start : number
+    readonly pass: Peaked,
+    readonly curve: Float64Array,
+    readonly from: number,
+    readonly looks: Look[],
+    readonly start: number
   ) {}
 
   /**
    * The time the curve ends, a Unix time in milliseconds.
    */
-  get to() { return this.from + (this.curve.length - 1) * 1000 }
+  get to() {
+    return this.from + (this.curve.length - 1) * 1000
+  }
 
   /**
    * Returns the times of the samples above the horizon a scan taking one every
@@ -51,8 +62,7 @@ export class Watched {
     const every = step * 1000
     const first = this.start + Math.ceil((this.from - this.start) / every) * every
     const times = []
-    for (let time = first; time <= this.to; time += every)
-      if (this.elevationAt(time) >= 0) times.push(time)
+    for (let time = first; time <= this.to; time += every) if (this.elevationAt(time) >= 0) times.push(time)
     return times
   }
 
@@ -72,7 +82,7 @@ export class Watched {
    * seconds takes.
    */
   highest(step: number) {
-    const times   = this.comb(step)
+    const times = this.comb(step)
     const heights = times.map(time => this.elevationAt(time))
     return times[heights.indexOf(Math.max(...heights))]
   }
@@ -81,7 +91,9 @@ export class Watched {
    * Returns how far in degrees the highest sample of a scan taking one every
    * `step` seconds falls below the peak.
    */
-  miss(step: number) { return this.pass.peak - this.elevationAt(this.highest(step)) }
+  miss(step: number) {
+    return this.pass.peak - this.elevationAt(this.highest(step))
+  }
 }
 
 /**
@@ -96,22 +108,22 @@ export class Watch {
   readonly passes: Peaked[]
 
   constructor(
-    private readonly orbits : orbit.Orbits,
-    private readonly row    : number,
-    private readonly spot   : scan.Spot,
-    readonly start          : number
+    private readonly orbits: orbit.Orbits,
+    private readonly row: number,
+    private readonly spot: scan.Spot,
+    readonly start: number
   ) {
     const samples = scan.samplesFor(24 * 60, scan.TRACK_STEP)
-    const tracer  = new orbit.Tracer(spot.latitude, spot.longitude, start, samples, scan.TRACK_STEP)
-    const trace   = tracer.trace(orbits, [row])
-    const passes  = trace.passes
-    this.passes   = passes
+    const tracer = new orbit.Tracer(spot.latitude, spot.longitude, start, samples, scan.TRACK_STEP)
+    const trace = tracer.trace(orbits, [row])
+    const passes = trace.passes
+    this.passes = passes
       .filter(traced => !traced.earlier && !traced.later)
       .map(({ peak, peakAt, riseAt, setAt }) => ({
-        peak   : peak,
-        peakAt : start + peakAt * 1000,
-        riseAt : start + riseAt * 1000,
-        setAt  : start + setAt * 1000
+        peak: peak,
+        peakAt: start + peakAt * 1000,
+        riseAt: start + riseAt * 1000,
+        setAt: start + setAt * 1000
       }))
     for (const traced of passes) traced.free()
     trace.free()
@@ -122,7 +134,7 @@ export class Watch {
    * The highest pass of the day, or `undefined` where the satellite makes none.
    */
   get highest(): Watched | undefined {
-    const top = this.passes.reduce((best, pass) => pass.peak > best.peak ? pass : best, this.passes[0])
+    const top = this.passes.reduce((best, pass) => (pass.peak > best.peak ? pass : best), this.passes[0])
     return top && this.watched(top)
   }
 
@@ -132,9 +144,7 @@ export class Watch {
    * far.
    */
   get scanned(): Watched | undefined {
-    const steep = this.passes
-      .filter(pass => pass.peak >= scan.STEEP)
-      .map(pass => this.watched(pass))
+    const steep = this.passes.filter(pass => pass.peak >= scan.STEEP).map(pass => this.watched(pass))
     if (!steep.length) return this.highest
     const misses = steep.map(pass => pass.miss(scan.TRACK_STEP))
     return steep[misses.indexOf(Math.max(...misses))]
@@ -145,13 +155,13 @@ export class Watch {
    * seconds above the horizon.
    */
   watched(pass: Peaked): Watched {
-    const from  = pass.riseAt - scan.TRACK_STEP * 1000
-    const to    = pass.setAt + scan.TRACK_STEP * 1000
-    const seen  = this.looks(from, to, LOOK_STEP)
+    const from = pass.riseAt - scan.TRACK_STEP * 1000
+    const to = pass.setAt + scan.TRACK_STEP * 1000
+    const seen = this.looks(from, to, LOOK_STEP)
     const looks = Array.from(seen.elevations, (elevation, index) => ({
-      azimuth   : seen.azimuths[index],
-      elevation : elevation,
-      time      : from + index * LOOK_STEP * 1000
+      azimuth: seen.azimuths[index],
+      elevation: elevation,
+      time: from + index * LOOK_STEP * 1000
     }))
     const above = looks.filter(look => look.elevation >= 0)
     return new Watched(pass, this.looks(from, to, 1).elevations, from, above, this.start)
@@ -163,8 +173,8 @@ export class Watch {
    */
   private looks(from: number, to: number, step: number) {
     const samples = Math.floor((to - from) / 1000 / step) + 1
-    const tracer  = new orbit.Tracer(this.spot.latitude, this.spot.longitude, from, samples, step)
-    const looks   = tracer.looks(this.orbits, this.row)
+    const tracer = new orbit.Tracer(this.spot.latitude, this.spot.longitude, from, samples, step)
+    const looks = tracer.looks(this.orbits, this.row)
     const { azimuths, elevations } = looks
     looks.free()
     tracer.free()

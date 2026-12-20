@@ -1,27 +1,27 @@
 import { useEventListener, useRafFn, useResizeObserver, useTimeoutFn } from '@vueuse/core'
-import mlcontour       from 'maplibre-contour'
+import mlcontour from 'maplibre-contour'
 import * as maplibregl from 'maplibre-gl'
-import mapWorker       from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import { useData }     from 'vitepress'
+import mapWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import { useData } from 'vitepress'
 import { computed, defineComponent, onBeforeUnmount, onMounted, ref, shallowRef, toRaw, watch } from 'vue'
 
 import { DETENT, Detents, type Step } from '../lib/map/detents.ts'
-import { Hosts }                      from '../lib/map/hosts.ts'
-import { numeralIn }                  from '../lib/map/numeral.ts'
-import { Overlay }                    from '../lib/map/overlay.ts'
-import * as places                    from '../lib/map/places.ts'
-import { styleOf }                    from '../lib/map/style.ts'
-import * as scan                      from '../lib/orbit/scan.ts'
-import { clamp }                      from '../lib/site/motion.ts'
-import { SCHEMES }                    from '../lib/site/palette.ts'
-import { usePhone }                   from '../lib/site/phone.ts'
-import { SHEETS }                     from '../lib/site/sheets.ts'
-import { sky }                        from '../lib/state/sky.ts'
-import { Tracks }                     from '../lib/state/tracks.ts'
-import Icon                           from './Icon.tsx'
+import { Hosts } from '../lib/map/hosts.ts'
+import { numeralIn } from '../lib/map/numeral.ts'
+import { Overlay } from '../lib/map/overlay.ts'
+import * as places from '../lib/map/places.ts'
+import { styleOf } from '../lib/map/style.ts'
+import * as scan from '../lib/orbit/scan.ts'
+import { clamp } from '../lib/site/motion.ts'
+import { SCHEMES } from '../lib/site/palette.ts'
+import { usePhone } from '../lib/site/phone.ts'
+import { SHEETS } from '../lib/site/sheets.ts'
+import { sky } from '../lib/state/sky.ts'
+import { Tracks } from '../lib/state/tracks.ts'
+import Icon from './Icon.tsx'
 
-const DEM     = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'
-const FLY_MS  = 900
+const DEM = 'https://elevation-tiles-prod.s3.amazonaws.com/terrarium/{z}/{x}/{y}.png'
+const FLY_MS = 900
 const PADDING = 48
 const PULL_MS = 120
 /**
@@ -29,8 +29,8 @@ const PULL_MS = 120
  * 200 ms MapLibre's wheel zoom holds a move open after its last wheel event.
  */
 const SETTLE_MS = 200
-const SYNC_MS   = 250
-const ZOOM      = 5
+const SYNC_MS = 250
+const ZOOM = 5
 
 /**
  * The sky a backdrop draws until it goes live, holding no pass.
@@ -45,25 +45,25 @@ const EMPTY = new Tracks()
  * zoom buttons, and no satellites until it goes `live`.
  */
 export default defineComponent(
-  (props: { backdrop?: boolean, live?: boolean }) => {
-    const cursor  = ref(props.backdrop ? 'auto' : 'crosshair')
+  (props: { backdrop?: boolean; live?: boolean }) => {
+    const cursor = ref(props.backdrop ? 'auto' : 'crosshair')
     const detents = new Detents()
-    const frame   = ref<HTMLElement>()
-    const hosts   = new Hosts()
-    const lifted  = ref(false)
-    const lower   = ref<HTMLCanvasElement>()
-    const panels  = shallowRef<HTMLElement[]>([])
-    const phone   = usePhone()
-    const pin     = ref<{ x: number, y: number } | null>(null)
-    const root    = ref<HTMLElement & { drawn?: number }>()
-    const upper   = ref<HTMLCanvasElement>()
+    const frame = ref<HTMLElement>()
+    const hosts = new Hosts()
+    const lifted = ref(false)
+    const lower = ref<HTMLCanvasElement>()
+    const panels = shallowRef<HTMLElement[]>([])
+    const phone = usePhone()
+    const pin = ref<{ x: number; y: number } | null>(null)
+    const root = ref<HTMLElement & { drawn?: number }>()
+    const upper = ref<HTMLCanvasElement>()
 
     const { isDark } = useData()
-    const scheme     = computed(() => SCHEMES[isDark.value ? 'night' : 'day'])
+    const scheme = computed(() => SCHEMES[isDark.value ? 'night' : 'day'])
 
     let contourTiles: string
     let demTiles: string
-    let drawn  = 0
+    let drawn = 0
     let map: maplibregl.Map
     let overlay: Overlay
     let synced = 0
@@ -72,16 +72,19 @@ export default defineComponent(
      * Sets the root's `drawn` to the count of frames the overlay has drawn, a
      * number so a frame allocates nothing.
      */
-    const frames = useRafFn(({ delta, timestamp }) => {
-      sky.advance(delta / 1000)
-      overlay.draw(sky.seconds)
-      root.value!.drawn = ++drawn
-      if (timestamp - synced > SYNC_MS) {
-        synced = timestamp
-        sky.tally()
-        sky.latch(overlay.onMap)
-      }
-    }, { immediate: false })
+    const frames = useRafFn(
+      ({ delta, timestamp }) => {
+        sky.advance(delta / 1000)
+        overlay.draw(sky.seconds)
+        root.value!.drawn = ++drawn
+        if (timestamp - synced > SYNC_MS) {
+          synced = timestamp
+          sky.tally()
+          sky.latch(overlay.onMap)
+        }
+      },
+      { immediate: false }
+    )
 
     /**
      * Marks the map as unable to draw and stops the frame loop.
@@ -96,10 +99,10 @@ export default defineComponent(
      * spot, and of its whole crossing.
      */
     const boundsOf = (pass: scan.Pass) => {
-      const index                   = sky.tracks.passes.indexOf(pass)
+      const index = sky.tracks.passes.indexOf(pass)
       const { latitude, longitude } = sky.spot.value
-      const high                    = new maplibregl.LngLatBounds()
-      const whole                   = new maplibregl.LngLatBounds()
+      const high = new maplibregl.LngLatBounds()
+      const whole = new maplibregl.LngLatBounds()
       for (let at = pass.riseAt; at <= pass.setAt; at += scan.TRACK_STEP) {
         if (!sky.tracks.at(index, at)) continue
         whole.extend([sky.tracks.longitude, sky.tracks.latitude])
@@ -133,7 +136,7 @@ export default defineComponent(
       if (sky.blank.value || !detents.steps.length) return
       event.preventDefault()
       event.stopPropagation()
-      const delta  = -event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 40 : 1) / DETENT.wheel
+      const delta = (-event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 40 : 1)) / DETENT.wheel
       const turned = detents.turn(map.getZoom(), delta)
       if (!turned) return
       if ('step' in turned) {
@@ -141,15 +144,14 @@ export default defineComponent(
         return map.jumpTo({ center: [longitude, latitude], zoom })
       }
       const { left, top } = frame.value!.getBoundingClientRect()
-      const around        = map.unproject([event.clientX - left, event.clientY - top])
+      const around = map.unproject([event.clientX - left, event.clientY - top])
       map.easeTo({ around, duration: 0, zoom: turned.zoom })
       const pull = detents.pullAt(map.getZoom())
       if (!pull) return
       const { lat, lng } = map.getCenter()
-      map.jumpTo({ center: [
-        lng + (pull.step.longitude - lng) * pull.share,
-        lat + (pull.step.latitude - lat) * pull.share
-      ] })
+      map.jumpTo({
+        center: [lng + (pull.step.longitude - lng) * pull.share, lat + (pull.step.latitude - lat) * pull.share]
+      })
     }
 
     /**
@@ -168,7 +170,7 @@ export default defineComponent(
      * take the same steps as the zoom pair.
      */
     const keyed = (event: KeyboardEvent) => {
-      const sign = { '+': 1, '-': -1, '=': 1, '_': -1 }[event.key] as 1 | -1 | undefined
+      const sign = { '+': 1, '-': -1, '=': 1, _: -1 }[event.key] as 1 | -1 | undefined
       if (!sign || event.ctrlKey || event.metaKey) return
       event.stopPropagation()
       zoomBy(sign)
@@ -188,10 +190,8 @@ export default defineComponent(
      * default duration unless `options` names one, since `easeTo` copies an
      * explicit `undefined` over that default and eases by `NaN`.
      */
-    const aimAt = (
-      { latitude, longitude } : scan.Spot,
-      options?                : Pick<maplibregl.EaseToOptions, 'duration'>
-    ) => map.easeTo({ ...options, center: [longitude, latitude], offset: [0, -sky.raised.value / 2] })
+    const aimAt = ({ latitude, longitude }: scan.Spot, options?: Pick<maplibregl.EaseToOptions, 'duration'>) =>
+      map.easeTo({ ...options, center: [longitude, latitude], offset: [0, -sky.raised.value / 2] })
 
     /**
      * Eases the map back to the spot.
@@ -210,10 +210,10 @@ export default defineComponent(
       if (sky.choosing.value === 'shut') return
       if (sky.choosing.value === 'open') {
         const { lat, lng } = map.unproject(pinPoint())
-        sky.aim.value      = { place: null, spot: { latitude: lat, longitude: lng } }
+        sky.aim.value = { place: null, spot: { latitude: lat, longitude: lng } }
       }
       const { latitude, longitude } = sky.aim.value!.spot
-      pin.value                     = map.project([longitude, latitude])
+      pin.value = map.project([longitude, latitude])
     }
 
     /**
@@ -227,9 +227,9 @@ export default defineComponent(
       if (sky.choosing.value !== 'open') return
       named()
       const [x, y] = pinPoint()
-      const near   = places.placeNear(overlay.labels, x, y, overlay.view)
+      const near = places.placeNear(overlay.labels, x, y, overlay.view)
       if (!near) return
-      const town   = near.label
+      const town = near.label
       if (near.distance > 0.5) return aimAt(town, { duration: PULL_MS })
       sky.aim.value = { place: town.name, spot: { latitude: town.latitude, longitude: town.longitude } }
     }
@@ -260,7 +260,7 @@ export default defineComponent(
     }
 
     const placed = () => {
-      const center                      = map.getCenter()
+      const center = map.getCenter()
       const { clientWidth, clientHeight } = map.getContainer()
       overlay.view.set(clientWidth, clientHeight, map.getZoom(), center.lng, center.lat)
       overlay.invalidate()
@@ -290,58 +290,59 @@ export default defineComponent(
      * Links the map's stylesheet from the page's head once, resolving once it
      * has loaded or failed to load, the map drawing without it after a failure.
      */
-    const styled = () => new Promise(resolve => {
-      const href = SHEETS.map.hrefOf(maplibregl.getVersion())
-      if (document.querySelector(`link[rel="stylesheet"][href="${href}"]`)) return resolve(null)
-      const link   = Object.assign(document.createElement('link'), { href, rel: 'stylesheet' })
-      link.onerror = resolve
-      link.onload  = resolve
-      document.head.append(link)
-    })
+    const styled = () =>
+      new Promise(resolve => {
+        const href = SHEETS.map.hrefOf(maplibregl.getVersion())
+        if (document.querySelector(`link[rel="stylesheet"][href="${href}"]`)) return resolve(null)
+        const link = Object.assign(document.createElement('link'), { href, rel: 'stylesheet' })
+        link.onerror = resolve
+        link.onload = resolve
+        document.head.append(link)
+      })
 
     onMounted(async () => {
       await styled()
       if (!frame.value) return
       maplibregl.setWorkerUrl(mapWorker)
       const demSource = new mlcontour.DemSource({
-        encoding : 'terrarium',
-        maxzoom  : 13,
-        url      : DEM,
-        worker   : true
+        encoding: 'terrarium',
+        maxzoom: 13,
+        url: DEM,
+        worker: true
       })
       demSource.setupMaplibre(maplibregl)
-      demTiles     = demSource.sharedDemProtocolUrl
+      demTiles = demSource.sharedDemProtocolUrl
       contourTiles = demSource.contourProtocolUrl({
-        contourLayer : 'contours',
-        elevationKey : 'ele',
-        levelKey     : 'level',
-        multiplier   : 1,
-        overzoom     : 1,
-        thresholds   : {
-          2  : [1000, 2000],
-          5  : [500, 1000],
-          7  : [200, 1000],
-          9  : [100, 500],
-          11 : [50, 200],
-          12 : [20, 100]
+        contourLayer: 'contours',
+        elevationKey: 'ele',
+        levelKey: 'level',
+        multiplier: 1,
+        overzoom: 1,
+        thresholds: {
+          2: [1000, 2000],
+          5: [500, 1000],
+          7: [200, 1000],
+          9: [100, 500],
+          11: [50, 200],
+          12: [20, 100]
         }
       })
       const { latitude, longitude } = sky.spot.value
-      sky.blank.value               = false
+      sky.blank.value = false
       try {
         map = new maplibregl.Map({
-          attributionControl : false,
-          center             : [longitude, latitude],
-          container          : frame.value!,
-          dragRotate         : false,
-          interactive        : !props.backdrop,
-          maxPitch           : 0,
-          maxZoom            : 12,
-          minZoom            : 1.5,
-          pitchWithRotate    : false,
-          style              : styleOf(contourTiles, demTiles, scheme.value),
-          touchPitch         : false,
-          zoom               : ZOOM
+          attributionControl: false,
+          center: [longitude, latitude],
+          container: frame.value!,
+          dragRotate: false,
+          interactive: !props.backdrop,
+          maxPitch: 0,
+          maxZoom: 12,
+          minZoom: 1.5,
+          pitchWithRotate: false,
+          style: styleOf(contourTiles, demTiles, scheme.value),
+          touchPitch: false,
+          zoom: ZOOM
         })
       } catch (error) {
         if (!(error instanceof maplibregl.GPUInitializationError)) throw error
@@ -352,18 +353,34 @@ export default defineComponent(
       sky.credit.follow(map)
 
       overlay = new Overlay(lower.value!, upper.value!, {
-        get gathered() { return sky.gather.value !== null },
-        get held() { return sky.shown.value },
-        kinds   : toRaw(sky.traced),
-        get named() { return sky.named.value },
-        get reduced() { return sky.reduced },
-        get selected() { return sky.selected.value },
-        get spot() { return props.backdrop ? null : sky.spot.value },
-        get start() { return sky.start.value },
-        traced  : sky.traces,
-        get tracks() { return props.backdrop && !props.live ? EMPTY : sky.tracks }
+        get gathered() {
+          return sky.gather.value !== null
+        },
+        get held() {
+          return sky.shown.value
+        },
+        kinds: toRaw(sky.traced),
+        get named() {
+          return sky.named.value
+        },
+        get reduced() {
+          return sky.reduced
+        },
+        get selected() {
+          return sky.selected.value
+        },
+        get spot() {
+          return props.backdrop ? null : sky.spot.value
+        },
+        get start() {
+          return sky.start.value
+        },
+        traced: sky.traces,
+        get tracks() {
+          return props.backdrop && !props.live ? EMPTY : sky.tracks
+        }
       })
-      overlay.scheme  = scheme.value
+      overlay.scheme = scheme.value
       overlay.covered = () => places.coveredOver(frame.value!)
       fit()
 
@@ -372,10 +389,14 @@ export default defineComponent(
         blanked()
       })
       map.on('sourcedata', ({ sourceId, tile }) => tile && hosts.load(sourceId))
-      const idled = (value: boolean) => () => { root.value!.dataset.idle = String(value) }
+      const idled = (value: boolean) => () => {
+        root.value!.dataset.idle = String(value)
+      }
       map.on('move', placed)
       map.on('move', aimed)
-      map.on('movestart', () => { lifted.value = sky.choosing.value === 'open' })
+      map.on('movestart', () => {
+        lifted.value = sky.choosing.value === 'open'
+      })
       map.on('movestart', settle.stop)
       map.on('movestart', idled(false))
       map.on('render', idled(false))
@@ -427,10 +448,13 @@ export default defineComponent(
       if (room) overlay?.gather(sky.tracks, sky.seconds, count => numeralIn(room, count))
     }
 
-    watch(() => sky.reduced, reduced => {
-      if (reduced) map?.stop()
-      overlay?.invalidate()
-    })
+    watch(
+      () => sky.reduced,
+      reduced => {
+        if (reduced) map?.stop()
+        overlay?.invalidate()
+      }
+    )
     watch(sky.version, () => {
       if (!overlay) return
       overlay.invalidate()
@@ -467,9 +491,13 @@ export default defineComponent(
      * browser reports as a `ResizeObserver` loop error, and the sheet and the
      * map each place the names again as they resize.
      */
-    watch([frame, phone], ([map]) => {
-      panels.value = map ? places.panelsOver(map).filter(panel => !map.parentElement!.contains(panel)) : []
-    }, { flush: 'post' })
+    watch(
+      [frame, phone],
+      ([map]) => {
+        panels.value = map ? places.panelsOver(map).filter(panel => !map.parentElement!.contains(panel)) : []
+      },
+      { flush: 'post' }
+    )
     useResizeObserver(panels, () => overlay?.invalidate())
     /**
      * Whether `bounds` stand wholly inside the map short of `padding`.
@@ -478,8 +506,10 @@ export default defineComponent(
       const { clientHeight: height, clientWidth: width } = map.getContainer()
       return [bounds.getNorthWest(), bounds.getSouthEast()]
         .map(corner => map.project(corner))
-        .every(({ x, y }) => x >= padding.left && x <= width - padding.right
-          && y >= padding.top && y <= height - padding.bottom)
+        .every(
+          ({ x, y }) =>
+            x >= padding.left && x <= width - padding.right && y >= padding.top && y <= height - padding.bottom
+        )
     }
 
     /**
@@ -488,12 +518,12 @@ export default defineComponent(
      * outside them, and eases back to the spot once the pass is let go.
      */
     watch([sky.pinned, sky.covered], ([pass, covered], [was]) => {
-      if (!map || phone.value && !covered) return
-      const edge    = clamp((map.getContainer().clientHeight - covered) / 4, 0, PADDING)
+      if (!map || (phone.value && !covered)) return
+      const edge = clamp((map.getContainer().clientHeight - covered) / 4, 0, PADDING)
       const padding = covered
         ? { bottom: covered + edge, left: PADDING, right: PADDING, top: edge }
         : places.paddingOver(frame.value!, PADDING)
-      const whole   = pass && boundsOf(pass).whole
+      const whole = pass && boundsOf(pass).whole
       if (!whole) return was && home()
       if (covered || !shows(whole, padding)) map.fitBounds(whole, { maxZoom: map.getZoom(), padding })
     })
@@ -504,12 +534,7 @@ export default defineComponent(
     })
 
     return () => (
-      <div
-        ref={root}
-        class="absolute inset-0 overflow-hidden bg-page"
-        style={{ cursor: cursor.value }}
-        data-map
-      >
+      <div ref={root} class="absolute inset-0 overflow-hidden bg-page" style={{ cursor: cursor.value }} data-map>
         <div ref={frame} class="size-full [&_.maplibregl-canvas]:cursor-[inherit]!" />
         {pin.value && (
           <div
@@ -565,10 +590,7 @@ export default defineComponent(
         <canvas ref={lower} class="pointer-events-none absolute inset-0 size-full" />
         <canvas ref={upper} class="pointer-events-none absolute inset-0 size-full" />
         {sky.stage.value === 'unloaded' && (
-          <div
-            aria-hidden="true"
-            class="pointer-events-none absolute inset-0 bg-panel/70 backdrop-grayscale"
-          />
+          <div aria-hidden="true" class="pointer-events-none absolute inset-0 bg-panel/70 backdrop-grayscale" />
         )}
         {hosts.message.value && (
           <div

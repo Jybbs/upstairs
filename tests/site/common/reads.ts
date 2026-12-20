@@ -1,4 +1,4 @@
-import { globSync }                    from 'node:fs'
+import { globSync } from 'node:fs'
 import { join, matchesGlob, relative } from 'node:path'
 
 /**
@@ -7,70 +7,76 @@ import { join, matchesGlob, relative } from 'node:path'
  * them, which `vitest.config.ts` adds to the module's graph as watched files.
  */
 export const READS: Record<string, string[]> = {
-  'docs/.vitepress/lib/site/licenses.ts'        : ['node_modules/{katex,maplibre-gl}/*', 'rust/Cargo.toml'],
-  'docs/.vitepress/lib/site/markdown.ts'        : ['docs/.vitepress/lib/site/references.bib'],
-  'docs/.vitepress/lib/site/provenance.data.ts' : ['rust/Cargo.lock'],
-  'tests/site/catalog/login.test.ts'            : ['docs/.vitepress/catalog/login.ts'],
-  'tests/site/catalog/request.test.ts'          : ['docs/.vitepress/catalog/request.ts'],
-  'tests/site/common/drawings.ts'               : ['rust/pkg/orbit_bg.wasm'],
-  'tests/site/common/shipped.ts'                : ['.github/README.md'],
-  'tests/site/common/tasks.ts'                  : ['tests/site/common/check/*'],
-  'tests/site/config.test.ts'                   : ['docs/data/index.md', 'docs/public/_headers'],
-  'tests/site/lib/map/credit.test.ts'           : ['docs/data/index.md'],
-  'tests/site/lib/orbit/worker.test.ts'         : ['rust/pkg/orbit_bg.wasm'],
-  'tests/site/lib/site/cards.test.ts'           : ['docs/index.md', 'docs/*/index.md'],
-  'tests/site/lib/site/guide.test.ts'           : ['docs/guide/index.md'],
-  'tests/site/lib/site/mark.test.ts'            : ['docs/public/{favicon,wordmark-*}.svg'],
-  'tests/site/lib/site/markdown.test.ts'        : ['docs/*.md', 'docs/*/*.md'],
-  'tests/site/lib/site/provenance.test.ts'      : ['rust/Cargo.lock'],
-  'tests/site/lib/site/seals.test.ts'           : ['docs/public/seals/*.svg'],
-  'tests/site/lib/site/sections.test.ts'        : ['docs/*/index.md'],
-  'tests/site/lib/site/start.test.ts'           : ['docs/public/start/*.svg'],
-  'tests/site/theme/Credits.test.ts'            : ['docs/data/index.md'],
-  'tests/site/theme/GuideFigures.test.ts'       : ['docs/.vitepress/theme/guide.css'],
-  'tests/site/theme/NotFound.test.ts'           : ['docs/.vitepress/theme/credit.css'],
-  'tests/site/theme/style.test.ts'              : ['docs/.vitepress/theme/style.css'],
-  'tests/site/tools/audit.test.ts'              : ['.mise/tasks/lock/audit', 'docs/.vitepress/tools/audit.ts'],
-  'tests/site/tools/bump.test.ts'               : ['.mise/tasks/repo/bump'],
-  'tests/site/tools/fresh.test.ts'              : ['.mise/config.toml', '.mise/tasks/**'],
-  'tests/site/tools/install.test.ts'            : ['.mise/config.toml', '.mise/tasks/site/install'],
-  'tests/site/tools/lift.test.ts'               : [
-    '.github/actions/*/action.yml', '.github/workflows/*.yml', '.mise/config.toml', 'bunfig.toml'
+  'docs/.vitepress/lib/site/licenses.ts': ['node_modules/{katex,maplibre-gl}/*', 'rust/Cargo.toml'],
+  'docs/.vitepress/lib/site/markdown.ts': ['docs/.vitepress/lib/site/references.bib'],
+  'docs/.vitepress/lib/site/provenance.data.ts': ['rust/Cargo.lock'],
+  'tests/site/catalog/login.test.ts': ['docs/.vitepress/catalog/login.ts'],
+  'tests/site/catalog/request.test.ts': ['docs/.vitepress/catalog/request.ts'],
+  'tests/site/common/drawings.ts': ['rust/pkg/orbit_bg.wasm'],
+  'tests/site/common/shipped.ts': ['.github/README.md'],
+  'tests/site/common/tasks.ts': ['tests/site/common/check/*'],
+  'tests/site/config.test.ts': ['docs/data/index.md', 'docs/public/_headers'],
+  'tests/site/lib/map/credit.test.ts': ['docs/data/index.md'],
+  'tests/site/lib/orbit/worker.test.ts': ['rust/pkg/orbit_bg.wasm'],
+  'tests/site/lib/site/cards.test.ts': ['docs/index.md', 'docs/*/index.md'],
+  'tests/site/lib/site/guide.test.ts': ['docs/guide/index.md'],
+  'tests/site/lib/site/mark.test.ts': ['docs/public/{favicon,wordmark-*}.svg'],
+  'tests/site/lib/site/markdown.test.ts': ['docs/*.md', 'docs/*/*.md'],
+  'tests/site/lib/site/provenance.test.ts': ['rust/Cargo.lock'],
+  'tests/site/lib/site/seals.test.ts': ['docs/public/seals/*.svg'],
+  'tests/site/lib/site/sections.test.ts': ['docs/*/index.md'],
+  'tests/site/lib/site/start.test.ts': ['docs/public/start/*.svg'],
+  'tests/site/theme/Credits.test.ts': ['docs/data/index.md'],
+  'tests/site/theme/GuideFigures.test.ts': ['docs/.vitepress/theme/guide.css'],
+  'tests/site/theme/NotFound.test.ts': ['docs/.vitepress/theme/credit.css'],
+  'tests/site/theme/style.test.ts': ['docs/.vitepress/theme/style.css'],
+  'tests/site/tools/audit.test.ts': ['.mise/tasks/lock/audit', 'docs/.vitepress/tools/audit.ts'],
+  'tests/site/tools/bump.test.ts': ['.mise/tasks/repo/bump'],
+  'tests/site/tools/fresh.test.ts': ['.mise/config.toml', '.mise/tasks/**'],
+  'tests/site/tools/install.test.ts': ['.mise/config.toml', '.mise/tasks/site/install'],
+  'tests/site/tools/lift.test.ts': [
+    '.github/actions/*/action.yml',
+    '.github/workflows/*.yml',
+    '.mise/config.toml',
+    'bunfig.toml'
   ],
-  'tests/site/tools/lockfile.test.ts'           : ['docs/.vitepress/tools/lockfile.ts'],
-  'tests/site/tools/logbook.test.ts'            : ['.github/scripts/summaries/deploy.md'],
-  'tests/site/tools/mise.test.ts'               : [
-    '.mise/config.toml', '.mise/tasks/crate/compile', '.mise/tasks/gha/failed', '.mise/tasks/lock/check',
+  'tests/site/tools/lockfile.test.ts': ['docs/.vitepress/tools/lockfile.ts'],
+  'tests/site/tools/logbook.test.ts': ['.github/scripts/summaries/deploy.md'],
+  'tests/site/tools/mise.test.ts': [
+    '.mise/config.toml',
+    '.mise/tasks/crate/compile',
+    '.mise/tasks/gha/failed',
+    '.mise/tasks/lock/check',
     '.mise/tasks/repo/ci.toml'
   ],
-  'tests/site/tools/prune.test.ts'              : ['.mise/tasks/gha/prune'],
-  'tests/site/tools/reel.test.ts'               : [
-    '.github/reel-*.gif', 'node_modules/maplibre-gl/src/ui/handler_inertia.ts'
-  ],
-  'tests/site/tools/served.test.ts'             : ['tests/site/fixtures/catalog.bin'],
-  'tests/site/tools/sync.test.ts'               : ['tests/site/fixtures/settings.toml'],
+  'tests/site/tools/prune.test.ts': ['.mise/tasks/gha/prune'],
+  'tests/site/tools/reel.test.ts': ['.github/reel-*.gif', 'node_modules/maplibre-gl/src/ui/handler_inertia.ts'],
+  'tests/site/tools/served.test.ts': ['tests/site/fixtures/catalog.bin'],
+  'tests/site/tools/sync.test.ts': ['tests/site/fixtures/settings.toml'],
 
-  'docs/.vitepress/lib/site/faces.ts': [
-    'node_modules/@fontsource*/*/files/*-latin-*-normal.woff2'
-  ],
+  'docs/.vitepress/lib/site/faces.ts': ['node_modules/@fontsource*/*/files/*-latin-*-normal.woff2'],
 
   'docs/.vitepress/tools/repository.ts': [
     '.github/{CONTRIBUTING.md,labels.toml,release.yml,settings.toml}',
-    '.github/{ISSUE_TEMPLATE,actions,rulesets,workflows}/**', '.mise/tasks/**',
+    '.github/{ISSUE_TEMPLATE,actions,rulesets,workflows}/**',
+    '.mise/tasks/**',
     'package.json'
   ],
 
   'tests/site/common/gh.ts': [
-    '.github/**', '.mise/tasks/repo/ci.toml', 'docs/.vitepress/tools/sync.ts', 'package.json',
-    'tests/site/common/bin/gh', 'tests/site/fixtures/settings.toml'
+    '.github/**',
+    '.mise/tasks/repo/ci.toml',
+    'docs/.vitepress/tools/sync.ts',
+    'package.json',
+    'tests/site/common/bin/gh',
+    'tests/site/fixtures/settings.toml'
   ],
 
-  'tests/site/lib/orbit/catalog.test.ts': [
-    'rust/pkg/orbit_bg.wasm', 'tests/site/fixtures/catalog.bin'
-  ],
+  'tests/site/lib/orbit/catalog.test.ts': ['rust/pkg/orbit_bg.wasm', 'tests/site/fixtures/catalog.bin'],
 
   'tests/site/lib/site/licenses.test.ts': [
-    'node_modules/katex/{LICENSE,package.json}', 'node_modules/maplibre-gl/LICENSE.txt',
+    'node_modules/katex/{LICENSE,package.json}',
+    'node_modules/maplibre-gl/LICENSE.txt',
     'tests/site/fixtures/notices*.txt'
   ],
 
@@ -79,9 +85,7 @@ export const READS: Record<string, string[]> = {
     'node_modules/maplibre-gl/dist/maplibre-gl.css'
   ],
 
-  'tests/site/tools/check.test.ts': [
-    '.mise/tasks/crate/affected', '.mise/tasks/site/{affected,check,typecheck}'
-  ]
+  'tests/site/tools/check.test.ts': ['.mise/tasks/crate/affected', '.mise/tasks/site/{affected,check,typecheck}']
 }
 
 /**
@@ -114,7 +118,7 @@ export const readersOf = (file: string, reads = READS): string[] =>
  */
 export const readersOfGone = (gone: string[], reads = READS): string[] => {
   const readers = gone.flatMap(file => readersOf(file, reads))
-  const stale   = readers.length > 0 || gone.some(file => relative(ROOT, file) in reads)
+  const stale = readers.length > 0 || gone.some(file => relative(ROOT, file) in reads)
   return stale ? [...readers, CHECKS] : readers
 }
 
@@ -130,10 +134,14 @@ export const declares = (file: string, module: string, reads = READS): boolean =
  * the files its globs match, which a deleted file leaves empty.
  */
 export const watchedOf = (reads = READS): Map<string, string[]> =>
-  new Map(Object.entries(reads).map(([module, globs]) =>
-    [join(ROOT, module), globSync(globs, { cwd: ROOT }).map(file => join(ROOT, file))]))
+  new Map(
+    Object.entries(reads).map(([module, globs]) => [
+      join(ROOT, module),
+      globSync(globs, { cwd: ROOT }).map(file => join(ROOT, file))
+    ])
+  )
 
-type Table = { entries: Map<string, string>, rest: string }
+type Table = { entries: Map<string, string>; rest: string }
 
 /**
  * Splits `text`, a version of this module, into the text of each entry of
@@ -144,15 +152,16 @@ type Table = { entries: Map<string, string>, rest: string }
 const tableOf = async (text?: string): Promise<Table | undefined> => {
   if (text === undefined) return undefined
   const { parseSync } = await import('vite')
-  const table         = parseSync(TABLE, text).program.body
-    .flatMap(node => node.type === 'ExportNamedDeclaration' ? node.declaration ?? [] : [])
-    .flatMap(declaration => declaration.type === 'VariableDeclaration' ? declaration.declarations : [])
+  const table = parseSync(TABLE, text)
+    .program.body.flatMap(node => (node.type === 'ExportNamedDeclaration' ? (node.declaration ?? []) : []))
+    .flatMap(declaration => (declaration.type === 'VariableDeclaration' ? declaration.declarations : []))
     .find(({ id }) => id.type === 'Identifier' && id.name === 'READS')?.init
   if (table?.type !== 'ObjectExpression') return undefined
   const entries = table.properties.map(property =>
     property.type === 'Property' && property.key.type === 'Literal' && typeof property.key.value === 'string'
-      ? [property.key.value, text.slice(property.value.start, property.value.end)] as const
-      : undefined)
+      ? ([property.key.value, text.slice(property.value.start, property.value.end)] as const)
+      : undefined
+  )
   return entries.every(entry => entry !== undefined)
     ? { entries: new Map(entries), rest: text.slice(0, table.start) + text.slice(table.end) }
     : undefined

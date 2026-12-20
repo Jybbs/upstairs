@@ -1,18 +1,18 @@
-import { cp, mkdtempDisposable }    from 'node:fs/promises'
-import { STATUS_CODES }             from 'node:http'
-import { tmpdir }                   from 'node:os'
+import { cp, mkdtempDisposable } from 'node:fs/promises'
+import { STATUS_CODES } from 'node:http'
+import { tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
 
 import { $ } from 'bun'
 
 import * as repository from '../../../docs/.vitepress/tools/repository.ts'
-import type { Live }   from '../../../docs/.vitepress/tools/sync.ts'
-import { ROOT }        from './reads.ts'
+import type { Live } from '../../../docs/.vitepress/tools/sync.ts'
+import { ROOT } from './reads.ts'
 
 interface Request {
-  body   : unknown
-  method : string
-  path   : string
+  body: unknown
+  method: string
+  path: string
 }
 
 /**
@@ -20,9 +20,9 @@ interface Request {
  * method and path to the HTTP status it fails with.
  */
 export interface Remote {
-  failures : Record<string, number>
-  labels   : string[]
-  rulesets : Live[]
+  failures: Record<string, number>
+  labels: string[]
+  rulesets: Live[]
 }
 
 const COMMON = import.meta.dirname
@@ -31,8 +31,8 @@ const COMMON = import.meta.dirname
  * which turn `pages` on.
  */
 export const SETTINGS = join(COMMON, '../fixtures/settings.toml')
-const PATH            = [join(COMMON, 'bin'), dirname(Bun.which('mise')!)].join(delimiter)
-const SCRIPT          = join(ROOT, 'docs/.vitepress/tools/sync.ts')
+const PATH = [join(COMMON, 'bin'), dirname(Bun.which('mise')!)].join(delimiter)
+const SCRIPT = join(ROOT, 'docs/.vitepress/tools/sync.ts')
 
 /**
  * One run of `sync.ts` against the stand-in, holding every call it made to
@@ -40,10 +40,10 @@ const SCRIPT          = join(ROOT, 'docs/.vitepress/tools/sync.ts')
  */
 export class Run {
   constructor(
-    private readonly calls : Request[],
-    readonly code          : number,
-    readonly stderr        : string,
-    readonly stdout        : string
+    private readonly calls: Request[],
+    readonly code: number,
+    readonly stderr: string,
+    readonly stdout: string
   ) {}
 
   /**
@@ -54,15 +54,19 @@ export class Run {
    */
   static async of(task: 'labels' | 'rulesets', remote: Remote): Promise<Run> {
     await using scratch = await mkdtempDisposable(join(tmpdir(), 'upstairs-gh-'))
-    const dir           = scratch.path
-    const root          = join(dir, 'repository')
+    const dir = scratch.path
+    const root = join(dir, 'repository')
     await cp(join(ROOT, '.github'), join(root, '.github'), { recursive: true })
     await cp(join(ROOT, repository.FILES.manifest), join(root, repository.FILES.manifest))
     await cp(join(ROOT, repository.FILES.sweep), join(root, repository.FILES.sweep))
     await cp(SETTINGS, join(root, repository.FILES.settings))
     await Bun.write(join(dir, 'calls.jsonl'), '')
-    await Bun.write(join(dir, 'failures'), Object.entries(remote.failures)
-      .map(([request, status]) => `${request}\tgh: ${STATUS_CODES[status]} (HTTP ${status})\n`).join(''))
+    await Bun.write(
+      join(dir, 'failures'),
+      Object.entries(remote.failures)
+        .map(([request, status]) => `${request}\tgh: ${STATUS_CODES[status]} (HTTP ${status})\n`)
+        .join('')
+    )
     await Bun.write(join(dir, 'labels'), remote.labels.map(name => `${name}\n`).join(''))
     await Bun.write(join(dir, 'rulesets'), `${JSON.stringify(remote.rulesets)}\n`)
     const result = await $`${process.execPath} ${SCRIPT} ${task}`

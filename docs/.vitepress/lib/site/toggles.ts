@@ -1,9 +1,9 @@
-import * as toggleGroup               from '@zag-js/toggle-group'
+import * as toggleGroup from '@zag-js/toggle-group'
 import { normalizeProps, useMachine } from '@zag-js/vue'
-import { computed, useId }            from 'vue'
+import { computed, useId } from 'vue'
 
 import { kindOrder } from '../orbit/kinds.ts'
-import { sky }       from '../state/sky.ts'
+import { sky } from '../state/sky.ts'
 
 /**
  * Runs a toggle group whose pressed items are `pressed`, handing each press to
@@ -15,18 +15,21 @@ import { sky }       from '../state/sky.ts'
  * `pressedOf`.
  */
 export const useToggles = (
-  pressed      : () => string[],
-  press        : (value: string[]) => void,
-  orientation? : toggleGroup.Orientation
+  pressed: () => string[],
+  press: (value: string[]) => void,
+  orientation?: toggleGroup.Orientation
 ) => {
-  const id      = useId()
-  const service = useMachine(toggleGroup.machine, computed(() => ({
-    id            : id,
-    multiple      : true,
-    onValueChange : ({ value }: toggleGroup.ValueChangeDetails) => press(value),
-    orientation   : orientation,
-    value         : pressed()
-  })))
+  const id = useId()
+  const service = useMachine(
+    toggleGroup.machine,
+    computed(() => ({
+      id: id,
+      multiple: true,
+      onValueChange: ({ value }: toggleGroup.ValueChangeDetails) => press(value),
+      orientation: orientation,
+      value: pressed()
+    }))
+  )
   return computed(() => toggleGroup.connect(service, normalizeProps))
 }
 
@@ -34,11 +37,12 @@ export const useToggles = (
  * Runs a toggle group over the kinds along `orientation`, its pressed items
  * the kinds shown, each press showing the kinds pressed after it.
  */
-export const useKinds = (orientation?: toggleGroup.Orientation) => useToggles(
-  () => sky.showing.value,
-  value => sky.trace(kindOrder.filter(kind => value.includes(kind))),
-  orientation
-)
+export const useKinds = (orientation?: toggleGroup.Orientation) =>
+  useToggles(
+    () => sky.showing.value,
+    value => sky.trace(kindOrder.filter(kind => value.includes(kind))),
+    orientation
+  )
 
 /**
  * Reads the value a press added to a group holding `held`, or `undefined` where

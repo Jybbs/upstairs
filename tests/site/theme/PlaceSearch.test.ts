@@ -1,19 +1,19 @@
 // @vitest-environment happy-dom
 import { type VueWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { compile }                                                  from 'tailwindcss'
-import { afterEach, expect, it, vi }                                from 'vitest'
+import { compile } from 'tailwindcss'
+import { afterEach, expect, it, vi } from 'vitest'
 
-import * as catalog             from '../../../docs/.vitepress/lib/orbit/catalog.ts'
-import type { sky as Sky }      from '../../../docs/.vitepress/lib/state/sky.ts'
-import { passOf }               from '../common/passes.ts'
+import * as catalog from '../../../docs/.vitepress/lib/orbit/catalog.ts'
+import type { sky as Sky } from '../../../docs/.vitepress/lib/state/sky.ts'
+import { passOf } from '../common/passes.ts'
 import { addScanned, freshSky } from '../common/sky.ts'
-import { stubMatchMedia }       from '../common/stubs.ts'
-import photon                   from '../fixtures/photon.json' with { type: 'json' }
+import { stubMatchMedia } from '../common/stubs.ts'
+import photon from '../fixtures/photon.json' with { type: 'json' }
 
 enableAutoUnmount(afterEach)
 
 const { build } = await compile('@tailwind utilities;')
-const STYLES    = document.head.appendChild(document.createElement('style'))
+const STYLES = document.head.appendChild(document.createElement('style'))
 
 /**
  * Lays the page out `width` by `height` pixels with the search's 44-pixel form
@@ -25,16 +25,14 @@ const laidOut = (top: number, width: number, height: number) => {
   vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(height)
   vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(width)
   vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    return this.matches('form')
-      ? DOMRect.fromRect({ height: 44, width: width - 32, x: 16, y: top })
-      : new DOMRect()
+    return this.matches('form') ? DOMRect.fromRect({ height: 44, width: width - 32, x: 16, y: top }) : new DOMRect()
   })
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
     const list = this.matches('[data-part=positioner]') && this.querySelector('ul')
     if (!list) return 0
     STYLES.textContent = build([...list.classList].filter(name => name.startsWith('max-h-')))
-    const rows         = 10 + 44 * list.children.length
-    const caps         = getComputedStyle(list).maxHeight.match(/[\d.]+(?=px)/g)
+    const rows = 10 + 44 * list.children.length
+    const caps = getComputedStyle(list).maxHeight.match(/[\d.]+(?=px)/g)
     return caps ? Math.min(rows, Math.max(...caps.map(Number))) : rows
   })
 }
@@ -56,17 +54,18 @@ const listed = async (set: (sky: typeof Sky) => void) => {
  * notice and button beside them and the options each request passed.
  */
 const locating = async () => {
-  const asks: { failed: PositionErrorCallback, found: PositionCallback, options?: PositionOptions }[] = []
-  const asked = (found: PositionCallback, failed: PositionErrorCallback, options?: PositionOptions) =>
-    { asks.push({ failed, found, options }) }
+  const asks: { failed: PositionErrorCallback; found: PositionCallback; options?: PositionOptions }[] = []
+  const asked = (found: PositionCallback, failed: PositionErrorCallback, options?: PositionOptions) => {
+    asks.push({ failed, found, options })
+  }
   vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: asked } })
   const { sky, wrapper } = await mounted()
-  const coords           = { latitude: 51.50073, longitude: -0.12463 }
+  const coords = { latitude: 51.50073, longitude: -0.12463 }
   return {
     asks,
     sky,
-    notice : wrapper.get('form + p[role="status"]'),
-    press  : () => wrapper.get('button').trigger('click'),
+    notice: wrapper.get('form + p[role="status"]'),
+    press: () => wrapper.get('button').trigger('click'),
 
     fail: async (at: number, code: number) => {
       asks[at].failed({ PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, code, message: '' })
@@ -87,8 +86,7 @@ const locating = async () => {
 const mounted = async (set: (sky: typeof Sky) => void = () => {}) => {
   vi.useFakeTimers()
   stubMatchMedia(() => false)
-  const { component: PlaceSearch, sky } = await freshSky(() =>
-    import('../../../docs/.vitepress/theme/PlaceSearch.tsx'))
+  const { component: PlaceSearch, sky } = await freshSky(() => import('../../../docs/.vitepress/theme/PlaceSearch.tsx'))
   set(sky)
   return { sky, wrapper: mount(PlaceSearch, { attachTo: document.body }) }
 }
@@ -121,7 +119,7 @@ afterEach(() => {
 })
 
 it('leaves a spot found through Near me out of the address', async () => {
-  const coords  = { latitude: 51.50073, longitude: -0.12463 }
+  const coords = { latitude: 51.50073, longitude: -0.12463 }
   const located = (found: PositionCallback) => found({ coords } as GeolocationPosition)
   vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: located } })
   const { wrapper } = await mounted()
@@ -134,17 +132,19 @@ it.each([
   ['a declined location', 1, 'The browser did not share a location.'],
   ['a location the browser has no way to find', 2, 'The browser did not share a location.'],
   ['a location not found in the time allowed', 3, 'The browser found no location within 10 seconds.']
-])('announces %s in the region standing empty under the search, until Near me is pressed again',
+])(
+  'announces %s in the region standing empty under the search, until Near me is pressed again',
   async (_, code, line) => {
     const { asks, fail, notice, press } = await locating()
-    const before                        = notice.text()
+    const before = notice.text()
     await press()
     await fail(0, code)
     const shown = notice.text()
     await press()
     expect([before, shown, notice.text(), notice.element.isConnected]).toEqual(['', line, '', true])
     expect(asks.map(({ options }) => options)).toEqual([{ timeout: 10_000 }, { timeout: 10_000 }])
-  })
+  }
+)
 
 it('takes back the notice once a later press finds the location', async () => {
   const { fail, notice, press, share, sky } = await locating()
@@ -153,8 +153,11 @@ it('takes back the notice once a later press finds the location', async () => {
   await fail(0, 3)
   const shown = notice.text()
   await share(1)
-  expect([shown, notice.text(), sky.place.value])
-    .toEqual(['The browser found no location within 10 seconds.', '', 'your location'])
+  expect([shown, notice.text(), sky.place.value]).toEqual([
+    'The browser found no location within 10 seconds.',
+    '',
+    'your location'
+  ])
 })
 
 it('leaves out the failure of an earlier press arriving after a later press finds the location', async () => {
@@ -171,7 +174,7 @@ it('keeps the empty notice on the page for a screen reader and out of the flow',
 })
 
 it('lists each satellite the words typed name by its next rise, and holds the pass chosen', async () => {
-  const passes           = [
+  const passes = [
     passOf(25544, { key: '25544/2000', name: 'ISS (ZARYA)', peak: 70, riseAt: 2000, setAt: 2600 }),
     passOf(25544, { name: 'ISS (ZARYA)', peak: 30 }),
     passOf(48274, { name: 'CSS (TIANHE)' })
@@ -190,8 +193,11 @@ it.each([
   ['says a satellite whose pass is under way is up', 600, () => 'Up now'],
   ['says a satellite whose pass rises this minute is up', 300, () => 'Up now'],
   ['says a satellite whose pass sets this minute is up', 900, () => 'Up now'],
-  ['says when a satellite’s last pass set, where none is still ahead', 1000,
-    (sky: typeof Sky) => `Set ${sky.clockOf(900)}`]
+  [
+    'says when a satellite’s last pass set, where none is still ahead',
+    1000,
+    (sky: typeof Sky) => `Set ${sky.clockOf(900)}`
+  ]
 ])('%s', async (_, now, note) => {
   const { sky, wrapper } = await listed(state => {
     addScanned(state, [passOf(25544, { name: 'ISS (ZARYA)' })])
@@ -201,13 +207,16 @@ it.each([
 })
 
 it.each([
-  ['says a satellite matched over the whole catalog has no pass once the scan finishes', true,
-    'ISS (ZARYA) No pass this hour'],
+  [
+    'says a satellite matched over the whole catalog has no pass once the scan finishes',
+    true,
+    'ISS (ZARYA) No pass this hour'
+  ],
   ['says the scan is still tracing where it has not finished', false, 'ISS (ZARYA) Still tracing']
 ])('%s', async (_, done, line) => {
   const { sky, wrapper } = await listed(state => {
     state.satellites.value = [{ epoch: 0, id: 25544, kind: 'crewed', name: 'ISS (ZARYA)' }]
-    state.done.value       = done
+    state.done.value = done
   })
   const result = wrapper.get('li button')
   await result.trigger('click')
@@ -215,13 +224,19 @@ it.each([
 })
 
 it.each([
-  ['the catalog has expired', (sky: typeof Sky) => {
-    sky.loaded.value = { count: 1, fetched: sky.start.value - 15 * catalog.DAY }
-  }],
-  ['the trace stopped', (sky: typeof Sky) => {
-    sky.loaded.value   = { count: 1, fetched: sky.start.value }
-    sky.untraced.value = true
-  }]
+  [
+    'the catalog has expired',
+    (sky: typeof Sky) => {
+      sky.loaded.value = { count: 1, fetched: sky.start.value - 15 * catalog.DAY }
+    }
+  ],
+  [
+    'the trace stopped',
+    (sky: typeof Sky) => {
+      sky.loaded.value = { count: 1, fetched: sky.start.value }
+      sky.untraced.value = true
+    }
+  ]
 ])('says a satellite with no pass was not traced where %s', async (_, set) => {
   const { wrapper } = await listed(state => {
     state.satellites.value = [{ epoch: 0, id: 25544, kind: 'crewed', name: 'ISS (ZARYA)' }]
@@ -242,7 +257,10 @@ it('says when a satellite’s last pass set, of two that have set', async () => 
 })
 
 it('moves to the first place on submit, past a satellite listed with no pass', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json(photon)))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(photon))
+  )
   const { sky, wrapper } = await mounted(state => {
     state.satellites.value = [{ epoch: 0, id: 99999, kind: 'other', name: 'LONDON SAT' }]
   })
@@ -253,7 +271,12 @@ it('moves to the first place on submit, past a satellite listed with no pass', a
 })
 
 it('chooses nothing on submit where every result is a satellite with no pass', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed') }))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+  )
   const { sky, wrapper } = await mounted(state => {
     state.satellites.value = [{ epoch: 0, id: 25544, kind: 'crewed', name: 'ISS (ZARYA)' }]
   })
@@ -265,57 +288,85 @@ it('chooses nothing on submit where every result is a satellite with no pass', a
 })
 
 it('shows the kind of a satellite chosen while its kind is switched off, and holds its pass', async () => {
-  const pass             = passOf(44713, { kind: 'starlink', name: 'STARLINK-1007' })
-  const { sky, wrapper } = await mounted(state =>
-    state.tracks.add([pass], new Float32Array(3), Uint32Array.of(0), 1))
-  const before           = sky.traced.starlink
+  const pass = passOf(44713, { kind: 'starlink', name: 'STARLINK-1007' })
+  const { sky, wrapper } = await mounted(state => state.tracks.add([pass], new Float32Array(3), Uint32Array.of(0), 1))
+  const before = sky.traced.starlink
   await wrapper.get('input').trigger('focusin')
   await wrapper.get('input').setValue('starlink')
   await wrapper.get('li button').trigger('click')
-  expect([before, sky.traced.starlink, sky.pinned.value, sky.shown.value])
-    .toEqual([false, true, pass, pass])
+  expect([before, sky.traced.starlink, sky.pinned.value, sky.shown.value]).toEqual([false, true, pass, pass])
 })
 
 it('leaves a switched-off kind off where its satellite, having no pass, is pressed in the list', async () => {
   const { sky, wrapper } = await mounted(state => {
     state.satellites.value = [{ epoch: 0, id: 44713, kind: 'starlink', name: 'STARLINK-1007' }]
-    state.done.value       = true
+    state.done.value = true
   })
   await wrapper.get('input').trigger('focusin')
   await wrapper.get('input').setValue('starlink')
   const result = wrapper.get('li button')
   await result.trigger('click')
-  expect([result.attributes('aria-disabled'), sky.traced.starlink, sky.pinned.value])
-    .toEqual(['true', false, null])
+  expect([result.attributes('aria-disabled'), sky.traced.starlink, sky.pinned.value]).toEqual(['true', false, null])
 })
 
 it.each([
-  ['lists each place found, naming its city, state, and country once each',
-    async () => Response.json({ ...photon, features: photon.features.map(feature =>
-      ({ ...feature, properties: { ...feature.properties, city: feature.properties.name } })) }),
-    ['London, England, United Kingdom city', 'London, Ontario, Canada city']],
-  ['says no place has that name where the search finds none',
-    async () => Response.json({ ...photon, features: [] }), ['No place by that name.']],
-  ['says the search is not answering where its host cannot be reached',
-    async () => { throw new TypeError('fetch failed') }, ['The place search is not answering.']],
-  ['says the search is not answering where its host answers with an error',
-    async () => Response.json(photon, { status: 502 }), ['The place search is not answering.']]
+  [
+    'lists each place found, naming its city, state, and country once each',
+    async () =>
+      Response.json({
+        ...photon,
+        features: photon.features.map(feature => ({
+          ...feature,
+          properties: { ...feature.properties, city: feature.properties.name }
+        }))
+      }),
+    ['London, England, United Kingdom city', 'London, Ontario, Canada city']
+  ],
+  [
+    'says no place has that name where the search finds none',
+    async () => Response.json({ ...photon, features: [] }),
+    ['No place by that name.']
+  ],
+  [
+    'says the search is not answering where its host cannot be reached',
+    async () => {
+      throw new TypeError('fetch failed')
+    },
+    ['The place search is not answering.']
+  ],
+  [
+    'says the search is not answering where its host answers with an error',
+    async () => Response.json(photon, { status: 502 }),
+    ['The place search is not answering.']
+  ]
 ])('%s', async (_, reply, lines) => {
   const { wrapper } = await searched('london', reply)
   expect(wrapper.findAll('li').map(line => line.text())).toEqual(lines)
 })
 
 it.each([
-  ['keeps the message for the words now typed where an earlier search fails later',
-    'london', { ...photon, features: [] }, ['No place by that name.']],
-  ['keeps the places for the words now typed where an earlier search fails later',
-    'london', photon, ['London, England, United Kingdom city', 'London, Ontario, Canada city']],
-  ['shows nothing where a search fails once the words fall below three letters',
-    'lo', { ...photon, features: [] }, []]
+  [
+    'keeps the message for the words now typed where an earlier search fails later',
+    'london',
+    { ...photon, features: [] },
+    ['No place by that name.']
+  ],
+  [
+    'keeps the places for the words now typed where an earlier search fails later',
+    'london',
+    photon,
+    ['London, England, United Kingdom city', 'London, Ontario, Canada city']
+  ],
+  ['shows nothing where a search fails once the words fall below three letters', 'lo', { ...photon, features: [] }, []]
 ])('%s', async (_, words, answer, lines) => {
   let fail: (reason: Error) => void = () => {}
-  const reply                       = vi.fn<() => Promise<Response>>()
-    .mockReturnValueOnce(new Promise((_, reject) => { fail = reject }))
+  const reply = vi
+    .fn<() => Promise<Response>>()
+    .mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject
+      })
+    )
     .mockResolvedValueOnce(Response.json(answer))
   const { wrapper } = await searched('lond', reply)
   await typed(wrapper, words)
@@ -326,8 +377,13 @@ it.each([
 
 it('keeps the message for the words now typed where an earlier search answers later', async () => {
   let answer: (response: Response) => void = () => {}
-  const reply                               = vi.fn<() => Promise<Response>>()
-    .mockReturnValueOnce(new Promise(resolve => { answer = resolve }))
+  const reply = vi
+    .fn<() => Promise<Response>>()
+    .mockReturnValueOnce(
+      new Promise(resolve => {
+        answer = resolve
+      })
+    )
     .mockRejectedValueOnce(new TypeError('fetch failed'))
   const { wrapper } = await searched('lond', reply)
   await typed(wrapper, 'london')
@@ -337,7 +393,8 @@ it('keeps the message for the words now typed where an earlier search answers la
 })
 
 it('drops the places an earlier search listed where the search for the words now typed fails', async () => {
-  const reply = vi.fn<() => Promise<Response>>()
+  const reply = vi
+    .fn<() => Promise<Response>>()
     .mockResolvedValueOnce(Response.json(photon))
     .mockRejectedValueOnce(new TypeError('fetch failed'))
   const { wrapper } = await searched('london', reply)
@@ -346,9 +403,13 @@ it('drops the places an earlier search listed where the search for the words now
 })
 
 it('lists only the satellites the words name where the place search fails beside them', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('fetch failed') }))
-  const { wrapper } = await mounted(state =>
-    addScanned(state, [passOf(25544, { name: 'ISS (ZARYA)', riseAt: 3000 })]))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => {
+      throw new TypeError('fetch failed')
+    })
+  )
+  const { wrapper } = await mounted(state => addScanned(state, [passOf(25544, { name: 'ISS (ZARYA)', riseAt: 3000 })]))
   await wrapper.get('input').trigger('focusin')
   await typed(wrapper, 'iss')
   expect(wrapper.findAll('li').map(line => line.text().split(' Rises')[0])).toEqual(['ISS (ZARYA)'])
@@ -368,24 +429,35 @@ it('searches for the words typed and moves to the place chosen, named by its fir
   const { sky, wrapper } = await searched('new london', async () => Response.json(photon))
   await wrapper.findAll('li button')[1].trigger('click')
   expect(fetch).toHaveBeenCalledWith('https://photon.komoot.io/api/?limit=5&lang=en&q=new%20london')
-  expect([sky.place.value, sky.spot.value, wrapper.find('li').exists()])
-    .toEqual(['London', { latitude: 42.9836747, longitude: -81.2496068 }, false])
+  expect([sky.place.value, sky.spot.value, wrapper.find('li').exists()]).toEqual([
+    'London',
+    { latitude: 42.9836747, longitude: -81.2496068 },
+    false
+  ])
 })
 
 it('lets a satellite’s name and a place’s run onto further lines', async () => {
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json(photon)))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(photon))
+  )
   const { wrapper } = await mounted(state => {
     state.satellites.value = [{ epoch: 0, id: 99999, kind: 'other', name: 'LONDON SAT' }]
   })
   await wrapper.get('input').trigger('focusin')
   await typed(wrapper, 'london')
-  expect(wrapper.findAll('li button').map(result => result.get('button > span').classes()))
-    .toEqual([expect.arrayContaining(['wrap-anywhere']), ['wrap-anywhere'], ['wrap-anywhere']])
+  expect(wrapper.findAll('li button').map(result => result.get('button > span').classes())).toEqual([
+    expect.arrayContaining(['wrap-anywhere']),
+    ['wrap-anywhere'],
+    ['wrap-anywhere']
+  ])
 })
 
 it.each([0, 1])('moves to the place chosen of two sharing a name and region, as result %i', async at => {
-  const twins            = photon.features.map((feature, index) =>
-    ({ ...feature, properties: { ...photon.features[0].properties, osm_id: index } }))
+  const twins = photon.features.map((feature, index) => ({
+    ...feature,
+    properties: { ...photon.features[0].properties, osm_id: index }
+  }))
   const { sky, wrapper } = await searched('london', async () => Response.json({ ...photon, features: twins }))
   await wrapper.findAll('li button')[at].trigger('click')
   const [longitude, latitude] = twins[at].geometry.coordinates
@@ -399,16 +471,20 @@ it.each([
 ] as const)('%s', async (_, keys, highlighted) => {
   const { wrapper } = await searched('new london', async () => Response.json(photon))
   for (const key of keys) await wrapper.get('input').trigger('keydown', { key })
-  expect(wrapper.findAll('li button').map(result => result.attributes('data-highlighted') !== undefined))
-    .toEqual(highlighted)
+  expect(wrapper.findAll('li button').map(result => result.attributes('data-highlighted') !== undefined)).toEqual(
+    highlighted
+  )
 })
 
 it('moves to the place highlighted on Enter', async () => {
   const { sky, wrapper } = await searched('new london', async () => Response.json(photon))
-  const input            = wrapper.get('input')
+  const input = wrapper.get('input')
   for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) await input.trigger('keydown', { key })
-  expect([sky.place.value, sky.spot.value, wrapper.find('li').exists()])
-    .toEqual(['London', { latitude: 42.9836747, longitude: -81.2496068 }, false])
+  expect([sky.place.value, sky.spot.value, wrapper.find('li').exists()]).toEqual([
+    'London',
+    { latitude: 42.9836747, longitude: -81.2496068 },
+    false
+  ])
 })
 
 it('clears the words and the results on Escape', async () => {
@@ -416,8 +492,7 @@ it('clears the words and the results on Escape', async () => {
   await vi.advanceTimersByTimeAsync(50)
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
   await flushPromises()
-  expect([(wrapper.get('input').element as HTMLInputElement).value, wrapper.find('li').exists()])
-    .toEqual(['', false])
+  expect([(wrapper.get('input').element as HTMLInputElement).value, wrapper.find('li').exists()]).toEqual(['', false])
 })
 
 it('clears words too short to search on Escape', async () => {
@@ -433,7 +508,7 @@ it.each([
   laidOut(top, 390, 667)
   const { wrapper } = await listed(state => addScanned(state, [passOf(25544, { name: 'ISS (ZARYA)' })]))
   await vi.advanceTimersByTimeAsync(100)
-  const list      = wrapper.get('ul')
+  const list = wrapper.get('ul')
   const { style } = wrapper.get('[data-part=positioner]').element as HTMLElement
   expect([
     list.attributes('data-placement'),
@@ -447,10 +522,17 @@ it.each([
 
 it('moves the list above the search once its rows outgrow the 110 pixels below it on a phone', async () => {
   let answer: (response: Response) => void = () => {}
-  vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(resolve => { answer = resolve })))
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(
+      () =>
+        new Promise<Response>(resolve => {
+          answer = resolve
+        })
+    )
+  )
   laidOut(678, 320, 844)
-  const { wrapper } = await mounted(state =>
-    addScanned(state, [passOf(1, { name: 'TURKMENALEM52E/MONACOSAT' })]))
+  const { wrapper } = await mounted(state => addScanned(state, [passOf(1, { name: 'TURKMENALEM52E/MONACOSAT' })]))
   await wrapper.get('input').trigger('focusin')
   await typed(wrapper, 'turkmenalem')
   const opened = wrapper.get('ul').attributes('data-placement')
@@ -458,6 +540,9 @@ it('moves the list above the search once its rows outgrow the 110 pixels below i
   await flushPromises()
   window.dispatchEvent(new Event('resize'))
   await vi.advanceTimersByTimeAsync(100)
-  expect([opened, wrapper.get('ul').attributes('data-placement'), wrapper.findAll('li').length])
-    .toEqual(['bottom', 'top', 1 + photon.features.length])
+  expect([opened, wrapper.get('ul').attributes('data-placement'), wrapper.findAll('li').length]).toEqual([
+    'bottom',
+    'top',
+    1 + photon.features.length
+  ])
 })

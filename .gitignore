@@ -1,5 +1,6 @@
 .claude
 .cache/
+.store/
 .wrangler/
 dist/
 node_modules/

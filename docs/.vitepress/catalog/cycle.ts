@@ -12,21 +12,21 @@
  * SATCAT kept.
  */
 import { DAY, FILE, type Record } from '../lib/orbit/catalog.ts'
-import * as celestrak             from './celestrak.ts'
-import { encode }                 from './encode.ts'
-import * as spacetrack            from './spacetrack.ts'
+import * as celestrak from './celestrak.ts'
+import { encode } from './encode.ts'
+import * as spacetrack from './spacetrack.ts'
 
 export type Bindings = Partial<spacetrack.Secrets> & { CATALOG: Pick<KVNamespace, 'put'> }
 
 type Fault =
-  | celestrak.Failure & { region: Region, regions?: Misses }
-  | { kind: 'unreached', reason: string, regions: Misses }
+  | (celestrak.Failure & { region: Region; regions?: Misses })
+  | { kind: 'unreached'; reason: string; regions: Misses }
 
 /**
  * A halt kept under `halted` in the storage of the Durable Object, which the
  * cycle turns into a wait ending `EVERY` after the time the halt records.
  */
-type Halted = { halt: unknown, kind: 'halted', reason: string }
+type Halted = { halt: unknown; kind: 'halted'; reason: string }
 
 /**
  * The result of each region that failed to reach CelesTrak or reached it
@@ -38,15 +38,15 @@ type Misses = { [region in Region]?: string }
  * What one run did with the SATCAT, where `current` means the directory listed
  * no newer file, and with the elements.
  */
-type Outcome = { elements: 'failed' | 'stored', satcat: 'current' | 'downloaded' | 'waiting' }
+type Outcome = { elements: 'failed' | 'stored'; satcat: 'current' | 'downloaded' | 'waiting' }
 
-export type Region = typeof REGIONS[number]
+export type Region = (typeof REGIONS)[number]
 
 /**
  * The fault of the last SATCAT file that arrived whole and failed its check,
  * beside the time the directory listed for that file.
  */
-type Unchecked = { fault: celestrak.Failure & { region: Region }, time: number }
+type Unchecked = { fault: celestrak.Failure & { region: Region }; time: number }
 
 /**
  * The record of a wait, naming the kind of failure, the reason, and the region
@@ -55,8 +55,7 @@ type Unchecked = { fault: celestrak.Failure & { region: Region }, time: number }
  * downloaded from, beside the refusals since the last request that succeeded
  * and the time it ends.
  */
-export type Wait = (Fault | Halted)
-  & { event: 'catalog.waiting', refusals: number, time: string, until: string }
+export type Wait = (Fault | Halted) & { event: 'catalog.waiting'; refusals: number; time: string; until: string }
 
 /**
  * The operational status codes of a payload the catalog keeps, per
@@ -139,9 +138,10 @@ const delayOf = (fault: Fault | Halted, refusals: number, time: number) => {
  * not updated since a download of the cycle, so it starts a wait.
  */
 const elsewhere = (downloaded: number, aborted: number, failure: celestrak.Failure) =>
-  failure.kind === 'unchanged' && failure.since !== undefined
-    && Date.parse(failure.since) - downloaded > SLACK
-    && Math.abs(Date.parse(failure.since) - aborted) > SLACK
+  failure.kind === 'unchanged' &&
+  failure.since !== undefined &&
+  Date.parse(failure.since) - downloaded > SLACK &&
+  Math.abs(Date.parse(failure.since) - aborted) > SLACK
 
 /**
  * Returns the time a stored halt records, or `time` where it records none, as
@@ -166,10 +166,10 @@ export const activeOf = (codes: celestrak.Satcat['codes'], records: readonly Rec
  */
 export class Cycle {
   constructor(
-    private readonly state      : Pick<SyncKvStorage, 'delete' | 'get' | 'put'>,
-    private readonly env        : Bindings,
-    private readonly send       : (region: Region, source: string) => Promise<Response>,
-    private readonly spaceTrack : Pick<spacetrack.SpaceTrack, 'elements'>
+    private readonly state: Pick<SyncKvStorage, 'delete' | 'get' | 'put'>,
+    private readonly env: Bindings,
+    private readonly send: (region: Region, source: string) => Promise<Response>,
+    private readonly spaceTrack: Pick<spacetrack.SpaceTrack, 'elements'>
   ) {}
 
   /**
@@ -201,11 +201,11 @@ export class Cycle {
    * such 403 beside each region's result, or `unreached` where there was none.
    */
   private async refresh(): Promise<Fault | 'current' | 'downloaded'> {
-    const downloaded      = this.state.get<number>('downloaded') ?? -Infinity
-    const aborted         = this.state.get<number>('aborted') ?? -Infinity
-    const reached         = this.state.get<Region>('reached')
-    const kept            = this.state.get<celestrak.Satcat>('satcat')?.time ?? -Infinity
-    const unchecked       = this.state.get<Unchecked>('unchecked')
+    const downloaded = this.state.get<number>('downloaded') ?? -Infinity
+    const aborted = this.state.get<number>('aborted') ?? -Infinity
+    const reached = this.state.get<Region>('reached')
+    const kept = this.state.get<celestrak.Satcat>('satcat')?.time ?? -Infinity
+    const unchecked = this.state.get<Unchecked>('unchecked')
     const regions: Misses = {}
     let checked: number | undefined
     let listed: number | undefined
@@ -217,9 +217,9 @@ export class Cycle {
         this.state.put('reached', region)
         if (listed <= kept) return 'current'
         if (unchecked !== undefined && listed <= unchecked.time) return unchecked.fault
-        sent        = Date.now()
-        const file  = await celestrak.download(this.send(region, celestrak.SATCAT), body => body)
-        checked     = listed
+        sent = Date.now()
+        const file = await celestrak.download(this.send(region, celestrak.SATCAT), body => body)
+        checked = listed
         const codes = celestrak.codesOf(file)
         this.state.put('downloaded', sent)
         this.state.put('satcat', { codes, time: listed } satisfies celestrak.Satcat)
@@ -232,8 +232,7 @@ export class Cycle {
           if (kind === 'unanswered') this.state.put('aborted', sent)
           if (kind === 'unchecked') this.state.put('downloaded', sent)
           shared = { ...error.failure, region }
-          if (checked !== undefined)
-            this.state.put('unchecked', { fault: shared, time: checked } satisfies Unchecked)
+          if (checked !== undefined) this.state.put('unchecked', { fault: shared, time: checked } satisfies Unchecked)
           if (!elsewhere(downloaded, aborted, error.failure)) return shared
         }
         regions[region] = error.message
@@ -298,11 +297,14 @@ export class Cycle {
     if (satcat === undefined) return failed('unsorted', 'No SATCAT is kept yet')
     if (identity === undefined || password === undefined)
       return failed('unset', 'No Space-Track login is set as the service’s secrets')
-    const records = await this.spaceTrack.elements({ identity, password }, ({ message: reason }) =>
-      console.error({ event: 'catalog.unclosed', reason, time: isoOf(time) })).catch((error: unknown) => {
-      if (error instanceof spacetrack.Failure) return error
-      throw error
-    })
+    const records = await this.spaceTrack
+      .elements({ identity, password }, ({ message: reason }) =>
+        console.error({ event: 'catalog.unclosed', reason, time: isoOf(time) })
+      )
+      .catch((error: unknown) => {
+        if (error instanceof spacetrack.Failure) return error
+        throw error
+      })
     if (records instanceof spacetrack.Failure) return failed(records.kind, records.message)
     const active = activeOf(satcat.codes, records)
     if (active.length < AT_LEAST)
@@ -328,13 +330,13 @@ export class Cycle {
    * error level, returning the wait.
    */
   private wait(time: number, fault: Fault | Halted, before?: Wait) {
-    const refusals   = (before?.refusals ?? 0) + Number(fault.kind === 'refused')
+    const refusals = (before?.refusals ?? 0) + Number(fault.kind === 'refused')
     const wait: Wait = {
       ...fault,
-      event    : 'catalog.waiting',
-      refusals : refusals,
-      time     : isoOf(time),
-      until    : isoOf(time + delayOf(fault, refusals, time))
+      event: 'catalog.waiting',
+      refusals: refusals,
+      time: isoOf(time),
+      until: isoOf(time + delayOf(fault, refusals, time))
     }
     console.error(wait)
     this.state.put('wait', wait)

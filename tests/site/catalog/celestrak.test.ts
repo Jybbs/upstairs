@@ -1,41 +1,51 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as celestrak from '../../../docs/.vitepress/catalog/celestrak.ts'
-import * as answers   from '../common/celestrak.ts'
-import * as fetchers  from '../common/fetchers.ts'
+import * as answers from '../common/celestrak.ts'
+import * as fetchers from '../common/fetchers.ts'
 
 const UNCHANGED = answers.unchangedBody('2026-11-15 21:21:36')
-const SINCE     = '2026-11-15T21:21:36.000Z'
+const SINCE = '2026-11-15T21:21:36.000Z'
 
-const read     = (body: string) => body
+const read = (body: string) => body
 
 const signalOf = (fetcher: ReturnType<typeof vi.fn>) => (fetcher.mock.calls[0][1] as RequestInit).signal!
 
 describe('a catalog request', () => {
-  beforeEach(() => { vi.useFakeTimers() })
-  afterEach(() => { vi.useRealTimers() })
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
 
   it.each([
     ['the abort reason', (signal: AbortSignal) => signal.reason],
     ['an error of its own', () => new DOMException('The operation was aborted', 'AbortError')]
-  ])('aborts once no headers arrive within the bound, and not a millisecond sooner, when fetch '
-   + 'rejects with %s', async (_, rejection) => {
-    const fetcher = fetchers.unbound((_, init) => new Promise<Response>((_, reject) =>
-      init!.signal!.addEventListener('abort', () => reject(rejection(init!.signal!)))))
-    const sent    = celestrak.fetchFrom(fetcher, celestrak.SATCAT)
-    const failure = expect(sent).rejects.toMatchObject({
-      message : `No answer within ${celestrak.HEADER_WAIT} ms`,
-      name    : 'TimeoutError'
-    })
-    await vi.advanceTimersByTimeAsync(celestrak.HEADER_WAIT - 1)
-    expect(signalOf(fetcher).aborted).toBe(false)
-    await vi.advanceTimersByTimeAsync(1)
-    await failure
-  })
+  ])(
+    'aborts once no headers arrive within the bound, and not a millisecond sooner, when fetch ' + 'rejects with %s',
+    async (_, rejection) => {
+      const fetcher = fetchers.unbound(
+        (_, init) =>
+          new Promise<Response>((_, reject) =>
+            init!.signal!.addEventListener('abort', () => reject(rejection(init!.signal!)))
+          )
+      )
+      const sent = celestrak.fetchFrom(fetcher, celestrak.SATCAT)
+      const failure = expect(sent).rejects.toMatchObject({
+        message: `No answer within ${celestrak.HEADER_WAIT} ms`,
+        name: 'TimeoutError'
+      })
+      await vi.advanceTimersByTimeAsync(celestrak.HEADER_WAIT - 1)
+      expect(signalOf(fetcher).aborted).toBe(false)
+      await vi.advanceTimersByTimeAsync(1)
+      await failure
+    }
+  )
 
   it('leaves an answer whose headers arrived unaborted past the bound', async () => {
     const fetcher = fetchers.unbound(async () => new Response('[]'))
-    const answer  = await celestrak.fetchFrom(fetcher, celestrak.SATCAT)
+    const answer = await celestrak.fetchFrom(fetcher, celestrak.SATCAT)
     await vi.advanceTimersByTimeAsync(2 * celestrak.HEADER_WAIT)
     expect(signalOf(fetcher).aborted).toBe(false)
     expect(await answer.text()).toBe('[]')
@@ -58,15 +68,15 @@ describe('a download', () => {
   })
 
   it('keeps the status, the kept headers alone, and the whole of a short body of a refusal', async () => {
-    const kept   = Object.fromEntries(celestrak.KEPT.map(name => [name, `${name} value`]))
+    const kept = Object.fromEntries(celestrak.KEPT.map(name => [name, `${name} value`]))
     const answer = new Response('Access denied', { status: 403, headers: { ...kept, server: 'nginx' } })
     await expect(celestrak.download(Promise.resolve(answer), read)).rejects.toMatchObject({
       failure: {
-        body    : 'Access denied',
-        headers : kept,
-        kind    : 'refused',
-        reason  : 'CelesTrak answered 403',
-        status  : 403
+        body: 'Access denied',
+        headers: kept,
+        kind: 'refused',
+        reason: 'CelesTrak answered 403',
+        status: 403
       }
     })
   })
@@ -81,9 +91,10 @@ describe('a download', () => {
     [403, UNCHANGED.toLowerCase(), 'refused', undefined],
     [429, UNCHANGED, 'refused', undefined]
   ])('marks a %i whose body reads %j as %s, naming a download at %s', async (status, body, kind, since) => {
-    const answer  = new Response(body, { status })
-    const failure = await celestrak.download(Promise.resolve(answer), read)
-      .catch((error: celestrak.Failed) => error.failure) as celestrak.Failure
+    const answer = new Response(body, { status })
+    const failure = (await celestrak
+      .download(Promise.resolve(answer), read)
+      .catch((error: celestrak.Failed) => error.failure)) as celestrak.Failure
     expect(failure).toMatchObject({ body, kind, status })
     expect('since' in failure ? failure.since : undefined).toBe(since)
   })
@@ -99,22 +110,22 @@ describe('a download', () => {
     const answer = fetchers.stopping('Forbidden ', fetchers.LOST, { status: 403 })()
     await expect(celestrak.download(Promise.resolve(answer), read)).rejects.toMatchObject({
       failure: {
-        body   : 'Forbidden ',
-        kind   : 'refused',
-        reason : 'CelesTrak answered 403, and reading its body failed with TypeError: '
-               + 'Network connection lost',
-        status : 403
+        body: 'Forbidden ',
+        kind: 'refused',
+        reason: 'CelesTrak answered 403, and reading its body failed with TypeError: ' + 'Network connection lost',
+        status: 403
       }
     })
   })
 
   it('keeps the first characters of a long refusal and cancels the rest of its body', async () => {
     const cancel = vi.fn()
-    const body   = new ReadableStream({
-      cancel : cancel,
-      pull   : controller => controller.enqueue(new TextEncoder().encode('x'.repeat(1000)))
+    const body = new ReadableStream({
+      cancel: cancel,
+      pull: controller => controller.enqueue(new TextEncoder().encode('x'.repeat(1000)))
     })
-    const failure = await celestrak.download(Promise.resolve(new Response(body, { status: 429 })), read)
+    const failure = await celestrak
+      .download(Promise.resolve(new Response(body, { status: 429 })), read)
       .catch((error: celestrak.Failed) => error.failure)
     expect(failure).toMatchObject({ body: 'x'.repeat(celestrak.EXCERPT), status: 429 })
     expect(cancel).toHaveBeenCalledOnce()
@@ -127,8 +138,10 @@ describe('a directory', () => {
   })
 
   it.each([
-    ['a list naming another file alone',
-      JSON.stringify([{ FILE_MTIME: '2026-11-15 21:21:36 UTC', FILE_NAME: 'x.csv' }])],
+    [
+      'a list naming another file alone',
+      JSON.stringify([{ FILE_MTIME: '2026-11-15 21:21:36 UTC', FILE_NAME: 'x.csv' }])
+    ],
     ['an object', JSON.stringify({ FILE_NAME: 'satcat.csv', FILE_MTIME: '2026-11-15 21:21:36 UTC' })],
     ['a time with no zone', answers.directoryBody(Date.parse(SINCE)).replaceAll(' UTC', '')]
   ])('fails its check on %s', (_, body) => {
@@ -146,8 +159,7 @@ describe('a SATCAT file', () => {
 
   it('keeps the code of each payload by its catalog number, reading a quoted name holding a comma', () => {
     const codes = celestrak.codesOf(answers.satcatBody([...rows, [9001, 'PAY', '-'], [9002, 'DEB', '+']]))
-    expect([Object.keys(codes).length, codes[1], codes[9001], codes[9002]])
-      .toEqual([5001, '+', '-', undefined])
+    expect([Object.keys(codes).length, codes[1], codes[9001], codes[9002]]).toEqual([5001, '+', '-', undefined])
   })
 
   it('keeps no status for a payload whose row ends before its status code', () => {
@@ -160,8 +172,10 @@ describe('a SATCAT file', () => {
     ['holds a payload too few', answers.satcatBody(rows.slice(1)), 'got 4999'],
     ['is empty', '', 'NORAD_CAT_ID']
   ])('fails its check where it %s', (_, body, reason) => {
-    expect(() => celestrak.codesOf(body)).toThrow(expect.objectContaining({
-      failure: expect.objectContaining({ kind: 'unchecked', reason: expect.stringContaining(reason) })
-    }))
+    expect(() => celestrak.codesOf(body)).toThrow(
+      expect.objectContaining({
+        failure: expect.objectContaining({ kind: 'unchecked', reason: expect.stringContaining(reason) })
+      })
+    )
   })
 })

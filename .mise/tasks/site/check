@@ -6,6 +6,7 @@
 #MISE   ".cache/base/origin-main",
 #MISE   ".github/**",
 #MISE   ".mise/**",
+#MISE   ".oxfmtrc.json",
 #MISE   "LICENSE",
 #MISE   "bun.lock",
 #MISE   "bunfig.toml",

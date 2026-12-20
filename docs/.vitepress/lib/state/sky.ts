@@ -1,18 +1,18 @@
-import { useThrottleFn }                                  from '@vueuse/core'
-import { computed, reactive, ref, shallowRef, toRaw }     from 'vue'
+import { useThrottleFn } from '@vueuse/core'
+import { computed, reactive, ref, shallowRef, toRaw } from 'vue'
 
-import { Credit }                                         from '../map/credit.ts'
-import type { Room }                                      from '../map/numeral.ts'
-import * as catalog                                       from '../orbit/catalog.ts'
-import * as kinds                                         from '../orbit/kinds.ts'
+import { Credit } from '../map/credit.ts'
+import type { Room } from '../map/numeral.ts'
+import * as catalog from '../orbit/catalog.ts'
+import * as kinds from '../orbit/kinds.ts'
 import { minuteOf, type Pass, type Satellite, type Spot } from '../orbit/scan.ts'
-import type { Answer, Asked }                             from '../orbit/worker.ts'
-import { clamp }                                          from '../site/motion.ts'
-import { footholdsOf }                                    from '../site/ridges.ts'
-import * as address                                       from './address.ts'
-import { CLOCK }                                          from './clock.ts'
-import { Tracks }                                         from './tracks.ts'
-import { type Stage, momentOf }                           from './words.ts'
+import type { Answer, Asked } from '../orbit/worker.ts'
+import { clamp } from '../site/motion.ts'
+import { footholdsOf } from '../site/ridges.ts'
+import * as address from './address.ts'
+import { CLOCK } from './clock.ts'
+import { Tracks } from './tracks.ts'
+import { type Stage, momentOf } from './words.ts'
 
 /**
  * What the clock does: follow the present, run the rest of the hour at
@@ -26,34 +26,34 @@ type Clock = 'held' | 'live' | 'running'
  * above the horizon, and each of the two by kind in the order of `KINDS`.
  */
 interface Reading {
-  above      : number
-  aboveKinds : readonly number[]
-  kinds      : readonly number[]
-  onMap      : number
+  above: number
+  aboveKinds: readonly number[]
+  kinds: readonly number[]
+  onMap: number
 }
 
 export const HEIGHTS = [0, 30, 60, 80] as const
-const MINUTES        = 60
-const ROWS           = 200
-const WORTH          = 20
-const clockFormat    = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' })
-const dayFormat      = new Intl.DateTimeFormat([], { day: 'numeric', month: 'short', weekday: 'short' })
-const motion         = matchMedia('(prefers-reduced-motion: reduce)')
-const shared         = address.spotIn(location.hash)
-const opening        = shared ? { place: null, spot: shared } : address.HOME
+const MINUTES = 60
+const ROWS = 200
+const WORTH = 20
+const clockFormat = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' })
+const dayFormat = new Intl.DateTimeFormat([], { day: 'numeric', month: 'short', weekday: 'short' })
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+const shared = address.spotIn(location.hash)
+const opening = shared ? { place: null, spot: shared } : address.HOME
 /**
  * Writes a count of minutes as a figure beside the unit spelled out, as in `5
  * minutes`.
  */
 export const minuteFormat = new Intl.NumberFormat([], { style: 'unit', unit: 'minute', unitDisplay: 'long' })
-const zeros               = kinds.kindOrder.map(() => 0)
+const zeros = kinds.kindOrder.map(() => 0)
 /**
  * The kinds shown on a first visit, which the address leaves unwritten.
  */
-const declared            = kinds.kindOrder.filter(kind => kinds.KINDS[kind].traced)
+const declared = kinds.kindOrder.filter(kind => kinds.KINDS[kind].traced)
 
 const highestOf = (list: Pass[]) =>
-  list.reduce<Pass | null>((best, pass) => !best || pass.peak > best.peak ? pass : best, null)
+  list.reduce<Pass | null>((best, pass) => (!best || pass.peak > best.peak ? pass : best), null)
 
 /**
  * Returns the time a window opens at for a present of `now`, `CLOCK.lead`
@@ -67,8 +67,7 @@ const openingOf = (now: number) => minuteOf(now) - CLOCK.lead * 1000
  */
 const tracedOf = () => {
   const shown = address.kindsIn(location.hash) ?? declared
-  return Object.fromEntries(kinds.kindOrder.map(kind => [kind, shown.includes(kind)])) as
-    Record<kinds.Kind, boolean>
+  return Object.fromEntries(kinds.kindOrder.map(kind => [kind, shown.includes(kind)])) as Record<kinds.Kind, boolean>
 }
 
 /**
@@ -77,29 +76,33 @@ const tracedOf = () => {
  * finished, the share of its traces done, and the counts posted so far summed.
  */
 class Heard {
-  readonly counted  : Uint8Array
-  readonly finished : Uint8Array
-  readonly segments : Uint32Array
-  readonly shares   : Float64Array
+  readonly counted: Uint8Array
+  readonly finished: Uint8Array
+  readonly segments: Uint32Array
+  readonly shares: Float64Array
 
   summed: Uint16Array | null = null
 
   constructor(size: number) {
-    this.counted  = new Uint8Array(size)
+    this.counted = new Uint8Array(size)
     this.finished = new Uint8Array(size)
     this.segments = new Uint32Array(size)
-    this.shares   = new Float64Array(size)
+    this.shares = new Float64Array(size)
   }
 
   /**
    * The share of their traces done across every worker.
    */
-  get share() { return this.shares.reduce((sum, share) => sum + share, 0) / this.shares.length }
+  get share() {
+    return this.shares.reduce((sum, share) => sum + share, 0) / this.shares.length
+  }
 
   /**
    * Adds one worker's `counts` to the counts posted so far.
    */
-  add(counts: Uint16Array) { this.summed = this.summed?.map((sum, index) => sum + counts[index]) ?? counts }
+  add(counts: Uint16Array) {
+    this.summed = this.summed?.map((sum, index) => sum + counts[index]) ?? counts
+  }
 
   /**
    * Forgets what every worker answered of the scan under way.
@@ -117,23 +120,25 @@ class Heard {
  * filters, and what the worker has found so far.
  */
 class Sky {
-  readonly tracks   = new Tracks()
-  readonly spot     = shallowRef<Spot>(opening.spot)
-  readonly place    = ref<string | null>(opening.place)
-  readonly start    = ref(openingOf(Date.now()))
+  readonly tracks = new Tracks()
+  readonly spot = shallowRef<Spot>(opening.spot)
+  readonly place = ref<string | null>(opening.place)
+  readonly start = ref(openingOf(Date.now()))
   /**
    * The length of the window in seconds.
    */
-  readonly span     = MINUTES * 60
+  readonly span = MINUTES * 60
   /**
    * Whether the device asks for reduced motion, under which the clock holds
    * the frame it opened on.
    */
   private readonly reducing = ref(motion.matches)
-  private resume            = motion.matches
-  readonly clock            = ref<Clock>(motion.matches ? 'held' : 'live')
+  private resume = motion.matches
+  readonly clock = ref<Clock>(motion.matches ? 'held' : 'live')
 
-  get reduced() { return this.reducing.value }
+  get reduced() {
+    return this.reducing.value
+  }
 
   constructor() {
     motion.addEventListener('change', ({ matches }) => {
@@ -148,29 +153,29 @@ class Sky {
    * Whether each kind is shown, the one choice the map, the readout, the strip,
    * and the list all read.
    */
-  readonly traced   = reactive(tracedOf())
+  readonly traced = reactive(tracedOf())
   /**
    * The kinds shown, in the order of `KINDS`.
    */
-  readonly showing  = computed(() => kinds.kindOrder.filter(kind => this.traced[kind]))
-  readonly lowest   = ref<number>(0)
-  readonly scope    = ref<'map' | 'sky'>('map')
+  readonly showing = computed(() => kinds.kindOrder.filter(kind => this.traced[kind]))
+  readonly lowest = ref<number>(0)
+  readonly scope = ref<'map' | 'sky'>('map')
   readonly selected = shallowRef<Pass | null>(null)
   /**
    * The pass whose peak the pointer rests on in the strip, its track drawn on
    * the map until the pointer leaves.
    */
-  readonly held     = shallowRef<Pass | null>(null)
+  readonly held = shallowRef<Pass | null>(null)
   /**
    * The pass a press on its peak, its row, or its satellite pinned, which the
    * readout shows while the pointer rests on no other.
    */
-  readonly pinned   = shallowRef<Pass | null>(null)
+  readonly pinned = shallowRef<Pass | null>(null)
   /**
    * How many pixels of the map's foot a phone's sheet covers, which the map
    * frames a pinned pass and centers its zoom buttons above.
    */
-  readonly covered  = ref(0)
+  readonly covered = ref(0)
   /**
    * Where the spot chooser stands: shut, open over the map, or landing while
    * the map flies to the spot it set.
@@ -179,68 +184,68 @@ class Sky {
   /**
    * The spot under the chooser's pin, beside the town it stands on.
    */
-  readonly aim      = shallowRef<{ place: string | null, spot: Spot } | null>(null)
+  readonly aim = shallowRef<{ place: string | null; spot: Spot } | null>(null)
   /**
    * How many pixels of the map's foot the chooser's sheet covers on a phone,
    * which the pin stands centered above.
    */
-  readonly raised   = ref(0)
+  readonly raised = ref(0)
   /**
    * The room of the map the sky gathers into the numeral 404 over, while the
    * not-found page holds it gathered.
    */
-  readonly gather   = shallowRef<Room | null>(null)
+  readonly gather = shallowRef<Room | null>(null)
   /**
    * The kind the tally names, every other kind drawing dimmed while it is set.
    */
-  readonly named    = ref<kinds.Kind | null>(null)
+  readonly named = ref<kinds.Kind | null>(null)
   /**
    * Whether the map cannot draw, where the browser offers no WebGL2 context
    * or a lost one fails to come back.
    */
-  readonly blank    = ref(false)
+  readonly blank = ref(false)
   /**
    * The map's credit, closed until the reader opens it.
    */
-  readonly credit   = new Credit()
+  readonly credit = new Credit()
 
   /**
    * Seconds into the window, read every frame, written to `at` a few times a
    * second.
    */
-  seconds     = this.present
+  seconds = this.present
   readonly at = ref(this.seconds)
   /**
    * Seconds into the window the present stood at as `at` was last written.
    */
   readonly now = ref(this.seconds)
 
-  readonly loaded   = ref<{ count: number, fetched: number } | null>(null)
-  readonly failed   = ref<string | null>(null)
-  readonly done     = ref(false)
+  readonly loaded = ref<{ count: number; fetched: number } | null>(null)
+  readonly failed = ref<string | null>(null)
+  readonly done = ref(false)
   readonly untraced = ref(false)
-  readonly share    = ref(0)
-  readonly version  = ref(0)
-  readonly inFrame  = shallowRef<Uint8Array>(new Uint8Array())
-  readonly up       = ref(0)
-  readonly reading  = shallowRef<Reading>({ above: 0, aboveKinds: zeros, kinds: zeros, onMap: 0 })
+  readonly share = ref(0)
+  readonly version = ref(0)
+  readonly inFrame = shallowRef<Uint8Array>(new Uint8Array())
+  readonly up = ref(0)
+  readonly reading = shallowRef<Reading>({ above: 0, aboveKinds: zeros, kinds: zeros, onMap: 0 })
   /**
    * The count of what is up as a screen reader last announced it.
    */
-  readonly spoken   = ref('')
+  readonly spoken = ref('')
 
   /**
    * Every satellite of the catalog loaded so far, in the order of its rows.
    */
   readonly satellites = shallowRef<readonly Satellite[]>([])
 
-  private aboveKinds                 = new Uint16Array(kinds.kindOrder.length)
+  private aboveKinds = new Uint16Array(kinds.kindOrder.length)
   private counts: Uint16Array | null = null
-  private countStep                  = 120
-  private heard                      = new Heard(0)
-  private latchedAt                  = -Infinity
-  private loadId                     = 0
-  private scanId                     = 0
+  private countStep = 120
+  private heard = new Heard(0)
+  private latchedAt = -Infinity
+  private loadId = 0
+  private scanId = 0
   /**
    * The scan workers, the first downloading the catalog and handing each of
    * the others its share.
@@ -256,11 +261,11 @@ class Sky {
     return !this.tracks.docked.has(index) && this.traced[pass.kind] && pass.peak >= this.lowest.value
   }
 
-  readonly rows = computed<{ list: Pass[], more: number, total: number }>(() => {
+  readonly rows = computed<{ list: Pass[]; more: number; total: number }>(() => {
     void this.version.value
     const inFrame = this.inFrame.value
-    const map     = this.scope.value === 'map'
-    const list    = this.tracks.passes
+    const map = this.scope.value === 'map'
+    const list = this.tracks.passes
       .filter((_, index) => this.traces(index) && (!map || inFrame[index] === 1))
       .sort((a, b) => a.peakAt - b.peakAt)
     return { list: list.slice(0, ROWS), more: Math.max(list.length - ROWS, 0), total: list.length }
@@ -270,7 +275,7 @@ class Sky {
    * The catalog's age in days at the start of the window, and whether it is
    * too old to place anything.
    */
-  readonly age     = computed(() => {
+  readonly age = computed(() => {
     const loaded = this.loaded.value
     return loaded ? catalog.ageOf(loaded.fetched, this.start.value) : 0
   })
@@ -293,21 +298,24 @@ class Sky {
    * Where each step the map waits on stands, and what the readout and the
    * Focus panel say of it.
    */
-  readonly moment = computed(() => momentOf({
-    above : this.reading.value.above,
-    blank : this.blank.value,
-    count : this.loaded.value?.count ?? 0,
-    done  : this.done.value,
-    share : this.share.value,
-    stage : this.stage.value
-  }))
+  readonly moment = computed(() =>
+    momentOf({
+      above: this.reading.value.above,
+      blank: this.blank.value,
+      count: this.loaded.value?.count ?? 0,
+      done: this.done.value,
+      share: this.share.value,
+      stage: this.stage.value
+    })
+  )
 
   /**
    * Whether the readout and the Focus panel show the steps the map waits on,
    * from the download until the scan finishes, and at any failure.
    */
-  readonly waiting = computed(() => this.moment.value.failure !== null
-    || this.stage.value === 'fetching' || this.stage.value === 'tracing')
+  readonly waiting = computed(
+    () => this.moment.value.failure !== null || this.stage.value === 'fetching' || this.stage.value === 'tracing'
+  )
 
   readonly focus = computed<Pass | null>(() => this.kept(this.selected.value))
 
@@ -326,20 +334,28 @@ class Sky {
   /**
    * Seconds into the window the present stands at.
    */
-  get present(): number { return (Date.now() - this.start.value) / 1000 }
+  get present(): number {
+    return (Date.now() - this.start.value) / 1000
+  }
 
   /**
    * Whether the present stands outside the window, past its end or, where the
    * device's clock was set back, before its start.
    */
-  private get outside(): boolean { return this.present < 0 || this.present >= this.span }
+  private get outside(): boolean {
+    return this.present < 0 || this.present >= this.span
+  }
 
-  private askAll(asked: Asked) { for (const worker of this.workers) worker.postMessage(asked) }
+  private askAll(asked: Asked) {
+    for (const worker of this.workers) worker.postMessage(asked)
+  }
 
   /**
    * Loads the site's catalog file unless the workers already hold it.
    */
-  loadOnce() { if (!this.workers.length) this.load() }
+  loadOnce() {
+    if (!this.workers.length) this.load()
+  }
 
   /**
    * Loads the site's catalog file from the start, dropping every pass traced
@@ -349,15 +365,15 @@ class Sky {
    */
   load() {
     this.clear()
-    this.failed.value     = null
-    this.loaded.value     = null
+    this.failed.value = null
+    this.loaded.value = null
     this.satellites.value = []
     if (!this.workers.length) this.workers = this.started()
-    this.heard               = new Heard(this.workers.length)
+    this.heard = new Heard(this.workers.length)
     const [lead, ...helpers] = this.workers
-    const url                = `${import.meta.env.BASE_URL}${catalog.FILE}`
-    const loadId             = ++this.loadId
-    const ports              = helpers.map(helper => {
+    const url = `${import.meta.env.BASE_URL}${catalog.FILE}`
+    const loadId = ++this.loadId
+    const ports = helpers.map(helper => {
       const { port1, port2 } = new MessageChannel()
       helper.postMessage({ from: port2, loadId, type: 'follow' } satisfies Asked, [port2])
       return port1
@@ -372,14 +388,14 @@ class Sky {
   private started() {
     const size = clamp(Math.floor(navigator.hardwareConcurrency / 2), 2, 4)
     return Array.from({ length: size }, (_, index) => {
-      const worker     = new Worker(new URL('../orbit/worker.ts', import.meta.url), { type: 'module' })
+      const worker = new Worker(new URL('../orbit/worker.ts', import.meta.url), { type: 'module' })
       worker.onmessage = ({ data }: MessageEvent<Answer>) => {
         if (this.workers[index] === worker) this.hear(data, index)
       }
-      worker.onerror   = () => {
+      worker.onerror = () => {
         if (this.workers[index] !== worker) return
         for (const each of this.workers) each.terminate()
-        this.workers      = []
+        this.workers = []
         this.failed.value = 'The worker did not start'
       }
       return worker
@@ -408,7 +424,7 @@ class Sky {
       this.heard.add(answer.counts)
       counted[from] = 1
       if (counted.includes(0)) return
-      this.counts    = this.heard.summed
+      this.counts = this.heard.summed
       this.countStep = answer.step
       this.tally()
     } else if (answer.type === 'passes') {
@@ -435,7 +451,7 @@ class Sky {
    */
   private progressed(from: number, done: number) {
     this.heard.shares[from] = done
-    this.share.value        = this.heard.share
+    this.share.value = this.heard.share
   }
 
   /**
@@ -446,11 +462,11 @@ class Sky {
     this.clear()
     if (this.expired.value) return
     this.askAll({
-      id      : this.scanId,
-      minutes : MINUTES,
-      spot    : { ...this.spot.value },
-      start   : this.start.value,
-      type    : 'scan'
+      id: this.scanId,
+      minutes: MINUTES,
+      spot: { ...this.spot.value },
+      start: this.start.value,
+      type: 'scan'
     })
   }
 
@@ -461,11 +477,11 @@ class Sky {
     this.scanId++
     this.tracks.clear()
     this.heard.clear()
-    this.done.value     = false
+    this.done.value = false
     this.untraced.value = false
-    this.share.value    = 0
-    this.counts         = null
-    this.inFrame.value  = new Uint8Array()
+    this.share.value = 0
+    this.counts = null
+    this.inFrame.value = new Uint8Array()
     this.version.value++
   }
 
@@ -478,16 +494,17 @@ class Sky {
    */
   private chooseFocus() {
     const { docked, passes: all } = this.tracks
-    const passes                  = all.filter(pass => this.traced[pass.kind])
-    const chosen                  = this.selected.value
-    const undocked                = all.filter((pass, index) => this.traced[pass.kind] && !docked.has(index))
-    const crossing                = undocked.filter(pass => !pass.earlier && !pass.later)
-    const noted                   = crossing.filter(pass => pass.id in kinds.NOTES && pass.peak >= WORTH)
-    this.selected.value           = passes.find(pass => pass.key === chosen?.key)
-      ?? highestOf(passes.filter(pass => pass.id === chosen?.id))
-      ?? highestOf(noted)
-      ?? highestOf(crossing)
-      ?? highestOf(undocked)
+    const passes = all.filter(pass => this.traced[pass.kind])
+    const chosen = this.selected.value
+    const undocked = all.filter((pass, index) => this.traced[pass.kind] && !docked.has(index))
+    const crossing = undocked.filter(pass => !pass.earlier && !pass.later)
+    const noted = crossing.filter(pass => pass.id in kinds.NOTES && pass.peak >= WORTH)
+    this.selected.value =
+      passes.find(pass => pass.key === chosen?.key) ??
+      highestOf(passes.filter(pass => pass.id === chosen?.id)) ??
+      highestOf(noted) ??
+      highestOf(crossing) ??
+      highestOf(undocked)
   }
 
   /**
@@ -531,9 +548,9 @@ class Sky {
    */
   private record(spot: Spot | null) {
     const shown = this.showing.value
-    const kept  = shown.join() === declared.join() ? null : shown
-    const url   = new URL(location.href)
-    url.hash    = address.fragmentOf(spot, kept)
+    const kept = shown.join() === declared.join() ? null : shown
+    const url = new URL(location.href)
+    url.hash = address.fragmentOf(spot, kept)
     history.replaceState(history.state, '', url.href)
   }
 
@@ -543,7 +560,7 @@ class Sky {
    * spot alone and leaving the spot where it names the one shown or none.
    */
   reread() {
-    const spot  = address.spotIn(location.hash)
+    const spot = address.spotIn(location.hash)
     const shown = address.kindsIn(location.hash)
     if (spot && address.fragmentOf(spot, null) !== address.fragmentOf(this.spot.value, null)) {
       this.moveTo(spot, null)
@@ -552,7 +569,7 @@ class Sky {
   }
 
   private moveTo(spot: Spot, place: string | null) {
-    this.spot.value  = spot
+    this.spot.value = spot
     this.place.value = place
     this.scan()
   }
@@ -573,7 +590,7 @@ class Sky {
    */
   back() {
     if (this.outside) return this.toNow()
-    this.resume      = this.reduced
+    this.resume = this.reduced
     this.clock.value = this.reduced ? 'held' : 'live'
     this.moveClock(this.present)
   }
@@ -603,7 +620,7 @@ class Sky {
    */
   pin(pass: Pass) {
     this.selected.value = pass
-    this.pinned.value   = pass
+    this.pinned.value = pass
   }
 
   /**
@@ -613,10 +630,14 @@ class Sky {
    */
   step(by: 1 | -1) {
     const { list } = this.rows.value
-    const index    = this.pinned.value ? list.indexOf(this.pinned.value) : -1
-    const at       = this.at.value
-    const next     = index >= 0 ? list[index + by]
-      : by > 0 ? list.find(pass => pass.peakAt >= at) : list.findLast(pass => pass.peakAt < at)
+    const index = this.pinned.value ? list.indexOf(this.pinned.value) : -1
+    const at = this.at.value
+    const next =
+      index >= 0
+        ? list[index + by]
+        : by > 0
+          ? list.find(pass => pass.peakAt >= at)
+          : list.findLast(pass => pass.peakAt < at)
     if (next) this.focusOn(next)
   }
 
@@ -624,7 +645,7 @@ class Sky {
    * Opens the spot chooser, its pin over the map where the spot stands.
    */
   choose() {
-    this.aim.value      = { place: this.place.value, spot: this.spot.value }
+    this.aim.value = { place: this.place.value, spot: this.spot.value }
     this.choosing.value = 'open'
   }
 
@@ -650,7 +671,7 @@ class Sky {
    * Lets the pinned pass go, returning the readout to the count.
    */
   release() {
-    this.held.value   = null
+    this.held.value = null
     this.pinned.value = null
   }
 
@@ -658,7 +679,7 @@ class Sky {
    * Holds the clock at a moment the reader chose.
    */
   seek(seconds: number) {
-    this.resume      = false
+    this.resume = false
     this.clock.value = 'held'
     this.moveClock(seconds)
   }
@@ -700,7 +721,7 @@ class Sky {
    */
   tally() {
     if (this.clock.value === 'live' && this.outside) return this.toNow()
-    this.at.value  = this.seconds
+    this.at.value = this.seconds
     this.now.value = this.present
     this.count()
     if (this.blank.value) this.latch(new Uint16Array(kinds.kindOrder.length))
@@ -716,13 +737,13 @@ class Sky {
       const counts = this.counts
       if (!counts) return
       const position = this.seconds / this.countStep
-      const index    = Math.min(Math.floor(position), counts.length - 2)
-      this.up.value  = Math.round(counts[index] + (counts[index + 1] - counts[index]) * (position - index))
+      const index = Math.min(Math.floor(position), counts.length - 2)
+      this.up.value = Math.round(counts[index] + (counts[index + 1] - counts[index]) * (position - index))
       return
     }
-    let up                                = 0
+    let up = 0
     const { aboveKinds, seconds, tracks } = this
-    const traced                          = toRaw(this.traced)
+    const traced = toRaw(this.traced)
     aboveKinds.fill(0)
     for (let pass = 0; pass < tracks.passes.length; pass++) {
       const { kind } = tracks.passes[pass]
@@ -736,7 +757,9 @@ class Sky {
   /**
    * Makes the next `latch` take a reading whatever its age.
    */
-  unlatch() { this.latchedAt = -Infinity }
+  unlatch() {
+    this.latchedAt = -Infinity
+  }
 
   /**
    * Takes a reading from what the map draws by kind, `onMap` in the order of
@@ -745,15 +768,15 @@ class Sky {
    * old, announcing the reading it holds once the traces finish.
    */
   latch(onMap: Uint16Array) {
-    const now  = Date.now()
+    const now = Date.now()
     const held = this.done.value && this.clock.value !== 'running' && now - this.latchedAt < CLOCK.latch
     if (!held) {
-      this.latchedAt     = now
+      this.latchedAt = now
       this.reading.value = {
-        above      : this.up.value,
-        aboveKinds : [...this.aboveKinds],
-        kinds      : [...onMap],
-        onMap      : onMap.reduce((sum, count) => sum + count, 0)
+        above: this.up.value,
+        aboveKinds: [...this.aboveKinds],
+        kinds: [...onMap],
+        onMap: onMap.reduce((sum, count) => sum + count, 0)
       }
     }
     if (this.done.value) void this.speak()
@@ -764,11 +787,15 @@ class Sky {
    * readout shows, at most once every `CLOCK.spoken` milliseconds and once
    * more as that time ends where a later count waits.
    */
-  private readonly speak = useThrottleFn(() => {
-    if (!this.done.value) return
-    const { above }   = this.reading.value
-    this.spoken.value = `${above.toLocaleString()} satellite${above === 1 ? '' : 's'} above the horizon`
-  }, CLOCK.spoken, true)
+  private readonly speak = useThrottleFn(
+    () => {
+      if (!this.done.value) return
+      const { above } = this.reading.value
+      this.spoken.value = `${above.toLocaleString()} satellite${above === 1 ? '' : 's'} above the horizon`
+    },
+    CLOCK.spoken,
+    true
+  )
 
   /**
    * Returns the climb of `pass` from its rise to its set, cut at the ends of
@@ -782,13 +809,17 @@ class Sky {
   /**
    * Returns the moment `seconds` into the window.
    */
-  dateOf(seconds: number): Date { return new Date(this.start.value + seconds * 1000) }
+  dateOf(seconds: number): Date {
+    return new Date(this.start.value + seconds * 1000)
+  }
 
   /**
    * Returns the clock time of a moment in the window in the viewer's own time
    * zone, written as `format` sets.
    */
-  clockOf(seconds: number, format = clockFormat): string { return format.format(this.dateOf(seconds)) }
+  clockOf(seconds: number, format = clockFormat): string {
+    return format.format(this.dateOf(seconds))
+  }
 
   /**
    * Returns the clock times of two moments in the window as one range, the
@@ -804,7 +835,9 @@ class Sky {
    * Returns the date of a moment in the window in the viewer's own time zone,
    * written as `format` sets.
    */
-  dayOf(seconds: number, format = dayFormat): string { return format.format(this.dateOf(seconds)) }
+  dayOf(seconds: number, format = dayFormat): string {
+    return format.format(this.dateOf(seconds))
+  }
 
   /**
    * Returns whether a moment in the window falls on a later day than the

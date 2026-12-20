@@ -1,11 +1,11 @@
-import { mergeProps }                                  from '@zag-js/vue'
+import { mergeProps } from '@zag-js/vue'
 import { computed, defineComponent, ref, watchEffect } from 'vue'
 
 import { KINDS, kindOrder, type Kind } from '../lib/orbit/kinds.ts'
-import { kindColor }                   from '../lib/site/palette.ts'
-import { useKinds }                    from '../lib/site/toggles.ts'
-import { sky }                         from '../lib/state/sky.ts'
-import Icon                            from './Icon.tsx'
+import { kindColor } from '../lib/site/palette.ts'
+import { useKinds } from '../lib/site/toggles.ts'
+import { sky } from '../lib/state/sky.ts'
+import Icon from './Icon.tsx'
 
 /**
  * Counts each kind of satellite on the map as a row of its mark, its name, a
@@ -14,14 +14,16 @@ import Icon                            from './Icon.tsx'
  */
 export default defineComponent(
   () => {
-    const focused  = ref<Kind | null>(null)
-    const keyed    = ref(false)
+    const focused = ref<Kind | null>(null)
+    const keyed = ref(false)
     const released = ref(false)
-    const rested   = ref<Kind | null>(null)
-    const shown    = computed(() => kindOrder
-      .map((kind, index) => ({ count: sky.reading.value.kinds[index], kind }))
-      .filter(({ count, kind }) => count > 0 || (keyed.value && focused.value === kind)))
-    const most    = computed(() => Math.max(1, ...shown.value.map(({ count }) => count)))
+    const rested = ref<Kind | null>(null)
+    const shown = computed(() =>
+      kindOrder
+        .map((kind, index) => ({ count: sky.reading.value.kinds[index], kind }))
+        .filter(({ count, kind }) => count > 0 || (keyed.value && focused.value === kind))
+    )
+    const most = computed(() => Math.max(1, ...shown.value.map(({ count }) => count)))
     const toggles = useKinds('vertical')
 
     /**
@@ -30,14 +32,14 @@ export default defineComponent(
      * is switched off so a second press switches it back on.
      */
     const enter = (event: FocusEvent, kind: Kind) => {
-      focused.value  = kind
-      keyed.value    = (event.target as HTMLElement).matches(':focus-visible')
+      focused.value = kind
+      keyed.value = (event.target as HTMLElement).matches(':focus-visible')
       released.value = !keyed.value
     }
 
     const leave = () => {
-      focused.value  = null
-      keyed.value    = false
+      focused.value = null
+      keyed.value = false
       released.value = false
     }
 
@@ -50,17 +52,17 @@ export default defineComponent(
     }
 
     watchEffect(() => {
-      const named     = rested.value ?? (released.value ? null : focused.value)
+      const named = rested.value ?? (released.value ? null : focused.value)
       sky.named.value = shown.value.some(({ kind }) => kind === named) ? named : null
     })
 
     return () => (
       <div
         {...mergeProps(toggles.value.getRootProps(), {
-          'aria-label' : 'Kinds on this map',
-          class        : 'flex flex-col',
-          onKeydown    : letGo,
-          tabindex     : shown.value.length ? undefined : -1
+          'aria-label': 'Kinds on this map',
+          class: 'flex flex-col',
+          onKeydown: letGo,
+          tabindex: shown.value.length ? undefined : -1
         })}
       >
         {shown.value.map(({ count, kind }) => (
@@ -87,7 +89,7 @@ export default defineComponent(
                  motion-reduce:transition-none`,
                 { 'min-w-0.5': count > 0 }
               ]}
-              style={{ background: kindColor(kind), width: `${count / most.value * 100}%` }}
+              style={{ background: kindColor(kind), width: `${(count / most.value) * 100}%` }}
             />
             <span class="text-right tabular-nums">{count.toLocaleString()}</span>
           </button>

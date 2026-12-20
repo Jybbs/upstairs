@@ -10,8 +10,8 @@
  * rule of its own.
  */
 
-import * as slider                                from '@zag-js/slider'
-import { normalizeProps, useMachine }             from '@zag-js/vue'
+import * as slider from '@zag-js/slider'
+import { normalizeProps, useMachine } from '@zag-js/vue'
 import { computed, onBeforeUnmount, ref, useId, type Ref } from 'vue'
 
 import { clamp } from './motion.ts'
@@ -33,16 +33,16 @@ export const HOVER_WAIT = 200
  * Home and End, or `undefined` for any other key.
  */
 const targetOf = (key: string, at: number, count: number) => {
-  const big                                    = Math.max(1, Math.round(count / 10))
+  const big = Math.max(1, Math.round(count / 10))
   const steps: Partial<Record<string, number>> = {
-    ArrowDown  : at - 1,
-    ArrowLeft  : at - 1,
-    ArrowRight : at + 1,
-    ArrowUp    : at + 1,
-    End        : count - 1,
-    Home       : 0,
-    PageDown   : at - big,
-    PageUp     : at + big
+    ArrowDown: at - 1,
+    ArrowLeft: at - 1,
+    ArrowRight: at + 1,
+    ArrowUp: at + 1,
+    End: count - 1,
+    Home: 0,
+    PageDown: at - big,
+    PageUp: at + big
   }
   return steps[key]
 }
@@ -56,17 +56,17 @@ export class Grip {
    * Whether a pointer holds the slider.
    */
   readonly gripped = ref(false)
-  private wait     = 0
+  private wait = 0
 
   /**
    * The listeners a drawing binds to drive the slider.
    */
   readonly events = {
-    onPointercancel : () => this.release(),
-    onPointerdown   : (event: PointerEvent) => this.press(event),
-    onPointerleave  : () => this.leave(),
-    onPointermove   : (event: PointerEvent) => this.move(event),
-    onPointerup     : () => this.release()
+    onPointercancel: () => this.release(),
+    onPointerdown: (event: PointerEvent) => this.press(event),
+    onPointerleave: () => this.leave(),
+    onPointermove: (event: PointerEvent) => this.move(event),
+    onPointerup: () => this.release()
   }
 
   /**
@@ -74,9 +74,14 @@ export class Grip {
    *   pick : Reads the index under a point.
    *   go   : Moves the slider to an index.
    */
-  constructor(private readonly pick: Picker, private readonly go: (index: number) => void) {}
+  constructor(
+    private readonly pick: Picker,
+    private readonly go: (index: number) => void
+  ) {}
 
-  leave() { clearTimeout(this.wait) }
+  leave() {
+    clearTimeout(this.wait)
+  }
 
   move(event: PointerEvent) {
     clearTimeout(this.wait)
@@ -95,7 +100,9 @@ export class Grip {
     this.go(found)
   }
 
-  release() { this.gripped.value = false }
+  release() {
+    this.gripped.value = false
+  }
 
   private at(event: PointerEvent) {
     const box = (event.currentTarget as Element).getBoundingClientRect()
@@ -113,9 +120,13 @@ export class Slider {
    *   initial : The index the slider opens on.
    *   pick    : Reads the index under a point.
    */
-  constructor(readonly count: number, initial: number, pick: Picker) {
+  constructor(
+    readonly count: number,
+    initial: number,
+    pick: Picker
+  ) {
     this.index = ref(initial)
-    this.grip  = new Grip(pick, next => this.go(next))
+    this.grip = new Grip(pick, next => this.go(next))
   }
 
   /**
@@ -125,19 +136,21 @@ export class Slider {
   get attributes() {
     return {
       ...this.grip.events,
-      'aria-valuemax' : Math.max(0, this.count - 1),
-      'aria-valuemin' : 0,
-      'aria-valuenow' : this.index.value,
-      'onKeydown'     : (event: KeyboardEvent) => this.key(event),
-      'role'          : 'slider',
-      'tabindex'      : 0
+      'aria-valuemax': Math.max(0, this.count - 1),
+      'aria-valuemin': 0,
+      'aria-valuenow': this.index.value,
+      onKeydown: (event: KeyboardEvent) => this.key(event),
+      role: 'slider',
+      tabindex: 0
     }
   }
 
   /**
    * Moves to the index nearest `next`, held within the run.
    */
-  go(next: number) { this.index.value = clamp(Math.round(next), 0, this.count - 1) }
+  go(next: number) {
+    this.index.value = clamp(Math.round(next), 0, this.count - 1)
+  }
 
   key(event: KeyboardEvent) {
     const next = targetOf(event.key, this.index.value, this.count)
@@ -160,20 +173,23 @@ export class Slider {
  * thumb and names itself.
  */
 export const useSlider = (count: number, index: Ref<number>, pick: Picker, moved = () => {}) => {
-  const id      = useId()
-  const service = useMachine(slider.machine, computed(() => ({
-    id             : id,
-    max            : Math.max(0, count - 1),
-    min            : 0,
-    thumbAlignment : 'center' as const,
-    value          : [index.value],
-    onValueChange  : ({ value }: slider.ValueChangeDetails) => {
-      index.value = value[0]
-      moved()
-    }
-  })))
+  const id = useId()
+  const service = useMachine(
+    slider.machine,
+    computed(() => ({
+      id: id,
+      max: Math.max(0, count - 1),
+      min: 0,
+      thumbAlignment: 'center' as const,
+      value: [index.value],
+      onValueChange: ({ value }: slider.ValueChangeDetails) => {
+        index.value = value[0]
+        moved()
+      }
+    }))
+  )
   const api = computed(() => slider.connect(service, normalizeProps))
-  const go  = (next: number) => {
+  const go = (next: number) => {
     const held = clamp(Math.round(next), 0, count - 1)
     if (held === index.value) moved()
     else api.value.setValue([held])
@@ -187,13 +203,13 @@ export const useSlider = (count: number, index: Ref<number>, pick: Picker, moved
   const grip = new Grip(pick, go)
   onBeforeUnmount(() => grip.leave())
   return {
-    go    : go,
-    grip  : grip,
-    props : computed(() => {
+    go: go,
+    grip: grip,
+    props: computed(() => {
       const {
-        'aria-label'      : _label,
-        'aria-labelledby' : _labelledby,
-        style             : _style,
+        'aria-label': _label,
+        'aria-labelledby': _labelledby,
+        style: _style,
         ...thumb
       } = api.value.getThumbProps({ index: 0 })
       return { ...thumb, onKeydown: nudge, ...grip.events }

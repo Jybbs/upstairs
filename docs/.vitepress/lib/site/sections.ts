@@ -15,9 +15,9 @@ const MAP = { link: '/', text: 'The map' }
  * the kind whose color its link-preview card takes.
  */
 export const SECTIONS = {
-  Guide  : 'navigation',
-  Method : 'science',
-  Data   : 'comms'
+  Guide: 'navigation',
+  Method: 'science',
+  Data: 'comms'
 } as const satisfies Record<string, Kind>
 
 /**
@@ -34,10 +34,11 @@ export const linkOf = (section: Section) => `/${folderOf(section)}/`
  * Builds the navigation bar's links, one per section, each marked active on
  * every page under its folder.
  */
-export const navOf = () => sectionsOf().map(text => {
-  const link = linkOf(text)
-  return { activeMatch: `^${link}`, link, text } satisfies DefaultTheme.NavItemWithLink
-})
+export const navOf = () =>
+  sectionsOf().map(text => {
+    const link = linkOf(text)
+    return { activeMatch: `^${link}`, link, text } satisfies DefaultTheme.NavItemWithLink
+  })
 
 /**
  * Returns the links the foot of a section's page gives, to the section before
@@ -48,8 +49,8 @@ export const neighborsOf = (page: string) => {
   const section = sectionOf(page)
   if (!section) return {}
   const order = sectionsOf()
-  const at    = order.indexOf(section)
-  const link  = (each?: Section) => each && { link: linkOf(each), text: each }
+  const at = order.indexOf(section)
+  const link = (each?: Section) => each && { link: linkOf(each), text: each }
   return { next: link(order[at + 1]) ?? MAP, prev: link(order[at - 1]) ?? false }
 }
 
@@ -57,8 +58,7 @@ export const neighborsOf = (page: string) => {
  * Returns the section a page's source file sits under, or nothing for a page
  * outside every section's folder.
  */
-export const sectionOf = (page: string) =>
-  sectionsOf().find(section => page.startsWith(`${folderOf(section)}/`))
+export const sectionOf = (page: string) => sectionsOf().find(section => page.startsWith(`${folderOf(section)}/`))
 
 /**
  * Lists the sections in the order the navigation bar shows them.

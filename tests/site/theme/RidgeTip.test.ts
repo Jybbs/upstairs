@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { mount }                     from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { beforeAll, expect, it, vi } from 'vitest'
-import { ref }                       from 'vue'
+import { ref } from 'vue'
 
 import { passOf } from '../common/passes.ts'
 
@@ -13,8 +13,8 @@ beforeAll(async () => {
 })
 
 vi.mock('@vueuse/core', async original => ({
-  ...await original<typeof import('@vueuse/core')>(),
-  useElementSize : () => ({ height: ref(0), width: ref(120) })
+  ...(await original<typeof import('@vueuse/core')>()),
+  useElementSize: () => ({ height: ref(0), width: ref(120) })
 }))
 
 it.each([

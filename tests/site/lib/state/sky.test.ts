@@ -1,25 +1,25 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import * as catalog           from '../../../../docs/.vitepress/lib/orbit/catalog.ts'
-import { kindOrder }          from '../../../../docs/.vitepress/lib/orbit/kinds.ts'
-import * as scan              from '../../../../docs/.vitepress/lib/orbit/scan.ts'
+import * as catalog from '../../../../docs/.vitepress/lib/orbit/catalog.ts'
+import { kindOrder } from '../../../../docs/.vitepress/lib/orbit/kinds.ts'
+import * as scan from '../../../../docs/.vitepress/lib/orbit/scan.ts'
 import type { Answer, Asked } from '../../../../docs/.vitepress/lib/orbit/worker.ts'
-import { stubMatchMedia }     from '../../common/stubs.ts'
+import { stubMatchMedia } from '../../common/stubs.ts'
 
-const NOW       = Date.parse('2026-11-06T18:37:00Z')
-const OTHER     = { epoch: 0, id: 2, kind: 'crewed', name: 'CRAFT 2' } as const
+const NOW = Date.parse('2026-11-06T18:37:00Z')
+const OTHER = { epoch: 0, id: 2, kind: 'crewed', name: 'CRAFT 2' } as const
 const SATELLITE = { epoch: 0, id: 1, kind: 'crewed', name: 'CRAFT 1' } as const
-const SAMPLES   = scan.samplesFor(60, scan.TRACK_STEP)
-const SPOT      = { latitude: 1, longitude: 2 }
+const SAMPLES = scan.samplesFor(60, scan.TRACK_STEP)
+const SPOT = { latitude: 1, longitude: 2 }
 
 /**
  * A stand-in worker, holding the listeners the shared state gives it.
  */
 interface Stand {
-  fail       : () => void
-  listen     : (event: MessageEvent<Answer>) => void
-  terminated : boolean
+  fail: () => void
+  listen: (event: MessageEvent<Answer>) => void
+  terminated: boolean
 }
 
 let posted: Asked[]
@@ -42,10 +42,13 @@ const fail = () => workers[0].fail()
  * Answers `answer` from the first running worker, and from every other running
  * worker the answer `quietOf` gives for a helper with no satellite that rises.
  */
-const hear = (answer: Answer) => workers.filter(({ terminated }) => !terminated).forEach((worker, index) => {
-  const echoed = index ? quietOf(answer) : answer
-  if (echoed) hearFrom(worker, echoed)
-})
+const hear = (answer: Answer) =>
+  workers
+    .filter(({ terminated }) => !terminated)
+    .forEach((worker, index) => {
+      const echoed = index ? quietOf(answer) : answer
+      if (echoed) hearFrom(worker, echoed)
+    })
 
 const hearFrom = (worker: Stand, answer: Answer) => worker.listen({ data: answer } as MessageEvent<Answer>)
 
@@ -68,17 +71,17 @@ const scanned = () => (posted.at(-1) as Extract<Asked, { type: 'scan' }>).id
 
 const passAt = (riseAt: number, peak: number, satellite: scan.Satellite = SATELLITE) =>
   scan.passOf(satellite, {
-    earlier : false,
-    heading : 90,
-    height  : 410,
-    later   : false,
-    peak    : peak,
-    peakAt  : riseAt + 300,
-    range   : 600,
-    riseAt  : riseAt,
-    riseAz  : 0,
-    setAt   : riseAt + 600,
-    setAz   : 180
+    earlier: false,
+    heading: 90,
+    height: 410,
+    later: false,
+    peak: peak,
+    peakAt: riseAt + 300,
+    range: 600,
+    riseAt: riseAt,
+    riseAz: 0,
+    setAt: riseAt + 600,
+    setAz: 180
   })
 
 /**
@@ -88,19 +91,32 @@ const passAt = (riseAt: number, peak: number, satellite: scan.Satellite = SATELL
  */
 const opened = async (fragment = '', reduced = false) => {
   history.replaceState(null, '', `/somewhere?at=1${fragment}`)
-  posted  = []
+  posted = []
   workers = []
   motion = stubMatchMedia(() => reduced)
-  vi.stubGlobal('Worker', class implements Stand {
-    fail: Stand['fail']     = () => {}
-    listen: Stand['listen'] = () => {}
-    terminated              = false
-    constructor() { workers.push(this) }
-    set onerror(listener: () => void) { this.fail = listener }
-    set onmessage(listener: (event: MessageEvent<Answer>) => void) { this.listen = listener }
-    postMessage(asked: Asked) { posted.push(asked) }
-    terminate() { this.terminated = true }
-  })
+  vi.stubGlobal(
+    'Worker',
+    class implements Stand {
+      fail: Stand['fail'] = () => {}
+      listen: Stand['listen'] = () => {}
+      terminated = false
+      constructor() {
+        workers.push(this)
+      }
+      set onerror(listener: () => void) {
+        this.fail = listener
+      }
+      set onmessage(listener: (event: MessageEvent<Answer>) => void) {
+        this.listen = listener
+      }
+      postMessage(asked: Asked) {
+        posted.push(asked)
+      }
+      terminate() {
+        this.terminated = true
+      }
+    }
+  )
   vi.resetModules()
   const { sky } = await import('../../../../docs/.vitepress/lib/state/sky.ts')
   sky.loadOnce()
@@ -122,10 +138,10 @@ const loaded = async (fragment = '', reduced = false) => {
  * finishes it.
  */
 const traced = (passes: scan.Pass[]) => {
-  const id      = scanned()
+  const id = scanned()
   const offsets = new Uint32Array(passes.length)
-  const total   = passes.length
-  const track   = new Float32Array(SAMPLES * scan.TRACK_WIDTH).map((_, index) => index % 3 === 2 ? 45 : 0)
+  const total = passes.length
+  const track = new Float32Array(SAMPLES * scan.TRACK_WIDTH).map((_, index) => (index % 3 === 2 ? 45 : 0))
   hear({ done: total, id, offsets, passes, samples: SAMPLES, total, track, type: 'passes' })
   hear({ id, type: 'done' })
 }
@@ -183,14 +199,14 @@ describe('the count a screen reader hears', () => {
   })
 
   it('announces the count where the map cannot draw, which takes no reading of its own', async () => {
-    const sky       = await loaded()
+    const sky = await loaded()
     sky.blank.value = true
     standing(sky, 2)
     expect([sky.reading.value.above, sky.spoken.value]).toEqual([2, '2 satellites above the horizon'])
   })
 
   it('announces a count held back by the 20 seconds once they end, where the map cannot draw', async () => {
-    const sky       = await loaded()
+    const sky = await loaded()
     sky.blank.value = true
     standing(sky, 2)
     vi.advanceTimersByTime(8_000)
@@ -198,12 +214,15 @@ describe('the count a screen reader hears', () => {
     standing(sky, 7)
     const held = sky.spoken.value
     vi.advanceTimersByTime(12_000)
-    expect([held, sky.reading.value.above, sky.spoken.value])
-      .toEqual(['2 satellites above the horizon', 7, '7 satellites above the horizon'])
+    expect([held, sky.reading.value.above, sky.spoken.value]).toEqual([
+      '2 satellites above the horizon',
+      7,
+      '7 satellites above the horizon'
+    ])
   })
 
   it('counts again once a kind is switched off where the map cannot draw', async () => {
-    const sky       = await loaded()
+    const sky = await loaded()
     sky.blank.value = true
     standing(sky, 2)
     vi.advanceTimersByTime(20_000)
@@ -221,8 +240,7 @@ describe('the count a screen reader hears', () => {
     sky.advance(26)
     sky.tally()
     sky.latch(NONE)
-    expect([sky.up.value, sky.reading.value.above, sky.spoken.value])
-      .toEqual([0, 1, '1 satellite above the horizon'])
+    expect([sky.up.value, sky.reading.value.above, sky.spoken.value]).toEqual([0, 1, '1 satellite above the horizon'])
   })
 })
 
@@ -259,13 +277,16 @@ describe('the chosen pass', () => {
     expect(sky.selected.value).toBeNull()
   })
 
-  it('chooses again among the kinds shown once the chosen pass\'s kind is switched off', async () => {
+  it("chooses again among the kinds shown once the chosen pass's kind is switched off", async () => {
     const sky = await loaded()
     traced([passAt(600, 50), passAt(1200, 30, { ...OTHER, kind: 'weather' })])
     sky.pin(sky.tracks.passes[0])
     sky.trace(['weather'])
-    expect([sky.selected.value, sky.shown.value, sky.focus.value])
-      .toEqual([sky.tracks.passes[1], null, sky.tracks.passes[1]])
+    expect([sky.selected.value, sky.shown.value, sky.focus.value]).toEqual([
+      sky.tracks.passes[1],
+      null,
+      sky.tracks.passes[1]
+    ])
   })
 })
 
@@ -274,9 +295,9 @@ describe('the window', () => {
     ['stays put while the present stands a millisecond short of its end', -1, false],
     ['moves to begin at the present once the present reaches its end', 0, true]
   ])('%s', async (_, offset, moved) => {
-    const sky   = await loaded()
+    const sky = await loaded()
     const start = sky.start.value
-    const now   = start + sky.span * 1000 + offset
+    const now = start + sky.span * 1000 + offset
     vi.setSystemTime(now)
     sky.tally()
     expect(sky.start.value).toBe(moved ? scan.minuteOf(now) - 300_000 : start)
@@ -293,8 +314,7 @@ describe('the device clock set back', () => {
     sky.advance(1)
     const drawn = sky.seconds
     sky.tally()
-    expect([drawn, sky.start.value, sky.seconds, sky.up.value])
-      .toEqual([0, scan.minuteOf(now) - 300_000, 300, 3])
+    expect([drawn, sky.start.value, sky.seconds, sky.up.value]).toEqual([0, scan.minuteOf(now) - 300_000, 300, 3])
   })
 
   it('opens a new window at the present on the way back from a chosen moment', async () => {
@@ -312,7 +332,7 @@ describe('the clock times of a range', () => {
     ['writes the half of the day once within one day', [21, 5], [21, 20], '9:05 – 9:20 PM'],
     ['writes both clock times in full across midnight', [23, 52], [24, 2], '11:52 PM – 12:02 AM']
   ])('%s', async (_, [riseHour, riseMinute], [setHour, setMinute], range) => {
-    const sky      = await loaded()
+    const sky = await loaded()
     const secondOf = (hour: number, minute: number) =>
       (new Date(sky.start.value).setHours(hour, minute, 0, 0) - sky.start.value) / 1000
     expect(sky.rangeOf(secondOf(riseHour, riseMinute), secondOf(setHour, setMinute))).toBe(range)
@@ -339,20 +359,27 @@ describe('the spot in the address', () => {
   it.each([
     ['#48.86,2.29?kinds=starlink,crewed', { latitude: 48.86, longitude: 2.29 }, ['crewed', 'starlink']],
     ['#?kinds=', { latitude: 42.36, longitude: -71.06 }, []],
-    ['#48.86,2.29', { latitude: 48.86, longitude: 2.29 },
-      ['crewed', 'science', 'earth', 'weather', 'navigation']]
+    ['#48.86,2.29', { latitude: 48.86, longitude: 2.29 }, ['crewed', 'science', 'earth', 'weather', 'navigation']]
   ])('opens a page addressed %j on %o showing the kinds %o', async (fragment, spot, kinds) => {
     const sky = await loaded(fragment)
     expect([sky.spot.value, sky.showing.value]).toEqual([spot, kinds])
   })
 
   it.each([
-    ['writes the kinds shown beside the spot the address holds', '#48.86,2.29', ['earth', 'starlink'],
-      '#48.86,2.29?kinds=earth,starlink'],
+    [
+      'writes the kinds shown beside the spot the address holds',
+      '#48.86,2.29',
+      ['earth', 'starlink'],
+      '#48.86,2.29?kinds=earth,starlink'
+    ],
     ['writes the kinds shown into an address holding no spot', '', ['comms'], '#?kinds=comms'],
     ['writes an empty list once every kind is switched off', '#48.86,2.29', [], '#48.86,2.29?kinds='],
-    ['clears the kinds from the address once they are the ones a first visit shows',
-      '#48.86,2.29?kinds=earth', ['crewed', 'science', 'earth', 'weather', 'navigation'], '#48.86,2.29']
+    [
+      'clears the kinds from the address once they are the ones a first visit shows',
+      '#48.86,2.29?kinds=earth',
+      ['crewed', 'science', 'earth', 'weather', 'navigation'],
+      '#48.86,2.29'
+    ]
   ] as const)('%s', async (_, fragment, kinds, written) => {
     const sky = await loaded(fragment)
     sky.trace(kinds)
@@ -360,10 +387,8 @@ describe('the spot in the address', () => {
   })
 
   it.each([
-    ['keeps the kinds shown beside a chosen spot', (sky: Sky) => sky.pick(SPOT, null),
-      '#1.00,2.00?kinds=starlink'],
-    ['keeps the kinds shown once the browser locates the reader', (sky: Sky) => sky.locate(SPOT),
-      '#?kinds=starlink']
+    ['keeps the kinds shown beside a chosen spot', (sky: Sky) => sky.pick(SPOT, null), '#1.00,2.00?kinds=starlink'],
+    ['keeps the kinds shown once the browser locates the reader', (sky: Sky) => sky.locate(SPOT), '#?kinds=starlink']
   ])('%s', async (_, move, written) => {
     const sky = await loaded('#48.86,2.29?kinds=starlink')
     move(sky)
@@ -371,34 +396,72 @@ describe('the spot in the address', () => {
   })
 
   it.each([
-    ['moves to the spot and shows the kinds a changed address names', '#48.86,2.29?kinds=starlink',
-      { latitude: 48.86, longitude: 2.29 }, null, ['starlink'], true],
-    ['moves to the spot a changed address names, showing the kinds a first visit shows', '#48.86,2.29',
-      { latitude: 48.86, longitude: 2.29 }, null,
-      ['crewed', 'science', 'earth', 'weather', 'navigation'], true],
-    ['shows the kinds a changed address names, keeping the spot', '#?kinds=starlink',
-      { latitude: 42.36, longitude: -71.06 }, 'Boston', ['starlink'], false],
-    ['shows the kinds a changed address names beside the spot shown, keeping its place',
-      '#42.36,-71.06?kinds=starlink', { latitude: 42.36, longitude: -71.06 }, 'Boston', ['starlink'], false],
-    ['shows the kinds a first visit shows where a changed address names the spot shown alone',
-      '#42.36,-71.06', { latitude: 42.36, longitude: -71.06 }, 'Boston',
-      ['crewed', 'science', 'earth', 'weather', 'navigation'], false],
-    ['leaves the page as it is where a changed address names neither', '#credits',
-      { latitude: 42.36, longitude: -71.06 }, 'Boston', ['earth'], false]
+    [
+      'moves to the spot and shows the kinds a changed address names',
+      '#48.86,2.29?kinds=starlink',
+      { latitude: 48.86, longitude: 2.29 },
+      null,
+      ['starlink'],
+      true
+    ],
+    [
+      'moves to the spot a changed address names, showing the kinds a first visit shows',
+      '#48.86,2.29',
+      { latitude: 48.86, longitude: 2.29 },
+      null,
+      ['crewed', 'science', 'earth', 'weather', 'navigation'],
+      true
+    ],
+    [
+      'shows the kinds a changed address names, keeping the spot',
+      '#?kinds=starlink',
+      { latitude: 42.36, longitude: -71.06 },
+      'Boston',
+      ['starlink'],
+      false
+    ],
+    [
+      'shows the kinds a changed address names beside the spot shown, keeping its place',
+      '#42.36,-71.06?kinds=starlink',
+      { latitude: 42.36, longitude: -71.06 },
+      'Boston',
+      ['starlink'],
+      false
+    ],
+    [
+      'shows the kinds a first visit shows where a changed address names the spot shown alone',
+      '#42.36,-71.06',
+      { latitude: 42.36, longitude: -71.06 },
+      'Boston',
+      ['crewed', 'science', 'earth', 'weather', 'navigation'],
+      false
+    ],
+    [
+      'leaves the page as it is where a changed address names neither',
+      '#credits',
+      { latitude: 42.36, longitude: -71.06 },
+      'Boston',
+      ['earth'],
+      false
+    ]
   ] as const)('%s', async (_, fragment, spot, place, kinds, scans) => {
     const sky = await loaded()
     sky.trace(['earth'])
     const asked = posted.length
     history.replaceState(null, '', `/somewhere?at=1${fragment}`)
     sky.reread()
-    expect([sky.spot.value, sky.place.value, sky.showing.value, posted.length > asked])
-      .toEqual([spot, place, kinds, scans])
+    expect([sky.spot.value, sky.place.value, sky.showing.value, posted.length > asked]).toEqual([
+      spot,
+      place,
+      kinds,
+      scans
+    ])
   })
 
   it('changes only the fragment even on a path beginning with two slashes', async () => {
-    const sky   = await loaded()
+    const sky = await loaded()
     const state = { data: { route: 3 }, scrollPosition: 458 }
-    const url   = location.origin + '//map/view?item=one%20two&item=three'
+    const url = location.origin + '//map/view?item=one%20two&item=three'
     history.replaceState(state, '', url)
     sky.pick(SPOT, null)
     sky.trace([])
@@ -430,17 +493,20 @@ describe('the spot chooser', () => {
   it('opens on the spot, its pin naming the place', async () => {
     const sky = await loaded()
     sky.choose()
-    expect([sky.choosing.value, sky.aim.value])
-      .toEqual(['open', { place: sky.place.value, spot: sky.spot.value }])
+    expect([sky.choosing.value, sky.aim.value]).toEqual(['open', { place: sky.place.value, spot: sky.spot.value }])
   })
 
   it.each([
-    ['moves to the spot under the pin and lands there once set', 'land', 'landing',
-      { latitude: 48.86, longitude: 2.29 }],
+    [
+      'moves to the spot under the pin and lands there once set',
+      'land',
+      'landing',
+      { latitude: 48.86, longitude: 2.29 }
+    ],
     ['shuts with the spot unchanged once left', 'shut', 'shut', null]
   ] as const)('%s', async (_, leave, choosing, moved) => {
-    const sky   = await loaded()
-    const spot  = sky.spot.value
+    const sky = await loaded()
+    const spot = sky.spot.value
     sky.choose()
     sky.aim.value = { place: 'Paris', spot: { latitude: 48.86, longitude: 2.29 } }
     sky[leave]()
@@ -448,7 +514,7 @@ describe('the spot chooser', () => {
   })
 
   it('moves nowhere from a chooser already shut', async () => {
-    const sky  = await loaded()
+    const sky = await loaded()
     const pick = vi.spyOn(sky, 'pick')
     sky.land()
     expect([sky.choosing.value, pick.mock.calls.length]).toEqual(['shut', 0])
@@ -463,7 +529,7 @@ describe('the pinned pass', () => {
     ['keeps the last pass pinned at the end of the list', 2, 1, 2],
     ['pins the pass peaking before the time read where none is pinned', null, -1, 0]
   ] as const)('%s', async (_, from, by, to) => {
-    const sky    = await loaded()
+    const sky = await loaded()
     const passes = [passAt(0, 30), passAt(400, 40, OTHER), passAt(900, 50)]
     traced(passes)
     sky.scope.value = 'sky'
@@ -475,13 +541,13 @@ describe('the pinned pass', () => {
   })
 
   it('shows the held pass over the pinned one, and neither once released', async () => {
-    const sky        = await loaded()
-    const passes     = [passAt(0, 30), passAt(400, 40, OTHER)]
+    const sky = await loaded()
+    const passes = [passAt(0, 30), passAt(400, 40, OTHER)]
     traced(passes)
     const [one, two] = sky.tracks.passes
     sky.pinned.value = one
-    sky.held.value   = two
-    const shown      = [sky.shown.value]
+    sky.held.value = two
+    const shown = [sky.shown.value]
     sky.release()
     expect([...shown, sky.shown.value]).toEqual([two, null])
   })
@@ -531,7 +597,7 @@ describe('the clock', () => {
   })
 
   it('holds a chosen moment in its window once the present passes the window’s end', async () => {
-    const sky   = await loaded()
+    const sky = await loaded()
     const start = sky.start.value
     sky.seek(2000)
     vi.advanceTimersByTime(sky.span * 1000)
@@ -666,7 +732,7 @@ describe('the reading', () => {
   })
 
   it('follows the map on every call while the fast-forward runs, and holds again once it stops', async () => {
-    const sky     = await loaded()
+    const sky = await loaded()
     const onMapOf = (count: number) => Uint16Array.of(count, 0, 0, 0, 0, 0, 0, 0)
     traced([passAt(0, 30)])
     sky.latch(ON_MAP)
@@ -702,32 +768,52 @@ describe('the reading', () => {
 
 describe('the stage', () => {
   const arrived = () => hear({ count: 1, fetched: NOW, satellites: [], loadId: 1, type: 'loaded' })
-  const failed  = () => hear({ reason: 'Error: The catalog answered 503', loadId: 1, type: 'failed' })
+  const failed = () => hear({ reason: 'Error: The catalog answered 503', loadId: 1, type: 'failed' })
 
   it.each([
     ['fetches the catalog until it arrives', () => {}, 'fetching'],
     ['reads a catalog failing before any of it arrived as unloaded', failed, 'unloaded'],
     ['reads a worker failing to start as unloaded', () => fail(), 'unloaded'],
-    ['reads a catalog failing partway as partial', () => {
-      arrived()
-      failed()
-    }, 'partial'],
+    [
+      'reads a catalog failing partway as partial',
+      () => {
+        arrived()
+        failed()
+      },
+      'partial'
+    ],
     ['traces once the catalog arrives', arrived, 'tracing'],
-    ['reads a scan that threw as untraced', () => {
-      arrived()
-      hear({ id: scanned(), type: 'untraced' })
-    }, 'untraced'],
-    ['finishes once the traces do', () => {
-      arrived()
-      traced([])
-    }, 'traced'],
-    ['places nothing from a catalog more than 14 days old', () => {
-      hear({ count: 1, fetched: NOW - 15 * catalog.DAY, satellites: [], loadId: 1, type: 'loaded' })
-    }, 'expired'],
-    ['reads a catalog more than 14 days old failing partway as expired', () => {
-      hear({ count: 1, fetched: NOW - 15 * catalog.DAY, satellites: [], loadId: 1, type: 'loaded' })
-      failed()
-    }, 'expired']
+    [
+      'reads a scan that threw as untraced',
+      () => {
+        arrived()
+        hear({ id: scanned(), type: 'untraced' })
+      },
+      'untraced'
+    ],
+    [
+      'finishes once the traces do',
+      () => {
+        arrived()
+        traced([])
+      },
+      'traced'
+    ],
+    [
+      'places nothing from a catalog more than 14 days old',
+      () => {
+        hear({ count: 1, fetched: NOW - 15 * catalog.DAY, satellites: [], loadId: 1, type: 'loaded' })
+      },
+      'expired'
+    ],
+    [
+      'reads a catalog more than 14 days old failing partway as expired',
+      () => {
+        hear({ count: 1, fetched: NOW - 15 * catalog.DAY, satellites: [], loadId: 1, type: 'loaded' })
+        failed()
+      },
+      'expired'
+    ]
   ] as const)('%s', async (_, answer, stage) => {
     const sky = await opened()
     answer()
@@ -736,7 +822,7 @@ describe('the stage', () => {
 
   it('ignores a failure of a scan a newer one replaced', async () => {
     const sky = await loaded()
-    const id  = scanned()
+    const id = scanned()
     sky.scan()
     hear({ id, type: 'untraced' })
     expect(sky.stage.value).toBe('tracing')
@@ -746,8 +832,7 @@ describe('the stage', () => {
     const sky = await loaded()
     hear({ id: scanned(), type: 'untraced' })
     sky.pick({ latitude: 10, longitude: 20 }, null)
-    expect([sky.stage.value, posted.at(-1)])
-      .toMatchObject(['tracing', { spot: { latitude: 10 }, type: 'scan' }])
+    expect([sky.stage.value, posted.at(-1)]).toMatchObject(['tracing', { spot: { latitude: 10 }, type: 'scan' }])
   })
 
   it('keeps the passes drawn where the catalog fails partway', async () => {
@@ -758,24 +843,24 @@ describe('the stage', () => {
   })
 
   it('places nothing until the first passes arrive', async () => {
-    const sky    = await loaded()
+    const sky = await loaded()
     const before = sky.placed.value
     hear({
-      done    : 1,
-      id      : scanned(),
-      offsets : new Uint32Array(),
-      passes  : [],
-      samples : SAMPLES,
-      total   : 2,
-      track   : new Float32Array(),
-      type    : 'passes'
+      done: 1,
+      id: scanned(),
+      offsets: new Uint32Array(),
+      passes: [],
+      samples: SAMPLES,
+      total: 2,
+      track: new Float32Array(),
+      type: 'passes'
     })
     expect([before, sky.placed.value]).toEqual([false, true])
   })
 
   it('ignores late segments, failures and scan completions after a retry', async () => {
     const sky = await loaded('#1,2?kinds=earth')
-    const id  = scanned()
+    const id = scanned()
     hear({ loadId: 1, reason: 'failed', type: 'failed' })
     sky.load()
     hear({ count: 1, fetched: NOW, loadId: 1, satellites: [OTHER], type: 'loaded' })
@@ -784,8 +869,7 @@ describe('the stage', () => {
     expect([sky.stage.value, sky.satellites.value, sky.done.value]).toEqual(['fetching', [], false])
     hear({ count: 1, fetched: NOW, loadId: 2, satellites: [SATELLITE], type: 'loaded' })
     hear({ id: scanned(), type: 'done' })
-    expect([sky.stage.value, sky.satellites.value, location.hash])
-      .toEqual(['traced', [SATELLITE], '#1,2?kinds=earth'])
+    expect([sky.stage.value, sky.satellites.value, location.hash]).toEqual(['traced', [SATELLITE], '#1,2?kinds=earth'])
   })
 
   it('ignores messages and errors from a worker replaced after a crash', async () => {
@@ -812,28 +896,38 @@ describe('the stage', () => {
     traced([passAt(0, 30)])
     failed()
     sky.load()
-    expect([sky.stage.value, sky.tracks.passes.length, posted.at(-1), workers.length])
-      .toMatchObject(['fetching', 0, { type: 'load', url: `/${catalog.FILE}` }, 4])
+    expect([sky.stage.value, sky.tracks.passes.length, posted.at(-1), workers.length]).toMatchObject([
+      'fetching',
+      0,
+      { type: 'load', url: `/${catalog.FILE}` },
+      4
+    ])
   })
 
   it('asks for the catalog only once the page loads it, and once however often it does', async () => {
     await opened()
     vi.resetModules()
     const { sky } = await import('../../../../docs/.vitepress/lib/state/sky.ts')
-    const before  = workers.length
-    posted        = []
+    const before = workers.length
+    posted = []
     sky.loadOnce()
     sky.loadOnce()
-    expect([before, workers.length, posted.map(({ type }) => type), sky.stage.value])
-      .toEqual([4, 8, ['follow', 'follow', 'follow', 'load'], 'fetching'])
+    expect([before, workers.length, posted.map(({ type }) => type), sky.stage.value]).toEqual([
+      4,
+      8,
+      ['follow', 'follow', 'follow', 'load'],
+      'fetching'
+    ])
   })
 
   it('starts a new worker to load again where the first failed to start', async () => {
     const sky = await opened()
     fail()
     sky.load()
-    expect([workers.map(({ terminated }) => terminated), sky.stage.value])
-      .toEqual([[true, true, true, true, false, false, false, false], 'fetching'])
+    expect([workers.map(({ terminated }) => terminated), sky.stage.value]).toEqual([
+      [true, true, true, true, false, false, false, false],
+      'fetching'
+    ])
   })
 })
 
@@ -843,17 +937,22 @@ describe('the scan workers', () => {
    * through its traces.
    */
   const halfwayOf = (id: number): Answer => ({
-    done    : 1,
-    id      : id,
-    offsets : new Uint32Array(),
-    passes  : [],
-    samples : SAMPLES,
-    total   : 2,
-    track   : new Float32Array(),
-    type    : 'passes'
+    done: 1,
+    id: id,
+    offsets: new Uint32Array(),
+    passes: [],
+    samples: SAMPLES,
+    total: 2,
+    track: new Float32Array(),
+    type: 'passes'
   })
 
-  it.each([[2, 2], [2, 5], [4, 8], [4, 16]])('starts %s workers on %s cores', async (size, cores) => {
+  it.each([
+    [2, 2],
+    [2, 5],
+    [4, 8],
+    [4, 16]
+  ])('starts %s workers on %s cores', async (size, cores) => {
     const spy = vi.spyOn(navigator, 'hardwareConcurrency', 'get').mockReturnValue(cores)
     await opened()
     spy.mockRestore()
@@ -863,17 +962,17 @@ describe('the scan workers', () => {
   it('hands the lead a port to each helper and each helper the other end of its own', async () => {
     await opened()
     const [follows, [load]] = [posted.slice(0, -1), posted.slice(-1)] as [
-      Extract<Asked, { type: 'follow' }>[], Extract<Asked, { type: 'load' }>[]
+      Extract<Asked, { type: 'follow' }>[],
+      Extract<Asked, { type: 'load' }>[]
     ]
-    expect([follows.length, new Set(follows.map(({ from }) => from)).size, load.helpers.length])
-      .toEqual([3, 3, 3])
+    expect([follows.length, new Set(follows.map(({ from }) => from)).size, load.helpers.length]).toEqual([3, 3, 3])
   })
 
   it('scans a segment only once every worker holds it', async () => {
     await opened()
     const segment: Answer = { count: 1, fetched: NOW, satellites: [SATELLITE], loadId: 1, type: 'loaded' }
-    const scans           = () => posted.filter(({ type }) => type === 'scan').length
-    const counted         = workers.map((worker, index) => {
+    const scans = () => posted.filter(({ type }) => type === 'scan').length
+    const counted = workers.map((worker, index) => {
       hearFrom(worker, index ? quietOf(segment)! : segment)
       return scans()
     })
@@ -881,8 +980,8 @@ describe('the scan workers', () => {
   })
 
   it('counts the sky once every worker has posted its counts, summing them', async () => {
-    const sky     = await loaded()
-    const id      = scanned()
+    const sky = await loaded()
+    const id = scanned()
     const counted = workers.map(worker => {
       hearFrom(worker, { counts: countsOf(2), id, step: scan.GRID_STEP, type: 'counts' })
       return sky.up.value
@@ -891,14 +990,19 @@ describe('the scan workers', () => {
   })
 
   it('reads the share traced across every worker, finishing once every worker has', async () => {
-    const sky   = await loaded()
-    const id    = scanned()
+    const sky = await loaded()
+    const id = scanned()
     const steps = workers.map(worker => {
       hearFrom(worker, halfwayOf(id))
       hearFrom(worker, { id, type: 'done' })
       return [sky.share.value, sky.done.value]
     })
-    expect(steps).toEqual([[0.25, false], [0.5, false], [0.75, false], [1, true]])
+    expect(steps).toEqual([
+      [0.25, false],
+      [0.5, false],
+      [0.75, false],
+      [1, true]
+    ])
   })
 
   it('starts the share over on a new scan, reading no batch of the scan before it', async () => {

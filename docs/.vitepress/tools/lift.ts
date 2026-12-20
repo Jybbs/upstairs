@@ -1,7 +1,7 @@
 import { glob, mkdtemp, mkdtempDisposable } from 'node:fs/promises'
-import { tmpdir }                           from 'node:os'
-import { join }                             from 'node:path'
-import { parseArgs }                        from 'node:util'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { isDeepStrictEqual, parseArgs } from 'node:util'
 
 import { $, TOML, semver } from 'bun'
 
@@ -13,24 +13,34 @@ type CargoManifest = Record<'dependencies' | 'dev-dependencies', Record<string, 
  * One line of a crate's file in the sparse index, trimmed to the fields read.
  */
 interface CrateRelease {
-  pubtime : string
-  vers    : string
-  yanked  : boolean
+  pubtime: string
+  vers: string
+  yanked: boolean
 }
 
-type Edit = (tree: string, pin: Pin, run: Run, env: Record<string, string>) => Promise<void>
+interface ActionRelease {
+  tag: string
+  sha: string
+}
+
+interface GitHubRelease {
+  tag_name: string
+  published_at: string
+  draft: boolean
+  prerelease: boolean
+}
 
 /**
  * A pin's version beside the newest release the tool that owns it reports.
  */
 export interface Lag {
-  current : string
-  newest  : string
+  current: string
+  newest: string
 }
 
 interface Ran {
-  exitCode : number
-  output   : string
+  exitCode: number
+  output: string
 }
 
 type Read = (root: string, registries: Registries) => Promise<Pin[]>
@@ -40,30 +50,15 @@ type Read = (root: string, registries: Registries) => Promise<Pin[]>
  * the window still holds back.
  */
 export interface Released {
-  newest  : string
-  waiting : Waiting[]
+  newest: string
+  waiting: Waiting[]
 }
 
-/**
- * A package `bun outdated` lists, with its newest release inside the window
- * and whether a later release stands outside it.
- */
-export interface Outdated {
-  held   : boolean
-  newest : string
-}
-
-/**
- * Reads the newest release of each pin a source declares. A tool, a package,
- * and an action come from the report of the command that upgrades it, while a
- * crate and a package under `overrides` come from their registries, each only
- * as far as the window admits.
- */
+/** Structured release metadata, resolved once before any trial starts. */
 export interface Registries {
-  actions(): Promise<Map<string, string>>
+  action(name: string, current: string): Promise<ActionRelease | undefined>
   crate(name: string): Promise<Released>
   pack(name: string, current: string): Promise<Released>
-  packs(): Promise<Map<string, Outdated>>
   tools(): Promise<Map<string, Lag>>
 }
 
@@ -81,51 +76,15 @@ type Source = keyof typeof MANIFESTS
  * A release inside the window, with the time it leaves it.
  */
 export interface Waiting {
-  clears  : string
-  version : string
+  clears: string
+  version: string
 }
 
 /**
  * The checks a trial runs in its copy of the tree once every lockfile is
  * resolved again, each run as `mise run <check>`.
  */
-export const CHECKS = ['site:check', 'lock:check', 'crate:test']
-/**
- * The keys of `package.json` whose pins `bun update` moves, which leaves
- * `overrides` as it stands.
- */
-const DEPENDENCY_KEYS = ['dependencies', 'devDependencies'] as const
-/**
- * The edit writing a lifted pin into a tree, by the source declaring it, which
- * leaves each pin of a linked set that stands below its own newest release to
- * a plain edit of its line, since the tool upgrades only to its own.
- */
-const EDITS = {
-  actions: async (tree, { name }, run, env) => {
-    await must([...PINACT, '--include', `^${RegExp.escape(name)}(/|$)`], tree, run, env)
-  },
-
-  bun: async (tree, { current, lowered, name, newest }, run, env) => {
-    const path   = join(tree, MANIFESTS.bun)
-    const before = await Bun.file(path).json()
-    if (!lowered && DEPENDENCY_KEYS.some(key => before[key]?.[name] !== undefined)) {
-      await must(['bun', 'update', '--latest', '--exact', '--lockfile-only', name], tree, run, env)
-    }
-    const manifest = await Bun.file(path).json()
-    for (const key of PACKAGE_KEYS) {
-      if (manifest[key]?.[name] === current) manifest[key][name] = newest
-    }
-    await Bun.write(path, `${JSON.stringify(manifest, null, 2)}\n`)
-  },
-
-  cargo: (tree, { current, name, newest }) =>
-    editLine(join(tree, MANIFESTS.cargo), name, `=${current}`, `=${newest}`),
-
-  mise: async (tree, { current, lowered, name, newest }, run, env) => {
-    if (lowered) await editLine(join(tree, MANIFESTS.mise), name, current, newest)
-    else await must(['mise', 'lock', `${name}@${newest}`], tree, run, env)
-  }
-} satisfies Record<Source, Edit>
+export const CHECKS = ['site:check', 'lock:check', 'crate:test', 'repo:audit', 'repo:lint']
 /**
  * The record of held pins, each a pin's name keyed to the reason it stays.
  */
@@ -136,91 +95,82 @@ export const HOLDS = '.mise/holds.toml'
  * `@zag-js` packages `Pins.read` finds in `package.json`.
  */
 const LINKS = [
-  ['github:wasm-bindgen/wasm-bindgen', 'wasm-bindgen'], ['bun', '@types/bun'], ['vitest', '@vitest/coverage-istanbul']
+  ['github:wasm-bindgen/wasm-bindgen', 'wasm-bindgen'],
+  ['bun', '@types/bun'],
+  ['vitest', '@vitest/coverage-istanbul']
 ]
 const MANIFESTS = {
-  actions : ['.github/workflows/*.yml', '.github/actions/*/action.yml'],
-  bun     : 'package.json',
-  cargo   : 'rust/Cargo.toml',
-  mise    : '.mise/config.toml'
+  actions: ['.github/workflows/*.yml', '.github/actions/*/action.yml'],
+  bun: 'package.json',
+  cargo: 'rust/Cargo.toml',
+  mise: '.mise/config.toml'
 }
 const PACKAGE_KEYS = ['dependencies', 'devDependencies', 'overrides'] as const
-const PREPARE      = [['mise', 'lock'], ['mise', 'install'], ['mise', 'run', 'lock:sync']]
+const PREPARE = [
+  ['mise', 'lock'],
+  ['mise', 'install'],
+  ['mise', 'run', 'lock:sync']
+]
 /**
  * The seconds a crate or package release must stand before a lockfile takes
  * it, which `bunfig.toml` and `CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE` in
  * `.mise/config.toml` each set to the same span.
  */
 export const WINDOW = 259_200
-/**
- * The days `WINDOW` spans, as the tools that count in days take them.
- */
-const DAYS = String(WINDOW / 86_400)
-/**
- * The `pinact` command moving each action to its newest release inside the
- * window, to which a caller adds the flag choosing between writing and a diff.
- */
-const PINACT = ['pinact', 'run', '--update', '--min-age', DAYS]
-/**
- * The reader listing every pin a source declares beside its newest release.
- */
 const READERS = {
   actions: async (root, registries) => {
-    const uses = new Map<string, string>()
+    const uses = new Map<string, { commit: string; current: string }>()
     for (const path of await pathsOf(root, MANIFESTS.actions)) {
-      for (const [, name, commit, tag] of (await Bun.file(path).text()).matchAll(USES)) {
-        uses.set(name, tag ?? commit.slice(0, 7))
+      for (const [, name, , commit, tag] of (await Bun.file(path).text()).matchAll(USES)) {
+        const current = tag ?? commit.slice(0, 7)
+        const other = uses.get(name)
+        if (other && (other.commit !== commit || other.current !== current))
+          throw new Error(`Conflicting pins for ${name}`)
+        uses.set(name, { commit, current })
       }
     }
-    const newest = await registries.actions()
-    return [...uses].map(([name, current]) => new Pin('actions', name, current, newest.get(name) ?? current))
+    return Promise.all(
+      [...uses].map(async ([name, { current }]) => {
+        const release = await registries.action(name, current)
+        return new Pin('actions', name, current, release?.tag ?? current, [], release?.sha)
+      })
+    )
   },
 
   bun: async (root, registries) => {
     const manifest = await Bun.file(join(root, MANIFESTS.bun)).json()
-    const pins     = new Map(PACKAGE_KEYS.flatMap(key => Object.entries<string>(manifest[key] ?? {})))
-    const outdated = await registries.packs()
-    const managed  = new Set(DEPENDENCY_KEYS.flatMap(key => Object.keys(manifest[key] ?? {})))
-    return Promise.all([...pins].map(async ([name, current]) => {
-      const row = outdated.get(name)
-      if (!managed.has(name)) {
+    const pins = new Map(PACKAGE_KEYS.flatMap(key => Object.entries<string>(manifest[key] ?? {})))
+    return Promise.all(
+      [...pins].map(async ([name, current]) => {
         const { newest, waiting } = await registries.pack(name, current)
         return new Pin('bun', name, current, newest, waiting)
-      }
-      const waiting = row?.held ? (await registries.pack(name, current)).waiting : []
-      return new Pin('bun', name, current, row?.newest ?? current, waiting)
-    }))
+      })
+    )
   },
 
   cargo: async (root, registries) => {
     const manifest = await tomlOf<CargoManifest>(root, MANIFESTS.cargo)
-    const pins     = Object.entries({ ...manifest.dependencies, ...manifest['dev-dependencies'] })
-    return Promise.all(pins.map(async ([name, requirement]) => {
-      const { newest, waiting } = await registries.crate(name)
-      return new Pin('cargo', name, versionOf(requirement).replace(/^=/, ''), newest, waiting)
-    }))
+    const pins = Object.entries({ ...manifest.dependencies, ...manifest['dev-dependencies'] })
+    return Promise.all(
+      pins.map(async ([name, requirement]) => {
+        const { newest, waiting } = await registries.crate(name)
+        return new Pin('cargo', name, versionOf(requirement).replace(/^=/, ''), newest, waiting)
+      })
+    )
   },
 
   mise: async (root, registries) => {
     const { tools } = await tomlOf<{ tools: Record<string, Requirement> }>(root, MANIFESTS.mise)
-    const lags      = await registries.tools()
+    const lags = await registries.tools()
     return Object.entries(tools).map(([name, requirement]) => {
       const current = versionOf(requirement)
       return new Pin('mise', name, current, lags.get(name)?.newest ?? current)
     })
   }
 } satisfies Record<Source, Read>
-/**
- * A line of pinact's diff that writes an action's new commit and version
- * comment, capturing the repository and the version.
- */
-const CHANGED = /^\+.*?\b([\w.-]+\/[\w.-]+)(?:\/[\w.-]+)*@[0-9a-f]{40} +# *(\S+)/gm
-/**
- * An action pinned by commit, as a workflow step's `uses` names it, capturing
- * the repository ahead of any path to an action inside it, and the version
- * comment pinact reads after the commit.
- */
-const USES = /\b([\w.-]+\/[\w.-]+)(?:\/[\w.-]+)*@([0-9a-f]{40})(?: +# *(\S+))?/g
+// Keep the action path and spacing intact when replacing a pinned release.
+const USES = /^\s*(?:-\s+)?uses\s*:\s*([\w.-]+\/[\w.-]+)((?:\/[\w.-]+)*)@([0-9a-f]{40})(?: +# *(\S+))?/gm
+
 /**
  * The catalog file a trial copies into its tree, which no commit holds.
  */
@@ -255,7 +205,7 @@ const pinOn = (line: string, key: string) => {
  * before writing any part of the file.
  */
 export const editLine = async (path: string, key: string, from: string, to: string) => {
-  const lines   = (await Bun.file(path).text()).split('\n')
+  const lines = (await Bun.file(path).text()).split('\n')
   const matches = []
   for (const [index, line] of lines.entries()) {
     if (!line.includes('=') || pinOn(line, key) === undefined) continue
@@ -264,11 +214,11 @@ export const editLine = async (path: string, key: string, from: string, to: stri
   if (!matches.length) throw new Error(`Missing key ${key} in ${path}`)
   if (matches.length > 1) throw new Error(`Ambiguous key ${key} in ${path}`)
   const [index] = matches
-  const line    = lines[index]
-  const quoted  = new RegExp(`(["'])${RegExp.escape(from)}\\1`, 'g')
+  const line = lines[index]
+  const quoted = new RegExp(`(["'])${RegExp.escape(from)}\\1`, 'g')
   if (pinOn(line, key) !== from) throw new Error(`Expected version ${from} for key ${key} in ${path}`)
   for (const match of line.matchAll(quoted)) {
-    const start  = match.index + 1
+    const start = match.index + 1
     const edited = line.slice(0, start) + to + line.slice(start + from.length)
     if (pinOn(edited, key) !== to) continue
     lines[index] = edited
@@ -289,7 +239,7 @@ const fetched = async (url: string) => {
  * is missing.
  */
 const holdsOf = async (root: string): Promise<Record<string, string>> =>
-  await Bun.file(join(root, HOLDS)).exists() ? tomlOf(root, HOLDS) : {}
+  (await Bun.file(join(root, HOLDS)).exists()) ? tomlOf(root, HOLDS) : {}
 
 /**
  * Runs `command` in `cwd`, returning its output, or throwing with that output
@@ -310,7 +260,12 @@ const pathsOf = async (root: string, patterns: string[]) =>
 const gridOf = (rows: string[][]) => {
   const widths = rows[0].map((_, column) => Math.max(...rows.map(row => row[column].length)))
   return rows
-    .map(row => row.map((cell, column) => cell.padEnd(widths[column])).join('  ').trimEnd())
+    .map(row =>
+      row
+        .map((cell, column) => cell.padEnd(widths[column]))
+        .join('  ')
+        .trimEnd()
+    )
     .join('\n')
 }
 
@@ -331,14 +286,20 @@ const pendingOf = (table: string, pins: Pin[]) => {
  * where `results` is given.
  */
 const tableOf = (lifts: Lift[], results?: Map<Lift, string[]>) => {
-  const trial = (lift: Lift, failures = results?.get(lift) ?? []) => lift.held
-    ? 'held'
-    : failures.length ? `fails ${failures.join(', ')}` : 'passes'
+  const trial = (lift: Lift, failures = results?.get(lift) ?? []) =>
+    lift.held ? 'held' : failures.length ? `fails ${failures.join(', ')}` : 'passes'
   return gridOf([
-    ['SOURCE', 'PIN', 'CURRENT', 'NEWEST', 'HOLD', ...results ? ['TRIAL'] : []],
-    ...lifts.flatMap(lift => lift.pins.map(pin => [
-      pin.source, pin.name, pin.current, pin.newest, lift.hold ?? '', ...results ? [trial(lift)] : []
-    ]))
+    ['SOURCE', 'PIN', 'CURRENT', 'NEWEST', 'HOLD', ...(results ? ['TRIAL'] : [])],
+    ...lifts.flatMap(lift =>
+      lift.pins.map(pin => [
+        pin.source,
+        pin.name,
+        pin.current,
+        pin.newest,
+        lift.hold ?? '',
+        ...(results ? [trial(lift)] : [])
+      ])
+    )
   ])
 }
 
@@ -349,20 +310,19 @@ const tableOf = (lifts: Lift[], results?: Map<Lift, string[]>) => {
  */
 const released = (name: string, versions: string[][]): Released => {
   const cleared = (published: string) => new Date(Date.parse(published) + WINDOW * 1000)
-  const sorted  = versions
-    .toSorted(([one], [other]) => semver.order(one, other))
-  const open    = sorted.filter(([, published]) => cleared(published) <= new Date())
-  const newest  = open.at(-1)?.[0]
+  const sorted = versions.toSorted(([one], [other]) => semver.order(one, other))
+  const open = sorted.filter(([, published]) => cleared(published) <= new Date())
+  const newest = open.at(-1)?.[0]
   if (newest === undefined) throw new Error(`${name} has no release older than the window`)
   return {
     newest,
-    waiting: sorted.filter(([version]) => semver.order(version, newest) > 0)
+    waiting: sorted
+      .filter(([version]) => semver.order(version, newest) > 0)
       .map(([version, published]) => ({ clears: cleared(published).toISOString(), version }))
   }
 }
 
-const tomlOf = async <T>(root: string, path: string) =>
-  TOML.parse(await Bun.file(join(root, path)).text()) as T
+const tomlOf = async <T>(root: string, path: string) => TOML.parse(await Bun.file(join(root, path)).text()) as T
 
 /**
  * Lists each tracked file in the tree at `root` that differs from its last
@@ -370,12 +330,14 @@ const tomlOf = async <T>(root: string, path: string) =>
  */
 const uncommitted = async (root: string, run: Run) => {
   const command = ['git', 'status', '--porcelain', '--untracked-files=no', '--', '.', `:!${HOLDS}`]
-  const status  = await must(command, root, run)
-  return status.split('\n').filter(Boolean).map(line => line.slice(3))
+  const status = await must(command, root, run)
+  return status
+    .split('\n')
+    .filter(Boolean)
+    .map(line => line.slice(3))
 }
 
-const versionOf = (requirement: Requirement) =>
-  typeof requirement === 'string' ? requirement : requirement.version
+const versionOf = (requirement: Requirement) => (typeof requirement === 'string' ? requirement : requirement.version)
 
 /**
  * Runs the task for `args`, recording the hold `--hold <pin> <reason>` names,
@@ -385,28 +347,38 @@ const versionOf = (requirement: Requirement) =>
  * its last commit.
  */
 export const lift = async (
-  args       : string[],
-  root       : string,
-  registries : Registries = new LiveRegistries(root),
-  run        : Run        = shell
+  args: string[],
+  root: string,
+  registries: Registries = new LiveRegistries(root),
+  run: Run = shell
 ): Promise<string> => {
   const { positionals, values } = parseArgs({
-    allowPositionals : true,
-    args             : args,
-    options          : { hold: { type: 'string' }, try: { type: 'boolean' }, write: { type: 'boolean' } }
+    allowPositionals: true,
+    args: args,
+    options: { hold: { type: 'string' }, try: { type: 'boolean' }, write: { type: 'boolean' } }
   })
-  const trying  = values.try || values.write
+  const trying = values.try || values.write
+  const revision = trying ? (await must(['git', 'rev-parse', 'HEAD'], root, run)).trim() : undefined
   const changed = trying ? await uncommitted(root, run) : []
   if (changed.length) {
     throw new Error(`--try and --write lift the last commit, refusing a change to ${changed.join(', ')}`)
   }
-  const read  = await Pins.read(root, registries)
-  const pins  = values.hold === undefined ? read : await read.hold(root, values.hold, positionals.join(' '))
+  const read = await Pins.read(root, registries)
+  const pins = values.hold === undefined ? read : read.hold(values.hold, positionals.join(' '))
   const lifts = pins.lifts
   const tried = lifts.filter(lift => !lift.held)
-  if (!trying || !tried.length) return pendingOf(tableOf(lifts), pins.pins)
-  await using scratch = await mkdtempDisposable(join(tmpdir(), 'upstairs-lift-'))
-  return pendingOf(tableOf(lifts, await new Bench(root, scratch.path, run).results(tried, values.write)), pins.pins)
+  let results
+  if (trying && tried.length) {
+    await using scratch = await mkdtempDisposable(join(tmpdir(), 'upstairs-lift-'))
+    const bench = new Bench(root, scratch.path, run, revision, read.holds)
+    results = await bench.results(tried, values.write)
+  }
+  // A rejected patch must leave even a hold requested with --write untouched.
+  if (values.hold !== undefined) {
+    if (!isDeepStrictEqual(read.holds, await holdsOf(root))) throw new Error('The holds changed during the trial')
+    await Bun.write(join(root, HOLDS), TOML.stringify(pins.holds))
+  }
+  return pendingOf(tableOf(lifts, results), pins.pins)
 }
 
 /**
@@ -414,8 +386,15 @@ export const lift = async (
  * argument.
  */
 export const shell: Run = async (command, cwd, env) => {
-  const result = await $`${command}`.cwd(cwd).env(env ?? process.env).nothrow().quiet()
-  return { exitCode: result.exitCode, output: `${result.stdout}${result.stderr}` }
+  const result = await $`${command}`
+    .cwd(cwd)
+    .env(env ?? process.env)
+    .nothrow()
+    .quiet()
+  return {
+    exitCode: result.exitCode,
+    output: result.exitCode ? `${result.stdout}${result.stderr}` : result.stdout.toString()
+  }
 }
 
 /**
@@ -424,7 +403,13 @@ export const shell: Run = async (command, cwd, env) => {
  * there, with every tool mise and rustup install landing in that folder.
  */
 export class Bench {
-  constructor(readonly root: string, readonly scratch: string, readonly run: Run = shell) {}
+  constructor(
+    readonly root: string,
+    readonly scratch: string,
+    readonly run: Run = shell,
+    readonly revision = 'HEAD',
+    readonly holds: Record<string, string> = {}
+  ) {}
 
   /**
    * The environment each command of a trial runs under, which drops every
@@ -432,18 +417,19 @@ export class Bench {
    * at folders under `scratch`.
    */
   get env(): Record<string, string> {
-    const kept = Object.entries(process.env)
-      .filter((entry): entry is [string, string] => entry[1] !== undefined && !/^_*MISE_/.test(entry[0]))
+    const kept = Object.entries(process.env).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined && !/^_*MISE_/.test(entry[0])
+    )
     const home = (name: string) => join(this.scratch, 'homes', name)
     return {
       ...Object.fromEntries(kept),
-      CARGO_HOME                : home('cargo'),
-      MISE_CACHE_DIR            : home('mise-cache'),
-      MISE_CONFIG_DIR           : home('mise-config'),
-      MISE_DATA_DIR             : home('mise-data'),
-      MISE_STATE_DIR            : home('mise-state'),
-      MISE_TRUSTED_CONFIG_PATHS : this.scratch,
-      RUSTUP_HOME               : home('rustup')
+      CARGO_HOME: home('cargo'),
+      MISE_CACHE_DIR: home('mise-cache'),
+      MISE_CONFIG_DIR: home('mise-config'),
+      MISE_DATA_DIR: home('mise-data'),
+      MISE_STATE_DIR: home('mise-state'),
+      MISE_TRUSTED_CONFIG_PATHS: this.scratch,
+      RUSTUP_HOME: home('rustup')
     }
   }
 
@@ -461,58 +447,84 @@ export class Bench {
     const passing = lifts.filter(lift => !results.get(lift)?.length)
     if (write && passing.length) {
       const failures = await this.trial(passing, true)
-      passing.forEach(lift => results.set(lift, failures.map(name => `${name} together`)))
+      passing.forEach(lift =>
+        results.set(
+          lift,
+          failures.map(name => `${name} together`)
+        )
+      )
     }
     return results
   }
 
   /**
    * Writes `lifts` into a fresh copy of the tree's last commit and runs each
-   * step and check there, returning the name of each that fails and copying
-   * the changed files into `root` under `write` where none does.
+   * step and check there. Only the exact patch that passed the checks may
+   * land in `root` under `write`.
    */
   async trial(lifts: Lift[], write = false): Promise<string[]> {
     const tree = await mkdtemp(join(this.scratch, 'tree-'))
-    await must(['git', 'worktree', 'add', '--detach', tree, 'HEAD'], this.root, this.run)
+    await must(['git', 'worktree', 'add', '--detach', tree, this.revision], this.root, this.run)
     try {
       const catalog = Bun.file(join(this.root, catalogFile))
       if (await catalog.exists()) await Bun.write(join(tree, catalogFile), catalog)
       for (const pin of lifts.flatMap(lift => lift.pins)) {
         try {
-          await pin.writeInto(tree, this.run, this.env)
+          await pin.writeInto(tree)
         } catch (error) {
           console.error(`${(error as Error).message}\nin ${tree}`)
           return [`write ${pin.name}`]
         }
       }
-      const failures = await this.failures(tree)
-      if (write && !failures.length) await this.copyChanges(tree)
+      const edited = await this.diff(tree)
+      for (const step of PREPARE) {
+        if (await this.fails(step, tree)) return [step.slice(1).join(' ')]
+      }
+      const patch = await this.diff(tree, true)
+      const failures = []
+      for (const check of CHECKS) {
+        if (await this.fails(['mise', 'run', check], tree)) failures.push(check)
+      }
+      if (write && !failures.length) {
+        if (edited !== (await this.diff(tree)) || patch !== (await this.diff(tree, true))) {
+          throw new Error('The trial changed files outside its requested lifts or after verification')
+        }
+        await this.apply(tree, patch)
+      }
       return failures
     } finally {
       await must(['git', 'worktree', 'remove', '--force', tree], this.root, this.run)
     }
   }
 
-  private async copyChanges(tree: string) {
-    const changed = await must(['git', 'diff', '--name-only'], tree, this.run)
-    for (const path of changed.split('\n').filter(Boolean)) {
-      await Bun.write(join(this.root, path), Bun.file(join(tree, path)))
-    }
+  private diff(tree: string, locks = false) {
+    const exclude = locks ? [] : [':!.mise/mise.lock', ':!bun.lock', ':!rust/Cargo.lock']
+    return must(
+      ['git', 'diff', '--binary', '--no-ext-diff', '--no-textconv', 'HEAD', '--', '.', ...exclude],
+      tree,
+      this.run
+    )
   }
 
-  /**
-   * Runs the steps resolving every lockfile, stopping at the first that fails,
-   * then every check, returning the name of each that fails.
-   */
-  private async failures(tree: string): Promise<string[]> {
-    for (const step of PREPARE) {
-      if (await this.fails(step, tree)) return [step.slice(1).join(' ')]
+  private async apply(tree: string, patch: string) {
+    if (/^(?:old mode|deleted file mode|new file mode) /m.test(patch)) {
+      throw new Error('The trial changed file modes or added or removed files')
     }
-    const failing = []
-    for (const check of CHECKS) {
-      if (await this.fails(['mise', 'run', check], tree)) failing.push(check)
+    const path = join(this.scratch, 'verified.patch')
+    await Bun.write(path, patch)
+    const args = ['git', 'apply', '--whitespace=error']
+    await must([...args, '--check', path], this.root, this.run)
+    // A non-overlapping edit, staged change or checkout during the trial can
+    // pass git apply --check but would publish a tree we never tested.
+    const head = ['git', 'rev-parse', 'HEAD']
+    if (
+      (await must(head, tree, this.run)) !== (await must(head, this.root, this.run)) ||
+      (await uncommitted(this.root, this.run)).length ||
+      !isDeepStrictEqual(this.holds, await holdsOf(this.root))
+    ) {
+      throw new Error('The checkout changed during the trial')
     }
-    return failing
+    await must([...args, path], this.root, this.run)
   }
 
   /**
@@ -535,30 +547,43 @@ export class Bench {
  * the reason a hold keeps them in place.
  */
 class Lift {
-  constructor(readonly pins: Pin[], readonly hold?: string) {}
+  constructor(
+    readonly pins: Pin[],
+    readonly hold?: string
+  ) {}
 
   get held(): boolean {
     return this.hold !== undefined
   }
 }
 
-/**
- * Reads the newest releases from `mise outdated`, `bun outdated`, and
- * `pinact`, each as it reports them, and from crates.io's sparse index and
- * npm's registry for the crates and the packages those leave out.
- */
+/** Registry and GitHub API readers used outside the tests. */
 export class LiveRegistries implements Registries {
-  constructor(readonly root: string, readonly run: Run = shell) {}
+  constructor(
+    readonly root: string,
+    readonly run: Run = shell
+  ) {}
 
-  /**
-   * The newest release inside the window of each action pinact would move,
-   * keyed by its repository, read from the changed lines of its diff, which
-   * pinact exits 1 on.
-   */
-  async actions() {
-    const { exitCode, output } = await this.run([...PINACT, '--diff'], this.root)
-    if (exitCode && !/^\+/m.test(output)) throw new Error(`pinact run failed with ${output.trim()}`)
-    return new Map(Array.from(output.matchAll(CHANGED), ([, name, tag]) => [name, tag]))
+  async action(name: string, current: string): Promise<ActionRelease | undefined> {
+    const api = async (path: string) =>
+      JSON.parse(await must(['gh', 'api', `repos/${name}/${path}`], this.root, this.run))
+    const releases: GitHubRelease[] = await api('releases?per_page=100')
+    const release = releases
+      .filter(
+        row =>
+          !row.draft &&
+          !row.prerelease &&
+          /^v?\d+\.\d+\.\d+$/.test(row.tag_name) &&
+          Date.parse(row.published_at) + WINDOW * 1000 <= Date.now()
+      )
+      .sort((a, b) => semver.order(b.tag_name, a.tag_name))[0]
+    if (!release || (/^v?\d+\.\d+\.\d+$/.test(current) && semver.order(release.tag_name, current) <= 0)) {
+      return
+    }
+    const tag = release.tag_name
+    const { sha } = await api(`commits/${tag}`)
+    if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error(`Invalid commit for ${name}@${tag}`)
+    return { tag, sha }
   }
 
   /**
@@ -568,49 +593,45 @@ export class LiveRegistries implements Registries {
    * https://doc.rust-lang.org/cargo/reference/registry-index.html#index-files.
    */
   async crate(name: string) {
-    const lower    = name.toLowerCase()
-    const prefix   = lower.length < 3 ? `${lower.length}` : lower.length === 3
-      ? `3/${lower[0]}`
-      : `${lower.slice(0, 2)}/${lower.slice(2, 4)}`
-    const text     = await fetched(`https://index.crates.io/${prefix}/${lower}`)
-    const releases = text.split('\n').filter(Boolean).map(line => JSON.parse(line) as CrateRelease)
-    const stable   = releases.filter(release => !release.yanked && !release.vers.includes('-'))
+    const lower = name.toLowerCase()
+    const prefix =
+      lower.length < 3
+        ? `${lower.length}`
+        : lower.length === 3
+          ? `3/${lower[0]}`
+          : `${lower.slice(0, 2)}/${lower.slice(2, 4)}`
+    const text = await fetched(`https://index.crates.io/${prefix}/${lower}`)
+    const releases = text
+      .split('\n')
+      .filter(Boolean)
+      .map(line => JSON.parse(line) as CrateRelease)
+    const stable = releases.filter(release => !release.yanked && !release.vers.includes('-'))
     if (!stable.length) throw new Error(`${name} has no stable release`)
-    return released(name, stable.map(release => [release.vers, release.pubtime]))
+    return released(
+      name,
+      stable.map(release => [release.vers, release.pubtime])
+    )
   }
 
   /**
    * The package's release at least `WINDOW` old that stands highest at or
    * below its `latest` dist-tag, or for a prerelease pin the highest version
    * any dist-tag names, with each later one the window holds back, reading
-   * the full document only where a tag stands past `current`. `bun update`
-   * moves no package under `overrides`, and `bun outdated` reads no held-back
-   * release, so each comes from here.
+   * the full document only where a tag stands past `current`.
    */
   async pack(name: string, current: string) {
-    const tags    = JSON.parse(await fetched(`https://registry.npmjs.org/-/package/${name}/dist-tags`))
+    const tags = JSON.parse(await fetched(`https://registry.npmjs.org/-/package/${name}/dist-tags`))
     const highest = Object.values<string>(tags).toSorted(semver.order).at(-1)
-    const target  = current.includes('-') && highest ? highest : tags.latest
+    const target = current.includes('-') && highest ? highest : tags.latest
     if (semver.order(target, current) <= 0) return { newest: target, waiting: [] }
     const { time, versions } = JSON.parse(await fetched(`https://registry.npmjs.org/${name}`))
-    return released(name, Object.entries<string>(time).filter(([version]) =>
-      version in versions && semver.order(version, target) <= 0 && (current.includes('-') || !version.includes('-'))))
-  }
-
-  /**
-   * Each package `bun outdated` lists, with the newest release in its last
-   * column and whether that column marks a later release the window holds
-   * back, read from the table it prints.
-   */
-  async packs() {
-    const rows = (await must(['bun', 'outdated'], this.root, this.run)).split('\n')
-      .filter(line => line.startsWith('|') && !/^[|-]+$/.test(line))
-      .map(line => line.split('|').slice(1, -1).map(cell => cell.trim()))
-      .filter(([name]) => name !== 'Package')
-    return new Map(rows.map(([name, , , latest]) => [
-      name.replace(/ \((?:dev|optional|peer)\)$/, ''),
-      { held: latest.endsWith('*'), newest: latest.replace(/ \*$/, '') }
-    ]))
+    return released(
+      name,
+      Object.entries<string>(time).filter(
+        ([version]) =>
+          version in versions && semver.order(version, target) <= 0 && (current.includes('-') || !version.includes('-'))
+      )
+    )
   }
 
   /**
@@ -620,27 +641,26 @@ export class LiveRegistries implements Registries {
    * it, which is the request again where it has none.
    */
   async tools() {
-    const outdated: Record<string, { bump: string | null, requested: string }> =
-      JSON.parse(await must(['mise', 'outdated', '--bump', '--no-global', '--json'], this.root, this.run))
-    return new Map(Object.entries(outdated).map(([name, { bump, requested }]) =>
-      [name, { current: requested, newest: bump ?? requested }]))
+    const outdated: Record<string, { bump: string | null; requested: string }> = JSON.parse(
+      await must(['mise', 'outdated', '--bump', '--no-global', '--json'], this.root, this.run)
+    )
+    return new Map(
+      Object.entries(outdated).map(([name, { bump, requested }]) => [
+        name,
+        { current: requested, newest: bump ?? requested }
+      ])
+    )
   }
 }
 
-/**
- * One pin a source declares, with the version it stands at and the newest
- * release of what it pins, where an action's versions are the tags its
- * comments and pinact name, and whether a set it links to holds it below that
- * release.
- */
 class Pin {
   constructor(
-    readonly source   : Source,
-    readonly name     : string,
-    readonly current  : string,
-    readonly newest   : string,
-    readonly waiting  : Waiting[] = [],
-    readonly lowered  = false
+    readonly source: Source,
+    readonly name: string,
+    readonly current: string,
+    readonly newest: string,
+    readonly waiting: Waiting[] = [],
+    readonly sha?: string
   ) {}
 
   /**
@@ -649,9 +669,7 @@ class Pin {
    * other source.
    */
   get behind(): boolean {
-    return this.source === 'actions'
-      ? this.newest !== this.current
-      : semver.order(this.newest, this.current) > 0
+    return this.source === 'actions' ? this.newest !== this.current : semver.order(this.newest, this.current) > 0
   }
 
   /**
@@ -659,15 +677,44 @@ class Pin {
    * below the release its own tool reports.
    */
   at(version: string): Pin {
-    return new Pin(this.source, this.name, this.current, version, this.waiting, version !== this.newest)
+    return new Pin(this.source, this.name, this.current, version, this.waiting, this.sha)
   }
 
-  /**
-   * Writes the pin's newest release into the tree at `tree` through the tool
-   * that owns it, which resolves its own lockfile, under `env`.
-   */
-  async writeInto(tree: string, run: Run, env: Record<string, string>) {
-    if (this.behind) await EDITS[this.source](tree, this, run, env)
+  /** Write precisely the release we inspected, without resolving "latest" again. */
+  async writeInto(tree: string) {
+    const { name, current, newest, sha } = this
+    switch (this.source) {
+      case 'actions': {
+        if (!sha) throw new Error(`No commit for ${name}`)
+        for (const path of await pathsOf(tree, MANIFESTS.actions)) {
+          const text = await Bun.file(path).text()
+          const next = text.replace(USES, (line, repo) =>
+            repo === name ? `${line.split('@')[0]}@${sha} # ${newest}` : line
+          )
+          if (next !== text) await Bun.write(path, next)
+        }
+        break
+      }
+      case 'bun': {
+        const path = join(tree, MANIFESTS.bun)
+        const manifest = await Bun.file(path).json()
+        for (const key of PACKAGE_KEYS) {
+          if (manifest[key]?.[name] === current) manifest[key][name] = newest
+        }
+        await Bun.write(path, `${JSON.stringify(manifest, null, 2)}\n`)
+        break
+      }
+      case 'cargo':
+        return editLine(join(tree, MANIFESTS.cargo), name, `=${current}`, `=${newest}`)
+      case 'mise': {
+        await editLine(join(tree, MANIFESTS.mise), name, current, newest)
+        if (name === 'hk') {
+          const path = join(tree, 'hk.pkl')
+          const text = await Bun.file(path).text()
+          await Bun.write(path, text.replace(`v${current}/hk@${current}`, `v${newest}/hk@${newest}`))
+        }
+      }
+    }
   }
 }
 
@@ -676,9 +723,9 @@ class Pin {
  */
 class Pins {
   constructor(
-    readonly pins  : Pin[],
-    readonly holds : Record<string, string>,
-    readonly links : string[][] = LINKS
+    readonly pins: Pin[],
+    readonly holds: Record<string, string>,
+    readonly links: string[][] = LINKS
   ) {}
 
   /**
@@ -687,8 +734,8 @@ class Pins {
    */
   static async read(root: string, registries: Registries): Promise<Pins> {
     const pins = await Promise.all(Object.values(READERS).map(read => read(root, registries)))
-    const all  = pins.flat()
-    const zag  = all.filter(pin => pin.source === 'bun' && pin.name.startsWith('@zag-js/'))
+    const all = pins.flat()
+    const zag = all.filter(pin => pin.source === 'bun' && pin.name.startsWith('@zag-js/'))
     return new Pins(all, await holdsOf(root), [...LINKS, zag.map(pin => pin.name)])
   }
 
@@ -699,30 +746,28 @@ class Pins {
    */
   get lifts(): Lift[] {
     const linked = (pin: Pin) => this.links.find(names => names.includes(pin.name)) ?? [pin.name]
-    const seen   = new Set<string>()
+    const seen = new Set<string>()
     return this.pins
       .toSorted((one, other) => `${one.source} ${one.name}`.localeCompare(`${other.source} ${other.name}`))
       .flatMap(pin => {
         if (seen.has(pin.name)) return []
-        const names   = linked(pin)
+        const names = linked(pin)
         const members = this.pins.filter(other => names.includes(other.name))
         members.forEach(member => seen.add(member.name))
         const version = members.map(member => member.newest).toSorted(semver.order)[0]
-        const moved   = members.map(member => member.at(version)).filter(member => member.behind)
+        const moved = members.map(member => member.at(version)).filter(member => member.behind)
         if (!moved.length) return []
         return [new Lift(moved, members.map(member => this.holds[member.name]).find(Boolean))]
       })
   }
 
   /**
-   * Records `reason` as the hold on the pin named `name` in the tree at `root`,
-   * replacing any earlier reason, and returns these pins with that hold.
+   * Returns these pins with the requested hold, replacing any earlier reason.
    */
-  async hold(root: string, name: string, reason: string): Promise<Pins> {
+  hold(name: string, reason: string): Pins {
     if (!reason) throw new Error(`--hold ${name} takes a reason after the pin`)
     if (!this.pins.some(pin => pin.name === name)) throw new Error(`--hold ${name} names no pin`)
     const holds = { ...this.holds, [name]: reason }
-    await Bun.write(join(root, HOLDS), TOML.stringify(holds))
     return new Pins(this.pins, holds, this.links)
   }
 }

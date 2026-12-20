@@ -1,4 +1,4 @@
-import { disableAutoUnmount }                 from '@vue/test-utils'
+import { disableAutoUnmount } from '@vue/test-utils'
 import { afterAll, afterEach, beforeAll, vi } from 'vitest'
 
 /**
@@ -13,8 +13,8 @@ const opening = { address: '', body: [] as Node[], head: [] as Node[] }
 beforeAll(() => {
   if (typeof document === 'undefined') return
   opening.address = location.href
-  opening.body    = [...document.body.childNodes]
-  opening.head    = [...document.head.childNodes]
+  opening.body = [...document.body.childNodes]
+  opening.head = [...document.head.childNodes]
 })
 
 afterAll(() => {

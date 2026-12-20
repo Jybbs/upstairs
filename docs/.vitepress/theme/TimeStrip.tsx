@@ -1,23 +1,23 @@
 import { useElementSize, useEventListener, useRafFn, useResizeObserver } from '@vueuse/core'
-import * as slider                                     from '@zag-js/slider'
-import { mergeProps, normalizeProps, useMachine }      from '@zag-js/vue'
-import { computed, defineComponent, ref, useId }       from 'vue'
+import * as slider from '@zag-js/slider'
+import { mergeProps, normalizeProps, useMachine } from '@zag-js/vue'
+import { computed, defineComponent, ref, useId } from 'vue'
 
-import { boundOf }                  from '../lib/orbit/compass.ts'
-import type { Pass }                from '../lib/orbit/scan.ts'
-import { columnsOf, pickAt }        from '../lib/site/columns.ts'
-import { turnOf }                   from '../lib/site/drag.ts'
-import type { IconName }            from '../lib/site/icons.ts'
-import { clamp }                    from '../lib/site/motion.ts'
-import { kindColor }                from '../lib/site/palette.ts'
-import { usePhone }                 from '../lib/site/phone.ts'
-import { ridgeOf }                  from '../lib/site/ridges.ts'
-import { CLOCK }                    from '../lib/state/clock.ts'
-import { minuteFormat, sky }        from '../lib/state/sky.ts'
-import Credit                       from './Credit.tsx'
-import Icon                         from './Icon.tsx'
-import Ridge                        from './Ridge.tsx'
-import RidgeTip                     from './RidgeTip.tsx'
+import { boundOf } from '../lib/orbit/compass.ts'
+import type { Pass } from '../lib/orbit/scan.ts'
+import { columnsOf, pickAt } from '../lib/site/columns.ts'
+import { turnOf } from '../lib/site/drag.ts'
+import type { IconName } from '../lib/site/icons.ts'
+import { clamp } from '../lib/site/motion.ts'
+import { kindColor } from '../lib/site/palette.ts'
+import { usePhone } from '../lib/site/phone.ts'
+import { ridgeOf } from '../lib/site/ridges.ts'
+import { CLOCK } from '../lib/state/clock.ts'
+import { minuteFormat, sky } from '../lib/state/sky.ts'
+import Credit from './Credit.tsx'
+import Icon from './Icon.tsx'
+import Ridge from './Ridge.tsx'
+import RidgeTip from './RidgeTip.tsx'
 
 /**
  * A label's width per character in ems, JetBrains Mono's advance of 0.6 beside
@@ -47,7 +47,12 @@ const EVERY = [1, 2, 3, 6] as const
  * The seconds each key moves the time by, a minute to an arrow and ten to a
  * Page key.
  */
-const nudges = new Map([['ArrowLeft', -60], ['ArrowRight', 60], ['PageDown', -600], ['PageUp', 600]])
+const nudges = new Map([
+  ['ArrowLeft', -60],
+  ['ArrowRight', 60],
+  ['PageDown', -600],
+  ['PageUp', 600]
+])
 
 /**
  * Draws the hour as a ridgeline on a slider over the window's seconds,
@@ -55,17 +60,17 @@ const nudges = new Map([['ArrowLeft', -60], ['ArrowRight', 60], ['PageDown', -60
  */
 export default defineComponent(
   () => {
-    const cursor    = ref<SVGGElement>()
-    const nowLabel  = ref<SVGTextElement>()
-    const root      = ref<HTMLElement>()
-    const strip     = ref<SVGSVGElement>()
-    const phone     = usePhone()
+    const cursor = ref<SVGGElement>()
+    const nowLabel = ref<SVGTextElement>()
+    const root = ref<HTMLElement>()
+    const strip = ref<SVGSVGElement>()
+    const phone = usePhone()
     const { width } = useElementSize(strip, { height: 0, width: 800 })
     /**
      * What the round button does next: run the fast-forward from the present,
      * return to the present, or under reduced motion move the held frame on.
      */
-    const turning = computed((): { label: string, mark: IconName | 'step' } => {
+    const turning = computed((): { label: string; mark: IconName | 'step' } => {
       if (sky.reduced) {
         return { label: `Draw the sky ${minuteFormat.format(CLOCK.ahead / 60)} on`, mark: 'step' }
       }
@@ -78,15 +83,15 @@ export default defineComponent(
      * label in, read again each time the box of `Now` changes size.
      */
     const rootSize = () => Number.parseFloat(getComputedStyle(document.documentElement).fontSize)
-    const rem      = ref(rootSize())
-    const size     = computed(() => (phone.value ? LABEL.phone : LABEL.wide) * rem.value)
+    const rem = ref(rootSize())
+    const size = computed(() => (phone.value ? LABEL.phone : LABEL.wide) * rem.value)
     const clocks = computed(() =>
-      Array.from({ length: TICKS + 1 }, (_, index) => sky.clockOf(index * sky.span / TICKS)))
+      Array.from({ length: TICKS + 1 }, (_, index) => sky.clockOf((index * sky.span) / TICKS))
+    )
     /**
      * The width in pixels of the widest tick label.
      */
-    const label = computed(() =>
-      Math.max(...clocks.value.map(clock => clock.length)) * LABEL.advance * size.value)
+    const label = computed(() => Math.max(...clocks.value.map(clock => clock.length)) * LABEL.advance * size.value)
     /**
      * The inset either side, wide enough that the labels at either end center
      * on their ticks inside the strip.
@@ -97,27 +102,34 @@ export default defineComponent(
      * The climb of each pass that rises or sets in the window, in the order the
      * passes peak.
      */
-    const climbs = computed(() => sky.rows.value.list
-      .filter(pass => boundOf(pass) !== 'holding' && !(pass.earlier && pass.later))
-      .map(pass => ({ climb: sky.climbOf(pass), pass })))
+    const climbs = computed(() =>
+      sky.rows.value.list
+        .filter(pass => boundOf(pass) !== 'holding' && !(pass.earlier && pass.later))
+        .map(pass => ({ climb: sky.climbOf(pass), pass }))
+    )
     /**
      * Each climb drawn as a ridge across the strip's width, with its outline,
      * its crest seen and unseen, and its peak.
      */
-    const ridges = computed(() => climbs.value.map(({ climb, pass }) => ({
-      pass  : pass,
-      ridge : ridgeOf(climb, pass, xOf, yOf)
-    })))
+    const ridges = computed(() =>
+      climbs.value.map(({ climb, pass }) => ({
+        pass: pass,
+        ridge: ridgeOf(climb, pass, xOf, yOf)
+      }))
+    )
     /**
      * The ridges from the highest to the lowest, so a lower ridge stands in
      * front of a higher one, with the ridge a pointer, a finger, or a key holds
      * raised above them all and the ridges the readout and the map show drawn
      * heavier.
      */
-    const stacked = computed(() => ridges.value
-      .map(ridge => ({ ...ridge, heavy: ridge.pass === sky.shown.value || ridge.pass === sky.focus.value }))
-      .toSorted((a, b) =>
-        Number(a.pass === sky.held.value) - Number(b.pass === sky.held.value) || b.pass.peak - a.pass.peak))
+    const stacked = computed(() =>
+      ridges.value
+        .map(ridge => ({ ...ridge, heavy: ridge.pass === sky.shown.value || ridge.pass === sky.focus.value }))
+        .toSorted(
+          (a, b) => Number(a.pass === sky.held.value) - Number(b.pass === sky.held.value) || b.pass.peak - a.pass.peak
+        )
+    )
     const ridgeFor = (wanted: Pass | null) => ridges.value.find(({ pass }) => pass === wanted) ?? null
     /**
      * The ridge the map follows, whether its row or its ridge chose it.
@@ -132,9 +144,9 @@ export default defineComponent(
      * ticks that each label clears the next by `LABEL.gap`.
      */
     const ticks = computed(() => {
-      const every = EVERY.find(each => each * inner.value / TICKS >= label.value + LABEL.gap) ?? TICKS
+      const every = EVERY.find(each => (each * inner.value) / TICKS >= label.value + LABEL.gap) ?? TICKS
       return clocks.value.map((clock, index) => {
-        const seconds = index * sky.span / TICKS
+        const seconds = (index * sky.span) / TICKS
         return { clock: index % every === 0 ? clock : '', seconds: seconds, x: xOf(seconds) }
       })
     })
@@ -149,18 +161,20 @@ export default defineComponent(
       if (rem.value <= 16) {
         return { end: STRIP.ground + 7, lean: 0, now: now, row: STRIP.height - 18, ticks: ticks.value }
       }
-      const first = ticks.value[0], last = ticks.value[TICKS]
-      const low   = Math.ceil(first.x + apart(first.clock))
-      const high  = Math.floor(last.x - apart(last.clock))
-      const lean  = low > high ? 0 : clamp(now, low, high) - now
+      const first = ticks.value[0],
+        last = ticks.value[TICKS]
+      const low = Math.ceil(first.x + apart(first.clock))
+      const high = Math.floor(last.x - apart(last.clock))
+      const lean = low > high ? 0 : clamp(now, low, high) - now
       const shift = Math.abs(lean) > across('Now') / 2 - NOW.under ? 0 : lean
       return {
-        end   : Math.max(STRIP.height - 5 - LABEL.cap * size.value * (1 + NOW.over), STRIP.ground + 7),
-        lean  : shift,
-        now   : now,
-        row   : STRIP.height - 5,
-        ticks : ticks.value.map(tick =>
-          Math.abs(tick.x - now - shift) < apart(tick.clock) ? { ...tick, clock: '' } : tick)
+        end: Math.max(STRIP.height - 5 - LABEL.cap * size.value * (1 + NOW.over), STRIP.ground + 7),
+        lean: shift,
+        now: now,
+        row: STRIP.height - 5,
+        ticks: ticks.value.map(tick =>
+          Math.abs(tick.x - now - shift) < apart(tick.clock) ? { ...tick, clock: '' } : tick
+        )
       }
     })
     /**
@@ -168,13 +182,17 @@ export default defineComponent(
      * from.
      */
     const columns = computed(() =>
-      columnsOf(ridges.value.map(({ pass, ridge }) => ({ item: pass, x: ridge.peak[0] })), width.value))
+      columnsOf(
+        ridges.value.map(({ pass, ridge }) => ({ item: pass, x: ridge.peak[0] })),
+        width.value
+      )
+    )
 
     /**
      * Where a press on a phone's strip went down, and whether it has turned
      * into a drag across the strip or up and down it.
      */
-    let down: { drag: 'across' | 'along' | null, x: number, y: number } | null = null
+    let down: { drag: 'across' | 'along' | null; x: number; y: number } | null = null
 
     /**
      * Raises the ridge `by` places later or earlier than the one raised, or
@@ -183,10 +201,14 @@ export default defineComponent(
      */
     const browse = (by: 1 | -1) => {
       const passes = ridges.value.map(({ pass }) => pass)
-      const index  = passes.findIndex(pass => pass === sky.held.value)
-      const at     = sky.at.value
-      const next   = index >= 0 ? passes[index + by]
-        : by > 0 ? passes.find(pass => pass.peakAt >= at) : passes.findLast(pass => pass.peakAt < at)
+      const index = passes.findIndex(pass => pass === sky.held.value)
+      const at = sky.at.value
+      const next =
+        index >= 0
+          ? passes[index + by]
+          : by > 0
+            ? passes.find(pass => pass.peakAt >= at)
+            : passes.findLast(pass => pass.peakAt < at)
       if (next) sky.held.value = next
     }
 
@@ -205,7 +227,7 @@ export default defineComponent(
      * focus leaves the strip.
      */
     const leave = () => {
-      down           = null
+      down = null
       sky.held.value = null
     }
 
@@ -242,7 +264,7 @@ export default defineComponent(
     const press = (event: PointerEvent) => {
       strip.value!.setPointerCapture(event.pointerId)
       if (!phone.value) return sky.seek(secondsAt(event.clientX))
-      down           = { drag: null, x: event.clientX, y: event.clientY }
+      down = { drag: null, x: event.clientX, y: event.clientY }
       sky.held.value = pickAt(columns.value, xAt(event.clientX), sky.pinned.value)
     }
 
@@ -267,7 +289,9 @@ export default defineComponent(
     }
 
     useEventListener(root, 'pointerdown', shade, { capture: true })
-    useResizeObserver(nowLabel, () => { rem.value = rootSize() })
+    useResizeObserver(nowLabel, () => {
+      rem.value = rootSize()
+    })
 
     /**
      * The width in pixels a label of `text` sets, its last letter's spacing
@@ -281,7 +305,7 @@ export default defineComponent(
      */
     const apart = (clock: string) => (across(clock) + across('Now')) / 2 + LABEL.gap
 
-    const secondsAt = (clientX: number) => (xAt(clientX) - inset.value) / inner.value * sky.span
+    const secondsAt = (clientX: number) => ((xAt(clientX) - inset.value) / inner.value) * sky.span
 
     /**
      * Measures how far in pixels a pointer at `clientX` stands from the strip's
@@ -289,31 +313,34 @@ export default defineComponent(
      */
     const xAt = (clientX: number) => clientX - strip.value!.getBoundingClientRect().left
 
-    const xOf = (seconds: number) => inset.value + seconds / sky.span * inner.value
+    const xOf = (seconds: number) => inset.value + (seconds / sky.span) * inner.value
 
-    const yOf = (elevation: number) => STRIP.ground - elevation / 90 * STRIP.overhead
+    const yOf = (elevation: number) => STRIP.ground - (elevation / 90) * STRIP.overhead
 
     /**
      * Runs the strip as a slider over the window's seconds.
      */
-    const id      = useId()
-    const service = useMachine(slider.machine, computed(() => ({
-      id             : id,
-      max            : sky.span,
-      min            : 0,
-      onValueChange  : ({ value }: slider.ValueChangeDetails) => sky.seek(value[0]),
-      thumbAlignment : 'center' as const,
-      value          : [sky.at.value]
-    })))
+    const id = useId()
+    const service = useMachine(
+      slider.machine,
+      computed(() => ({
+        id: id,
+        max: sky.span,
+        min: 0,
+        onValueChange: ({ value }: slider.ValueChangeDetails) => sky.seek(value[0]),
+        thumbAlignment: 'center' as const,
+        value: [sky.at.value]
+      }))
+    )
     const api = computed(() => slider.connect(service, normalizeProps))
 
     useRafFn(() => cursor.value?.setAttribute('transform', `translate(${xOf(sky.seconds)} 0)`))
 
     return () => {
       const {
-        'aria-labelledby' : _labelledby,
-        onPointerdown     : _down,
-        style             : _style,
+        'aria-labelledby': _labelledby,
+        onPointerdown: _down,
+        style: _style,
         ...thumb
       } = api.value.getThumbProps({ index: 0 })
       const mark = turning.value.mark
@@ -328,13 +355,13 @@ export default defineComponent(
               aria-label={turning.value.label}
               onClick={() => sky.turn()}
             >
-              {mark === 'step'
-                ? (
-                  <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-                    <path d="M1.5 1.5v9L7.5 6zM8.75 1.5h2v9h-2z" fill="currentColor" />
-                  </svg>
-                )
-                : <Icon name={mark} />}
+              {mark === 'step' ? (
+                <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                  <path d="M1.5 1.5v9L7.5 6zM8.75 1.5h2v9h-2z" fill="currentColor" />
+                </svg>
+              ) : (
+                <Icon name={mark} />
+              )}
             </button>
             <div class="relative min-w-0 flex-1">
               <svg
@@ -375,11 +402,7 @@ export default defineComponent(
                 ))}
                 {chosen.value && (
                   <g class="pointer-events-none" data-chosen>
-                    <path
-                      d={chosen.value.ridge.outline}
-                      fill={kindColor(chosen.value.pass.kind)}
-                      fill-opacity="0.35"
-                    />
+                    <path d={chosen.value.ridge.outline} fill={kindColor(chosen.value.pass.kind)} fill-opacity="0.35" />
                     <line
                       x1={chosen.value.ridge.ends[0]}
                       x2={chosen.value.ridge.ends[1]}
@@ -416,13 +439,7 @@ export default defineComponent(
                 />
                 {foot.value.ticks.map(tick => (
                   <g key={tick.seconds} class="pointer-events-none">
-                    <line
-                      x1={tick.x}
-                      x2={tick.x}
-                      y1={STRIP.ground - 3}
-                      y2={STRIP.ground + 3}
-                      class="stroke-dim"
-                    />
+                    <line x1={tick.x} x2={tick.x} y1={STRIP.ground - 3} y2={STRIP.ground + 3} class="stroke-dim" />
                     <text x={tick.x} y={STRIP.height - 5} text-anchor="middle" class="caps fill-soft">
                       {tick.clock}
                     </text>
@@ -445,11 +462,7 @@ export default defineComponent(
                   <path d="M-5 2 L5 2 L0 9 Z" class="fill-u" />
                 </g>
               </svg>
-              <RidgeTip
-                pass={raised.value?.pass ?? null}
-                width={width.value}
-                x={raised.value?.ridge.peak[0] ?? 0}
-              />
+              <RidgeTip pass={raised.value?.pass ?? null} width={width.value} x={raised.value?.ridge.peak[0] ?? 0} />
             </div>
             {!phone.value && <Credit />}
           </div>

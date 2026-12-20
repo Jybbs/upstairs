@@ -1,14 +1,14 @@
 import { useEventListener, useMediaQuery, useResizeObserver, useTimeoutFn } from '@vueuse/core'
-import * as tabs                                                           from '@zag-js/tabs'
-import { normalizeProps, useMachine }                                      from '@zag-js/vue'
+import * as tabs from '@zag-js/tabs'
+import { normalizeProps, useMachine } from '@zag-js/vue'
 import { computed, defineComponent, nextTick, onMounted, ref, useId, watch } from 'vue'
 
 import { type Track, pitchOf } from '../lib/map/credit.ts'
-import { GLYPHS }              from '../lib/site/seals.ts'
-import { usePhone }            from '../lib/site/phone.ts'
-import { sky }                 from '../lib/state/sky.ts'
-import Seal                    from './Seal.tsx'
-import Strokes                 from './Strokes.tsx'
+import { GLYPHS } from '../lib/site/seals.ts'
+import { usePhone } from '../lib/site/phone.ts'
+import { sky } from '../lib/state/sky.ts'
+import Seal from './Seal.tsx'
+import Strokes from './Strokes.tsx'
 
 /**
  * The milliseconds a pointer rests on a tab before its group opens.
@@ -37,7 +37,9 @@ const trackOf = (track: Track) => (
   >
     <Seal at={track.at} scale={0.9} source={track.source} strokes={track.glyph} />
     <span class="credit-name credit-caps">{track.name}</span>
-    <span class="credit-said"><span class="credit-key">{lineOf(track.text)}</span></span>
+    <span class="credit-said">
+      <span class="credit-key">{lineOf(track.text)}</span>
+    </span>
     <span class="credit-license credit-caps">{track.source?.license}</span>
   </a>
 )
@@ -53,25 +55,36 @@ const trackOf = (track: Track) => (
  */
 export default defineComponent(
   (_props: object, { emit }) => {
-    const id      = useId()
-    const panel   = ref<HTMLElement>()
-    const ring    = ref<HTMLButtonElement>()
-    const still   = ref(true)
-    const phone   = usePhone()
-    const tablet  = useMediaQuery('(width < 75rem)')
-    const groups  = sky.credit.groups
-    const chosen  = ref(groups.value[0]!.heading)
-    const open    = sky.credit.open
-    const service = useMachine(tabs.machine, computed(() => ({
-      id            : id,
-      loopFocus     : false,
-      onValueChange : ({ value }: tabs.ValueChangeDetails) => { chosen.value = value },
-      orientation   : 'vertical' as const,
-      translations  : { listLabel: 'Credit groups' },
-      value         : chosen.value
-    })))
-    const turns   = computed(() => tabs.connect(service, normalizeProps))
-    const intent  = useTimeoutFn((value: string) => { chosen.value = value }, INTENT, { immediate: false })
+    const id = useId()
+    const panel = ref<HTMLElement>()
+    const ring = ref<HTMLButtonElement>()
+    const still = ref(true)
+    const phone = usePhone()
+    const tablet = useMediaQuery('(width < 75rem)')
+    const groups = sky.credit.groups
+    const chosen = ref(groups.value[0]!.heading)
+    const open = sky.credit.open
+    const service = useMachine(
+      tabs.machine,
+      computed(() => ({
+        id: id,
+        loopFocus: false,
+        onValueChange: ({ value }: tabs.ValueChangeDetails) => {
+          chosen.value = value
+        },
+        orientation: 'vertical' as const,
+        translations: { listLabel: 'Credit groups' },
+        value: chosen.value
+      }))
+    )
+    const turns = computed(() => tabs.connect(service, normalizeProps))
+    const intent = useTimeoutFn(
+      (value: string) => {
+        chosen.value = value
+      },
+      INTENT,
+      { immediate: false }
+    )
 
     /**
      * Measures the one width every track takes and the band's width at it,
@@ -80,14 +93,18 @@ export default defineComponent(
     const fit = async () => {
       const band = panel.value
       if (!band) return
-      still.value      = true
+      still.value = true
       await nextTick()
-      const mode       = phone.value ? 'phone' : tablet.value ? 'tablet' : 'wide'
+      const mode = phone.value ? 'phone' : tablet.value ? 'tablet' : 'wide'
       band.style.width = 'max-content'
       band.style.setProperty('--credit-pitch', `${pitchOf(band, mode)}px`)
       band.style.removeProperty('width')
       band.parentElement!.style.setProperty('--credit-w', `${band.offsetWidth}px`)
-      requestAnimationFrame(() => requestAnimationFrame(() => { still.value = false }))
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          still.value = false
+        })
+      )
     }
 
     const press = () => {
@@ -122,11 +139,10 @@ export default defineComponent(
     watch([phone, tablet, groups], () => void fit(), { flush: 'post' })
 
     return () => (
-      <div
-        class={['credit', { 'credit-still': still.value }]}
-        data-credit={open.value ? 'open' : 'shut'}
-      >
-        <div class="credit-veil" aria-hidden="true"><i class="credit-wash" /></div>
+      <div class={['credit', { 'credit-still': still.value }]} data-credit={open.value ? 'open' : 'shut'}>
+        <div class="credit-veil" aria-hidden="true">
+          <i class="credit-wash" />
+        </div>
         <div class="credit-plate" aria-hidden="true" />
         <div
           ref={panel}
@@ -178,7 +194,9 @@ export default defineComponent(
             <circle class="seal-hair" cx="22" cy="22" r="18" />
             <circle class="seal-core" cx="22" cy="22" r="15" />
             <g class="seal-glyph" transform="translate(22 22) scale(.5)">
-              <clipPath id={`${id}-clip`}><circle r="26.2" /></clipPath>
+              <clipPath id={`${id}-clip`}>
+                <circle r="26.2" />
+              </clipPath>
               <Strokes clip={`${id}-clip`} strokes={GLYPHS.map} />
             </g>
           </svg>

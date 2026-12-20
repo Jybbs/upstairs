@@ -1,16 +1,16 @@
 import type { FilterSpecification, Map } from 'maplibre-gl'
-import { describe, expect, it }          from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { type Box, View }          from '../../../../docs/.vitepress/lib/map/mercator.ts'
-import type { Label }              from '../../../../docs/.vitepress/lib/map/overlay.ts'
-import * as places                 from '../../../../docs/.vitepress/lib/map/places.ts'
+import { type Box, View } from '../../../../docs/.vitepress/lib/map/mercator.ts'
+import type { Label } from '../../../../docs/.vitepress/lib/map/overlay.ts'
+import * as places from '../../../../docs/.vitepress/lib/map/places.ts'
 import { TRACK_STEP, TRACK_WIDTH } from '../../../../docs/.vitepress/lib/orbit/scan.ts'
-import { Tracks }                  from '../../../../docs/.vitepress/lib/state/tracks.ts'
-import { passOf }                  from '../../common/passes.ts'
+import { Tracks } from '../../../../docs/.vitepress/lib/state/tracks.ts'
+import { passOf } from '../../common/passes.ts'
 
 interface Feature {
-  geometry   : { coordinates: [number, number], type: string }
-  properties : Record<string, unknown>
+  geometry: { coordinates: [number, number]; type: string }
+  properties: Record<string, unknown>
 }
 
 /**
@@ -18,7 +18,7 @@ interface Feature {
  * filter keeps, or null where it set none.
  */
 const asked: [string, string[] | null][] = []
-const view                              = new View()
+const view = new View()
 view.set(1000, 600, 9, 0, 0)
 
 /**
@@ -30,8 +30,11 @@ const featureAt = (properties: Record<string, unknown>, x = 0, y = 0, type = 'Po
   return { geometry: { coordinates: [longitude, latitude], type }, properties }
 }
 
-const labelAt = (name: string, x: number, y: number, tier: Label['tier'] = 'city'): Label =>
-  ({ ...placeAt(x, y), name, tier })
+const labelAt = (name: string, x: number, y: number, tier: Label['tier'] = 'city'): Label => ({
+  ...placeAt(x, y),
+  name,
+  tier
+})
 
 /**
  * Returns the names `namesOn` reads off a map at `zoom` whose tiles hold
@@ -39,18 +42,19 @@ const labelAt = (name: string, x: number, y: number, tier: Label['tier'] = 'city
  * filter of the form `['in', ['get', 'class'], ['literal', classes]]` lists and
  * recording each read in `asked`.
  */
-const namesAt = (layers: { place?: Feature[], water_name?: Feature[] }, zoom: number) => {
+const namesAt = (layers: { place?: Feature[]; water_name?: Feature[] }, zoom: number) => {
   asked.length = 0
-  const map    = {
-    getZoom             : () => zoom,
-    querySourceFeatures : (
-      _                       : string,
-      { filter, sourceLayer } : { filter?: FilterSpecification, sourceLayer: keyof typeof layers }
+  const map = {
+    getZoom: () => zoom,
+    querySourceFeatures: (
+      _: string,
+      { filter, sourceLayer }: { filter?: FilterSpecification; sourceLayer: keyof typeof layers }
     ) => {
       const classes = filter ? (filter as [string, unknown, [string, string[]]])[2][1] : null
       asked.push([sourceLayer, classes])
-      return (layers[sourceLayer] ?? [])
-        .filter(({ properties }) => !classes || classes.includes(String(properties.class)))
+      return (layers[sourceLayer] ?? []).filter(
+        ({ properties }) => !classes || classes.includes(String(properties.class))
+      )
     }
   }
   return places.namesOn(map as unknown as Map, view)
@@ -60,8 +64,10 @@ const namesAt = (layers: { place?: Feature[], water_name?: Feature[] }, zoom: nu
  * Returns the latitude and longitude standing `x` and `y` pixels from the
  * view's center.
  */
-const placeAt = (x: number, y: number) =>
-  ({ latitude: -y / view.scale(0) / 111.32, longitude: x / view.scale(0) / 111.32 })
+const placeAt = (x: number, y: number) => ({
+  latitude: -y / view.scale(0) / 111.32,
+  longitude: x / view.scale(0) / 111.32
+})
 
 describe('the names on the map', () => {
   it.each([
@@ -85,10 +91,34 @@ describe('the names on the map', () => {
 
   it.each([
     [2.3, [['place', ['country']]]],
-    [4, [['place', ['city', 'country', 'state']], ['water_name', null]]],
-    [7, [['place', ['city', 'state', 'town']], ['water_name', null]]],
-    [9, [['place', ['city', 'town']], ['water_name', null]]],
-    [12, [['place', ['city', 'town', 'village']], ['water_name', null]]]
+    [
+      4,
+      [
+        ['place', ['city', 'country', 'state']],
+        ['water_name', null]
+      ]
+    ],
+    [
+      7,
+      [
+        ['place', ['city', 'state', 'town']],
+        ['water_name', null]
+      ]
+    ],
+    [
+      9,
+      [
+        ['place', ['city', 'town']],
+        ['water_name', null]
+      ]
+    ],
+    [
+      12,
+      [
+        ['place', ['city', 'town', 'village']],
+        ['water_name', null]
+      ]
+    ]
   ])('reads off the tiles at zoom %s only the classes it names, and waters from zoom 4', (zoom, reads) => {
     namesAt({}, zoom)
     expect(asked).toEqual(reads)
@@ -111,7 +141,7 @@ describe('the names on the map', () => {
   })
 
   it('passes over a place or a water drawn as anything but a point', () => {
-    const place      = [featureAt({ class: 'city', name: 'Shire' }, 0, 0, 'Polygon')]
+    const place = [featureAt({ class: 'city', name: 'Shire' }, 0, 0, 'Polygon')]
     const water_name = [featureAt({ name: 'Bay' }, 0, 0, 'LineString')]
     expect(namesAt({ place, water_name }, 9)).toEqual([])
   })
@@ -124,8 +154,7 @@ describe('the names on the map', () => {
       featureAt({ class: 'city', name: 'First', rank: 2 }, 300, 200),
       featureAt({ class: 'state', name: 'State', rank: 9 })
     ]
-    expect(namesAt({ place }, 7).map(label => label.name))
-      .toEqual(['State', 'First', 'Second', 'Unranked', 'Town'])
+    expect(namesAt({ place }, 7).map(label => label.name)).toEqual(['State', 'First', 'Second', 'Unranked', 'Town'])
   })
 
   it.each([
@@ -151,28 +180,37 @@ describe('the names on the map', () => {
 
   it('names at most 40 places', () => {
     const place = Array.from({ length: 60 }, (_, index) =>
-      featureAt({ class: 'city', name: `Place ${index}` }, (index % 6) * 150 - 400,
-      Math.floor(index / 6) * 50 - 250))
+      featureAt({ class: 'city', name: `Place ${index}` }, (index % 6) * 150 - 400, Math.floor(index / 6) * 50 - 250)
+    )
     expect(namesAt({ place }, 9)).toHaveLength(40)
   })
 })
 
 describe('the town near a point', () => {
   it.each([
-    ['pulls the pin onto the nearest town within 14 px',
-      [labelAt('Far', 12, 0), labelAt('Near', 0, 6)], 'Near'],
+    ['pulls the pin onto the nearest town within 14 px', [labelAt('Far', 12, 0), labelAt('Near', 0, 6)], 'Near'],
     ['leaves the pin where no town stands within 14 px', [labelAt('Far', 15, 0)], null],
-    ['passes over a region or a water however near',
-      [labelAt('Sea', 2, 0, 'water'), labelAt('Shire', 0, 2, 'region')], null]
+    [
+      'passes over a region or a water however near',
+      [labelAt('Sea', 2, 0, 'water'), labelAt('Shire', 0, 2, 'region')],
+      null
+    ]
   ] as const)('%s', (_, labels, name) =>
-    expect(places.placeNear(labels, 500, 300, view)?.label.name ?? null).toBe(name))
+    expect(places.placeNear(labels, 500, 300, view)?.label.name ?? null).toBe(name)
+  )
 })
 
 /**
  * Returns a word 40 pixels wide and 10 tall standing at `x`, `y`.
  */
-const wordAt = (name: string, x: number, y: number): places.Word =>
-  ({ height: 10, label: labelAt(name, x - 500, y - 300), text: name, width: 40, x, y })
+const wordAt = (name: string, x: number, y: number): places.Word => ({
+  height: 10,
+  label: labelAt(name, x - 500, y - 300),
+  text: name,
+  width: 40,
+  x,
+  y
+})
 
 /**
  * Returns a panel running across the view from `top` to `bottom`.
@@ -185,7 +223,8 @@ const bandOf = (top: number, bottom: number): Box => ({ bottom, left: 0, right: 
 const lineOf = (...points: number[]) => Float32Array.from(points)
 
 const keptOf = (words: places.Word[], blocked: Box[] = [], track = lineOf(), most = Infinity) =>
-  new places.Layout(track, view, words).place(blocked, most)
+  new places.Layout(track, view, words)
+    .place(blocked, most)
     .map(({ box, word }) => [word.text, (box.top + box.bottom) / 2])
 
 describe('the names placed on the map', () => {
@@ -209,10 +248,23 @@ describe('the names placed on the map', () => {
   ])('%s', (_, track, kept) => expect(keptOf([wordAt('Near', 500, 300)], [], track)).toEqual(kept))
 
   it.each([
-    ['keeps a word 4 px below another', 314, [['First', 300], ['Second', 314]]],
-    ['moves a word nearer than that below the first', 312, [['First', 300], ['Second', 320]]]
-  ])('%s', (_, y, kept) =>
-    expect(keptOf([wordAt('First', 500, 300), wordAt('Second', 500, y)])).toEqual(kept))
+    [
+      'keeps a word 4 px below another',
+      314,
+      [
+        ['First', 300],
+        ['Second', 314]
+      ]
+    ],
+    [
+      'moves a word nearer than that below the first',
+      312,
+      [
+        ['First', 300],
+        ['Second', 320]
+      ]
+    ]
+  ])('%s', (_, y, kept) => expect(keptOf([wordAt('First', 500, 300), wordAt('Second', 500, y)])).toEqual(kept))
 
   it.each([
     ['passes over a word the ring’s line crosses', 600, 300, []],
@@ -223,13 +275,15 @@ describe('the names placed on the map', () => {
     ['moves a word down off the ring’s line into the ring', 500, 205, [['Ring', 213]]]
   ])('%s', (_, x, y, kept) => {
     const ring = new places.Layout(lineOf(), view, [wordAt('Ring', x, y)], { radius: 100, x: 500, y: 300 })
-    expect(ring.place([], Infinity).map(({ box, word }) => [word.text, (box.top + box.bottom) / 2]))
-      .toEqual(kept)
+    expect(ring.place([], Infinity).map(({ box, word }) => [word.text, (box.top + box.bottom) / 2])).toEqual(kept)
   })
 
   it('keeps no more words than it is given room for', () => {
     const words = ['One', 'Two', 'Three'].map((name, index) => wordAt(name, 200, 100 * (index + 1)))
-    expect(keptOf(words, [], lineOf(), 2)).toEqual([['One', 100], ['Two', 200]])
+    expect(keptOf(words, [], lineOf(), 2)).toEqual([
+      ['One', 100],
+      ['Two', 200]
+    ])
   })
 })
 
@@ -255,46 +309,66 @@ describe('the ring’s caption', () => {
 describe('the chosen track', () => {
   it('lays out a point at its rise, at each step of the samples, and at its set', () => {
     const tracks = new Tracks()
-    const track  = new Float32Array(3 * TRACK_WIDTH)
+    const track = new Float32Array(3 * TRACK_WIDTH)
     for (let sample = 0; sample < 3; sample++) track.set([0, sample * 0.1, 45], sample * TRACK_WIDTH)
     tracks.add([passOf(1, { riseAt: 10, setAt: 50 })], track, Uint32Array.of(0), 3)
     const points = Array.from(places.trackOf(0, tracks, view))
     expect(points.filter((_, index) => index % 2 === 0)).toEqual([
-      expect.closeTo(view.column(0.1 * 10 / TRACK_STEP), 1),
+      expect.closeTo(view.column((0.1 * 10) / TRACK_STEP), 1),
       expect.closeTo(view.column(0.1), 1),
-      expect.closeTo(view.column(0.1 * 50 / TRACK_STEP), 1)
+      expect.closeTo(view.column((0.1 * 50) / TRACK_STEP), 1)
     ])
   })
   it('leaves a gap where the model had no place', () => {
     const tracks = new Tracks()
-    const track  = Float32Array.of(0, 0, 45, 0, 0.1, 45, 0, 0.2, 45, NaN, NaN, NaN)
+    const track = Float32Array.of(0, 0, 45, 0, 0.1, 45, 0, 0.2, 45, NaN, NaN, NaN)
     tracks.add([passOf(1, { riseAt: 0, setAt: 90 })], track, Uint32Array.of(0), 4)
-    expect(Array.from(places.trackOf(0, tracks, view)).map(Number.isNaN))
-      .toEqual([false, false, false, false, true, true, true, true])
+    expect(Array.from(places.trackOf(0, tracks, view)).map(Number.isNaN)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true
+    ])
   })
   it('leaves a gap at the first point past the edge of the world', () => {
     const tracks = new Tracks()
-    const track  = Float32Array.of(0, 179.9, 45, 0, -179.9, 45, 0, -179.8, 45)
+    const track = Float32Array.of(0, 179.9, 45, 0, -179.9, 45, 0, -179.8, 45)
     tracks.add([passOf(1, { riseAt: 0, setAt: 60 })], track, Uint32Array.of(0), 3)
-    expect(Array.from(places.trackOf(0, tracks, view)).map(Number.isNaN))
-      .toEqual([false, false, true, true, false, false])
+    expect(Array.from(places.trackOf(0, tracks, view)).map(Number.isNaN)).toEqual([
+      false,
+      false,
+      true,
+      true,
+      false,
+      false
+    ])
   })
 })
 
 describe('the panels over the map', () => {
   it('reads each marked panel in the map’s own pixels, passing over one with no size', () => {
-    const rect  = (left: number, top: number, width: number, height: number) =>
-      ({ bottom: top + height, height, left, right: left + width, top, width })
+    const rect = (left: number, top: number, width: number, height: number) => ({
+      bottom: top + height,
+      height,
+      left,
+      right: left + width,
+      top,
+      width
+    })
     const panel = (box: ReturnType<typeof rect>) => ({ getBoundingClientRect: () => box })
-    const stage = { querySelectorAll: (selector: string) => selector === places.CLEAR
-      ? [panel(rect(20, 80, 100, 50)), panel(rect(0, 0, 0, 0))]
-      : [] }
-    const map   = {
-      closest               : () => ({ parentElement: stage }),
-      getBoundingClientRect : () => rect(10, 64, 1000, 600)
+    const stage = {
+      querySelectorAll: (selector: string) =>
+        selector === places.CLEAR ? [panel(rect(20, 80, 100, 50)), panel(rect(0, 0, 0, 0))] : []
     }
-    expect(places.coveredOver(map as unknown as HTMLElement))
-      .toEqual([{ bottom: 66, left: 10, right: 110, top: 16 }])
+    const map = {
+      closest: () => ({ parentElement: stage }),
+      getBoundingClientRect: () => rect(10, 64, 1000, 600)
+    }
+    expect(places.coveredOver(map as unknown as HTMLElement)).toEqual([{ bottom: 66, left: 10, right: 110, top: 16 }])
   })
   it('reads no panel where the map stands on no stage', () => {
     const map = { closest: () => null, getBoundingClientRect: () => ({ left: 0, top: 0 }) }
@@ -302,24 +376,45 @@ describe('the panels over the map', () => {
   })
 
   it.each([
-    ['pads each side by the margin alone with no panel over the map', [],
-      { bottom: 24, left: 24, right: 24, top: 24 }],
-    ['pads the foot clear of a strip running across it and the left clear of a card at that side',
-      [[16, 16, 360, 300], [16, 460, 968, 124]], { bottom: 164, left: 400, right: 24, top: 24 }],
-    ['pads the head clear of a panel across the top and the right clear of a card at that side',
-      [[0, 0, 1000, 80], [700, 200, 284, 100]], { bottom: 24, left: 24, right: 324, top: 104 }]
+    ['pads each side by the margin alone with no panel over the map', [], { bottom: 24, left: 24, right: 24, top: 24 }],
+    [
+      'pads the foot clear of a strip running across it and the left clear of a card at that side',
+      [
+        [16, 16, 360, 300],
+        [16, 460, 968, 124]
+      ],
+      { bottom: 164, left: 400, right: 24, top: 24 }
+    ],
+    [
+      'pads the head clear of a panel across the top and the right clear of a card at that side',
+      [
+        [0, 0, 1000, 80],
+        [700, 200, 284, 100]
+      ],
+      { bottom: 24, left: 24, right: 324, top: 104 }
+    ]
   ] as const)('%s', (_, boxes, padding) => {
-    const rect  = (left: number, top: number, width: number, height: number) =>
-      ({ bottom: top + height, height, left, right: left + width, top, width })
-    const stage = { querySelectorAll: (selector: string) => selector === places.CLEAR
-      ? boxes.map(([left, top, width, height]: readonly number[]) =>
-        ({ getBoundingClientRect: () => rect(left, top, width, height) }))
-      : [] }
-    const map   = {
-      clientHeight          : 600,
-      clientWidth           : 1000,
-      closest               : () => ({ parentElement: stage }),
-      getBoundingClientRect : () => rect(0, 0, 1000, 600)
+    const rect = (left: number, top: number, width: number, height: number) => ({
+      bottom: top + height,
+      height,
+      left,
+      right: left + width,
+      top,
+      width
+    })
+    const stage = {
+      querySelectorAll: (selector: string) =>
+        selector === places.CLEAR
+          ? boxes.map(([left, top, width, height]: readonly number[]) => ({
+              getBoundingClientRect: () => rect(left, top, width, height)
+            }))
+          : []
+    }
+    const map = {
+      clientHeight: 600,
+      clientWidth: 1000,
+      closest: () => ({ parentElement: stage }),
+      getBoundingClientRect: () => rect(0, 0, 1000, 600)
     }
     expect(places.paddingOver(map as unknown as HTMLElement, 24)).toEqual(padding)
   })

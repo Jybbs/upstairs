@@ -1,21 +1,31 @@
 import { cp, mkdir, rename, utimes, writeFile } from 'node:fs/promises'
-import { delimiter, dirname, join }     from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 
-import { $ }        from 'bun'
+import { $ } from 'bun'
 import { describe } from 'vitest'
 
-import { ROOT }                   from '../common/reads.ts'
-import { it as scratched }        from '../common/scratch.ts'
+import { ROOT } from '../common/reads.ts'
+import { it as scratched } from '../common/scratch.ts'
 import { STAND_IN_PATH, callsIn } from '../common/tasks.ts'
 
-const CHECKS   = [
-  'catalog:bundle', 'crate:lint', 'crate:test', 'lock:audit', 'lock:check', 'repo:audit', 'repo:lint',
-  'site:coverage', 'site:cruft', 'site:links', 'site:lint', 'site:press', 'site:typecheck'
+const CHECKS = [
+  'catalog:bundle',
+  'crate:lint',
+  'crate:test',
+  'lock:audit',
+  'lock:check',
+  'repo:audit',
+  'repo:lint',
+  'site:coverage',
+  'site:cruft',
+  'site:links',
+  'site:lint',
+  'site:typecheck'
 ]
-const COMPILE  = '.mise/tasks/crate/compile'
-const FAILED   = '.mise/tasks/gha/failed'
-const MISE     = Bun.which('mise')!
-const SOURCES  = ['rust/Cargo.lock', 'rust/Cargo.toml', 'rust/src/lib.rs', 'rust/src/orbits.rs']
+const COMPILE = '.mise/tasks/crate/compile'
+const FAILED = '.mise/tasks/gha/failed'
+const MISE = Bun.which('mise')!
+const SOURCES = ['rust/Cargo.lock', 'rust/Cargo.toml', 'rust/src/lib.rs', 'rust/src/orbits.rs']
 
 /**
  * A project in a scratch folder holding the repository's mise config and the
@@ -26,8 +36,9 @@ class Project {
   private constructor(readonly root: string) {}
 
   static async laid(root: string, tasks: string[] = []): Promise<Project> {
-    await Promise.all(['rust/src', ...tasks.map(file => dirname(file))].map(dir =>
-      mkdir(join(root, dir), { recursive: true })))
+    await Promise.all(
+      ['rust/src', ...tasks.map(file => dirname(file))].map(dir => mkdir(join(root, dir), { recursive: true }))
+    )
     await mkdir(join(root, '.mise'), { recursive: true })
     await mkdir(join(root, 'bin'))
     await writeFile(join(root, 'bin/cargo'), '#!/bin/sh\nexit 127\n', { mode: 0o755 })
@@ -57,15 +68,15 @@ class Project {
     else await writeFile(join(this.root, file), text)
   }
 
-  async run(...args: string[]): Promise<{ code: number, stdout: string }> {
+  async run(...args: string[]): Promise<{ code: number; stdout: string }> {
     const result = await $`${MISE} ${args.includes('doctor') ? [] : ['run']} ${args}`
       .cwd(this.root)
       .env({
-        HOME                      : this.root,
-        MISE_TRUSTED_CONFIG_PATHS : this.root,
-        PATH                      : [dirname(MISE), join(this.root, 'bin'), STAND_IN_PATH].join(delimiter),
-        STAND_IN_CALLS            : join(this.root, 'calls'),
-        STAND_IN_EXIT             : '0'
+        HOME: this.root,
+        MISE_TRUSTED_CONFIG_PATHS: this.root,
+        PATH: [dirname(MISE), join(this.root, 'bin'), STAND_IN_PATH].join(delimiter),
+        STAND_IN_CALLS: join(this.root, 'calls'),
+        STAND_IN_EXIT: '0'
       })
       .nothrow()
       .quiet()
@@ -80,7 +91,7 @@ describe.concurrent('crate:compile', () => {
     await project.run('crate:compile')
     await Promise.all(SOURCES.map(file => project.change(file)))
     const again = await project.run('crate:compile')
-    expect([again.code, await project.programs()]).toEqual([0, ['build', 'wasm-bindgen']])
+    expect([again.code, await project.programs()]).toEqual([0, ['build', 'wasm-bindgen', 'run']])
   })
 
   it.for([...SOURCES, '.mise/mise.lock'])(
@@ -89,7 +100,17 @@ describe.concurrent('crate:compile', () => {
       await project.run('crate:compile')
       await project.change(file, 'edited\n')
       await project.run('crate:compile')
-      expect(await project.programs()).toEqual(['build', 'wasm-bindgen', 'build', 'wasm-bindgen'])
+      expect(await project.programs()).toEqual(['build', 'wasm-bindgen', 'run', 'build', 'wasm-bindgen', 'run'])
+    }
+  )
+
+  it.for(['orbit.js', 'orbit.d.ts', 'orbit_bg.wasm', 'orbit_bg.wasm.d.ts'])(
+    'regenerates a missing %s even with all other outputs present',
+    async (file, { expect, project }) => {
+      await project.run('crate:compile')
+      await rename(join(project.root, 'rust/pkg', file), join(project.root, file))
+      expect((await project.run('crate:compile')).code).toBe(0)
+      expect(await project.programs()).toEqual(['build', 'wasm-bindgen', 'run', 'build', 'wasm-bindgen', 'run'])
     }
   )
 
@@ -97,7 +118,7 @@ describe.concurrent('crate:compile', () => {
     await project.run('crate:compile')
     await rename(join(project.root, 'rust/pkg'), join(project.root, 'rust/pkg.junk'))
     await project.run('crate:compile')
-    expect(await project.programs()).toEqual(['build', 'wasm-bindgen', 'build', 'wasm-bindgen'])
+    expect(await project.programs()).toEqual(['build', 'wasm-bindgen', 'run', 'build', 'wasm-bindgen', 'run'])
   })
 })
 
@@ -117,9 +138,10 @@ describe.concurrent('lock:check', () => {
 describe.concurrent('repo:ci', () => {
   const stubbed = async ({ scratch }: { scratch: string }) => {
     const project = await Project.laid(scratch, ['.mise/tasks/repo/ci.toml'])
-    const tasks   = CHECKS.map(task => `[tasks."${task}"]\nrun = 'echo "$MISE_TASK_NAME" >> calls; ${
-      task === 'lock:audit' ? 'exit 3' : 'true'
-    }'\n`)
+    const tasks = CHECKS.map(
+      task =>
+        `[tasks."${task}"]\nrun = 'echo "$MISE_TASK_NAME" >> calls; ${task === 'lock:audit' ? 'exit 3' : 'true'}'\n`
+    )
     await writeFile(join(scratch, 'mise.toml'), tasks.join('\n'))
     return project
   }
@@ -128,16 +150,16 @@ describe.concurrent('repo:ci', () => {
 
   ci('runs every check after one fails, exiting with its status', async ({ expect, project }) => {
     const { code } = await project.run('repo:ci')
-    const ran      = (await project.calls()).flat()
+    const ran = (await project.calls()).flat()
     expect([code, ran.sort()]).toEqual([3, [...CHECKS].sort()])
   })
 
   ci('writes a report naming the failed task under the cache folder', async ({ expect, project }) => {
     await project.run('repo:ci')
-    const report = await Bun.file(join(project.root, '.cache/ci/report.json')).json() as
-      { tasks: { name: string, status: string }[] }
-    expect(report.tasks.filter(({ status }) => status === 'failed').map(({ name }) => name))
-      .toEqual(['lock:audit'])
+    const report = (await Bun.file(join(project.root, '.cache/ci/report.json')).json()) as {
+      tasks: { name: string; status: string }[]
+    }
+    expect(report.tasks.filter(({ status }) => status === 'failed').map(({ name }) => name)).toEqual(['lock:audit'])
   })
 })
 
@@ -174,10 +196,15 @@ describe.concurrent('mise doctor project', () => {
 })
 
 describe.concurrent('gha:failed', () => {
-  const REPORT = (statuses: Record<string, string>) => JSON.stringify({
-    status : 'failed',
-    tasks  : Object.entries(statuses).map(([name, status]) => ({ args: [], name, status }))
-  }, null, 2)
+  const REPORT = (statuses: Record<string, string>) =>
+    JSON.stringify(
+      {
+        status: 'failed',
+        tasks: Object.entries(statuses).map(([name, status]) => ({ args: [], name, status }))
+      },
+      null,
+      2
+    )
 
   it.for<[string, Record<string, string>, string]>([
     ['one failed task', { 'crate:compile': 'passed', 'repo:audit': 'failed' }, 'repo:audit\n'],

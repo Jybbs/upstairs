@@ -4,12 +4,12 @@
  * of `~/.netrc` once the secret is set, printing nothing of the token.
  */
 import { randomBytes } from 'node:crypto'
-import { homedir }     from 'node:os'
-import { join }        from 'node:path'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
-import { wrangler }               from './login.ts'
-import { Netrc }                  from './netrc.ts'
-import { RUN_ADDRESS }            from './request.ts'
+import { wrangler } from './login.ts'
+import { Netrc } from './netrc.ts'
+import { RUN_ADDRESS } from './request.ts'
 import { type Requested, SECRET } from './requested.ts'
 
 /**
@@ -17,10 +17,10 @@ import { type Requested, SECRET } from './requested.ts'
  * status of the command setting the secret.
  */
 interface Io {
-  error : (line: string) => void
-  home  : string
-  print : (line: string) => void
-  set   : (secrets: Required<Requested>) => number
+  error: (line: string) => void
+  home: string
+  print: (line: string) => void
+  set: (secrets: Required<Requested>) => number
 }
 
 /**
@@ -34,14 +34,16 @@ const BYTES = 32
  * status, and leaves `~/.netrc` as it was where the secret could not be set.
  */
 export const run = async (io: Io) => {
-  const path  = join(io.home, '.netrc')
+  const path = join(io.home, '.netrc')
   const netrc = await Netrc.read(path)
   netrc.savedFor(RUN_ADDRESS.host)
   const token = randomBytes(BYTES).toString('base64url')
   if (io.set({ [SECRET]: token }) !== 0) {
-    io.error(`Wrangler could not set the catalog service’s ${SECRET} secret, so run the task again as `
-           + 'CLOUDFLARE_API_TOKEN=… mise run catalog:mint with a Cloudflare API token allowed to edit '
-           + 'Workers Scripts.')
+    io.error(
+      `Wrangler could not set the catalog service’s ${SECRET} secret, so run the task again as ` +
+        'CLOUDFLARE_API_TOKEN=… mise run catalog:mint with a Cloudflare API token allowed to edit ' +
+        'Workers Scripts.'
+    )
     return 1
   }
   const login = { identity: SECRET, password: token }
@@ -52,8 +54,8 @@ export const run = async (io: Io) => {
 
 if (import.meta.main)
   process.exitCode = await run({
-    error : line => console.error(line),
-    home  : homedir(),
-    print : line => console.log(line),
-    set   : wrangler
+    error: line => console.error(line),
+    home: homedir(),
+    print: line => console.log(line),
+    set: wrangler
   })

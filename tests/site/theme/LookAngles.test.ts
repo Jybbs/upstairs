@@ -1,18 +1,19 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi }     from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { LOOK_STEP }                                   from '../../../docs/.vitepress/lib/orbit/looks.ts'
-import { CLOCK }                                       from '../../../docs/.vitepress/lib/state/clock.ts'
-import { titleOf }                                     from '../../../docs/.vitepress/lib/state/drawings.ts'
-import LookAngles                                      from '../../../docs/.vitepress/theme/LookAngles.tsx'
-import { drawingsOf }                                  from '../common/drawings.ts'
+import { LOOK_STEP } from '../../../docs/.vitepress/lib/orbit/looks.ts'
+import { CLOCK } from '../../../docs/.vitepress/lib/state/clock.ts'
+import { titleOf } from '../../../docs/.vitepress/lib/state/drawings.ts'
+import LookAngles from '../../../docs/.vitepress/theme/LookAngles.tsx'
+import { drawingsOf } from '../common/drawings.ts'
 import { observeWidth, readingsOf, statesEachFailure } from '../common/drawn.ts'
-import { fakeClock }                                   from '../common/frames.ts'
-import { stubIntersection, stubMatchMedia }            from '../common/stubs.ts'
+import { fakeClock } from '../common/frames.ts'
+import { stubIntersection, stubMatchMedia } from '../common/stubs.ts'
 
 vi.mock('../../../docs/.vitepress/lib/state/drawings.ts', async original =>
-  (await import('../common/drawings.ts')).drawingsModuleOf(await original()))
+  (await import('../common/drawings.ts')).drawingsModuleOf(await original())
+)
 
 enableAutoUnmount(afterEach)
 observeWidth()
@@ -21,7 +22,7 @@ const drawings = await drawingsOf()
 
 describe('the look angles', () => {
   const { looks } = drawings.highest
-  const peak      = looks.findIndex(look => look.elevation === Math.max(...looks.map(each => each.elevation)))
+  const peak = looks.findIndex(look => look.elevation === Math.max(...looks.map(each => each.elevation)))
 
   /**
    * Returns the index of the look nearest the horizon among the looks from
@@ -41,11 +42,11 @@ describe('the look angles', () => {
   it('plays the pass from rise to set once the drawing comes into view', async () => {
     fakeClock({ toFake: ['setInterval', 'clearInterval'] })
     stubMatchMedia(() => false)
-    const view    = stubIntersection()
+    const view = stubIntersection()
     const wrapper = mount(LookAngles)
     await flushPromises()
     view()
-    vi.advanceTimersByTime((looks.length + 1) * LOOK_STEP * 1000 / CLOCK.lapse)
+    vi.advanceTimersByTime(((looks.length + 1) * LOOK_STEP * 1000) / CLOCK.lapse)
     await flushPromises()
     expect(wrapper.get('svg').attributes('aria-valuenow')).toBe(String(looks.length - 1))
   })
@@ -70,12 +71,12 @@ describe('the look angles', () => {
   ])('moves to the %s look nearest the horizon for a point level with the plane', async (_, keys, look) => {
     const wrapper = mount(LookAngles)
     await flushPromises()
-    const svg  = wrapper.get('svg')
+    const svg = wrapper.get('svg')
     const base = wrapper.get('circle[r="4.5"]')
     for (const key of keys) await svg.trigger('keydown', { key })
     await svg.trigger('pointerdown', {
-      clientX : Number(base.attributes('cx')) + 100,
-      clientY : Number(base.attributes('cy'))
+      clientX: Number(base.attributes('cx')) + 100,
+      clientY: Number(base.attributes('cy'))
     })
     expect(svg.attributes('aria-valuenow')).toBe(String(look))
   })

@@ -1,24 +1,24 @@
 import type { FilterSpecification, Map } from 'maplibre-gl'
 
-import { type Tracks, pointsOf, secondsOf }                         from '../state/tracks.ts'
+import { type Tracks, pointsOf, secondsOf } from '../state/tracks.ts'
 import { type Box, type View, boxAround, crossesBox, grown, meets } from './mercator.ts'
-import type { Label, Ring }                                         from './overlay.ts'
+import type { Label, Ring } from './overlay.ts'
 
 /**
  * The ring's caption placed beside the ring, at `angle` radians round from
  * the right, inside `box`.
  */
 interface Caption {
-  angle : number
-  box   : Box
+  angle: number
+  box: Box
 }
 
 /**
  * A name kept on the map inside `box`.
  */
 interface Placed {
-  box  : Box
-  word : Word
+  box: Box
+  word: Word
 }
 
 /**
@@ -26,24 +26,24 @@ interface Placed {
  * pixel to spare on each side, and the pixel its place stands at.
  */
 export interface Word {
-  height : number
-  label  : Label
-  text   : string
-  width  : number
-  x      : number
-  y      : number
+  height: number
+  label: Label
+  text: string
+  width: number
+  x: number
+  y: number
 }
 
 /**
  * The selector marking each panel over the map that names stay out of.
  */
 export const CLEAR = '[data-label-clear]'
-const GAP          = 64
+const GAP = 64
 /**
  * The most names the map keeps.
  */
 export const MOST = 40
-const PULL        = 14
+const PULL = 14
 /**
  * How the names make room on the map:
  *
@@ -61,25 +61,25 @@ const PULL        = 14
  * - `track`: how far a name keeps from the chosen track's middle
  */
 export const ROOM = {
-  angles  : [-90, -60, -120, -30, -150, 0, 180, 30, 150, 60, 120, 90],
-  caption : { half: 7, out: 10 },
-  edge    : { caption: 8, name: 6 },
-  gap     : 4,
-  nudges  : [0, -0.8, 0.8],
-  ring    : 5,
-  spot    : 10,
-  track   : 5
+  angles: [-90, -60, -120, -30, -150, 0, 180, 30, 150, 60, 120, 90],
+  caption: { half: 7, out: 10 },
+  edge: { caption: 8, name: 6 },
+  gap: 4,
+  nudges: [0, -0.8, 0.8],
+  ring: 5,
+  spot: 10,
+  track: 5
 } as const
 /**
  * Each class of place the map names, beside its order among the names, its
  * tier, and the zooms it is named from and below.
  */
-const TIERS: Record<string, { below: number, from: number, order: number, tier: Label['tier'] }> = {
-  city    : { below: Infinity, from: 4, order: 2, tier: 'city' },
-  country : { below: 7, from: 0, order: 0, tier: 'region' },
-  state   : { below: 8, from: 4, order: 1, tier: 'region' },
-  town    : { below: Infinity, from: 7, order: 3, tier: 'city' },
-  village : { below: Infinity, from: 10, order: 4, tier: 'city' }
+const TIERS: Record<string, { below: number; from: number; order: number; tier: Label['tier'] }> = {
+  city: { below: Infinity, from: 4, order: 2, tier: 'city' },
+  country: { below: 7, from: 0, order: 0, tier: 'region' },
+  state: { below: 8, from: 4, order: 1, tier: 'region' },
+  town: { below: Infinity, from: 7, order: 3, tier: 'city' },
+  village: { below: Infinity, from: 10, order: 4, tier: 'city' }
 }
 /**
  * The zoom the map names waters from.
@@ -95,9 +95,10 @@ const boxOf = ({ height, width, x, y }: Word, nudge: number): Box =>
 /**
  * Returns the classes of place the map names at `zoom`.
  */
-const classesAt = (zoom: number) => Object.entries(TIERS)
-  .filter(([, { below, from }]) => zoom >= from && zoom < below)
-  .map(([kind]) => kind)
+const classesAt = (zoom: number) =>
+  Object.entries(TIERS)
+    .filter(([, { below, from }]) => zoom >= from && zoom < below)
+    .map(([kind]) => kind)
 
 const textOf = (properties: Record<string, unknown>): string | null =>
   (properties['name:en'] ?? properties.name ?? null) as string | null
@@ -111,12 +112,14 @@ export const coveredOver = (map: HTMLElement): Box[] => {
   return panelsOver(map).flatMap(panel => {
     const { bottom, height, left, right, top, width } = panel.getBoundingClientRect()
     if (!width || !height) return []
-    return [{
-      bottom : bottom - frame.top,
-      left   : left - frame.left,
-      right  : right - frame.left,
-      top    : top - frame.top
-    }]
+    return [
+      {
+        bottom: bottom - frame.top,
+        left: left - frame.left,
+        right: right - frame.left,
+        top: top - frame.top
+      }
+    ]
   })
 }
 
@@ -140,8 +143,12 @@ export const across = ({ left, right }: Box, width: number) => right - left >= w
  */
 export const edgeOf = (box: Box, width: number, height: number) =>
   across(box, width)
-    ? box.top + box.bottom > height ? 'bottom' : 'top'
-    : box.left + box.right < width ? 'left' : 'right'
+    ? box.top + box.bottom > height
+      ? 'bottom'
+      : 'top'
+    : box.left + box.right < width
+      ? 'left'
+      : 'right'
 
 /**
  * Returns the padding in pixels that keeps a framing clear of each panel over
@@ -152,12 +159,12 @@ export const paddingOver = (map: HTMLElement, pad: number) => {
   const { clientHeight: height, clientWidth: width } = map
   const padding = { bottom: pad, left: pad, right: pad, top: pad }
   for (const box of coveredOver(map)) {
-    const edge    = edgeOf(box, width, height)
-    const reach   = {
-      bottom : height - box.top,
-      left   : box.right,
-      right  : width - box.left,
-      top    : box.bottom
+    const edge = edgeOf(box, width, height)
+    const reach = {
+      bottom: height - box.top,
+      left: box.right,
+      right: width - box.left,
+      top: box.bottom
     }[edge]
     padding[edge] = Math.max(padding[edge], reach + pad)
   }
@@ -171,20 +178,20 @@ export const paddingOver = (map: HTMLElement, pad: number) => {
  * and regions in the mono.
  */
 export const namesOn = (map: Map, view: View): Label[] => {
-  const zoom                        = map.getZoom()
+  const zoom = map.getZoom()
   const filter: FilterSpecification = ['in', ['get', 'class'], ['literal', classesAt(zoom)]]
-  const found                       = new globalThis.Map<string, Label & { order: number, rank: number }>()
+  const found = new globalThis.Map<string, Label & { order: number; rank: number }>()
   for (const { geometry, properties } of map.querySourceFeatures('base', { filter, sourceLayer: 'place' })) {
     const name = textOf(properties)
     const tier = TIERS[String(properties.class)]
     if (!name || !tier || geometry.type !== 'Point') continue
     found.set(name, {
-      latitude  : geometry.coordinates[1],
-      longitude : geometry.coordinates[0],
-      name      : name,
-      order     : tier.order,
-      rank      : Number(properties.rank ?? 99),
-      tier      : tier.tier
+      latitude: geometry.coordinates[1],
+      longitude: geometry.coordinates[0],
+      name: name,
+      order: tier.order,
+      rank: Number(properties.rank ?? 99),
+      tier: tier.tier
     })
   }
   const waters = zoom < WATERS ? [] : map.querySourceFeatures('base', { sourceLayer: 'water_name' })
@@ -192,16 +199,16 @@ export const namesOn = (map: Map, view: View): Label[] => {
     const name = textOf(properties)
     if (!name || geometry.type !== 'Point') continue
     found.set(name, {
-      latitude  : geometry.coordinates[1],
-      longitude : geometry.coordinates[0],
-      name      : name,
-      order     : 1,
-      rank      : 1,
-      tier      : 'water'
+      latitude: geometry.coordinates[1],
+      longitude: geometry.coordinates[0],
+      name: name,
+      order: 1,
+      rank: 1,
+      tier: 'water'
     })
   }
 
-  const kept: Label[]              = []
+  const kept: Label[] = []
   const spots: [number, number][] = []
   for (const label of [...found.values()].sort((a, b) => a.order - b.order || a.rank - b.rank)) {
     const x = view.column(label.longitude)
@@ -218,15 +225,16 @@ export const namesOn = (map: Map, view: View): Label[] => {
 /**
  * Returns each panel over the map that `map`'s stage marks with `CLEAR`.
  */
-export const panelsOver = (map: HTMLElement): HTMLElement[] =>
-  [...map.closest('[data-map]')?.parentElement?.querySelectorAll<HTMLElement>(CLEAR) ?? []]
+export const panelsOver = (map: HTMLElement): HTMLElement[] => [
+  ...(map.closest('[data-map]')?.parentElement?.querySelectorAll<HTMLElement>(CLEAR) ?? [])
+]
 
 /**
  * Returns the town in the tiles on screen nearest a point of the view beside
  * its distance in pixels, if one stands within `PULL` pixels of it.
  */
 export const placeNear = (labels: readonly Label[], x: number, y: number, view: View) =>
-  labels.reduce<{ distance: number, label: Label } | null>((near, label) => {
+  labels.reduce<{ distance: number; label: Label } | null>((near, label) => {
     if (label.tier !== 'city') return near
     const distance = Math.hypot(view.column(label.longitude) - x, view.row(label.latitude) - y)
     return distance < (near?.distance ?? PULL) ? { distance, label } : near
@@ -240,16 +248,16 @@ export const placeNear = (labels: readonly Label[], x: number, y: number, view: 
  */
 export const trackOf = (pass: number, tracks: Tracks, view: View): Float32Array => {
   const { riseAt, setAt } = tracks.passes[pass]
-  const count             = pointsOf(setAt, riseAt)
-  const points            = new Float32Array(2 * count).fill(NaN)
-  let lastX               = NaN
+  const count = pointsOf(setAt, riseAt)
+  const points = new Float32Array(2 * count).fill(NaN)
+  let lastX = NaN
   for (let step = 0; step < count; step++) {
     if (!tracks.at(pass, secondsOf(setAt, step, count, riseAt))) continue
-    const x    = view.column(tracks.longitude)
+    const x = view.column(tracks.longitude)
     const jump = Math.abs(x - lastX) > view.world / 2
-    lastX      = x
+    lastX = x
     if (jump) continue
-    points[2 * step]     = x
+    points[2 * step] = x
     points[2 * step + 1] = view.row(tracks.latitude)
   }
   return points
@@ -270,16 +278,16 @@ export class Layout {
   private readonly words: readonly Word[]
 
   constructor(
-    track : Float32Array,
-    view  : View,
-    words : readonly Word[],
-    ring  : Ring | null = null,
-    room  : typeof ROOM = ROOM
+    track: Float32Array,
+    view: View,
+    words: readonly Word[],
+    ring: Ring | null = null,
+    room: typeof ROOM = ROOM
   ) {
-    this.ring  = ring
-    this.room  = room
+    this.ring = ring
+    this.room = room
     this.track = track
-    this.view  = view
+    this.view = view
     this.words = words
   }
 
@@ -292,22 +300,23 @@ export class Layout {
   caption(covered: readonly Box[], width: number): Caption | null {
     const { ring, room, words } = this
     if (!ring) return null
-    const { radius, x, y }                         = ring
-    const along                                    = radius + room.caption.out
-    const names                                    = words.map(word => boxOf(word, 0))
+    const { radius, x, y } = ring
+    const along = radius + room.caption.out
+    const names = words.map(word => boxOf(word, 0))
     let best: (Caption & { score: number }) | null = null
     for (const degrees of room.angles) {
-      const angle = degrees * Math.PI / 180
-      const box   = boxAround(
+      const angle = (degrees * Math.PI) / 180
+      const box = boxAround(
         x + Math.cos(angle) * along,
         y + Math.sin(angle) * along,
-        Math.max(width / 2 * Math.abs(Math.sin(angle)), room.caption.half),
-        Math.max(width / 2 * Math.abs(Math.cos(angle)), room.caption.half)
+        Math.max((width / 2) * Math.abs(Math.sin(angle)), room.caption.half),
+        Math.max((width / 2) * Math.abs(Math.cos(angle)), room.caption.half)
       )
       if (!this.within(box, room.edge.caption)) continue
-      const score = 3 * names.filter(name => meets(name, box)).length
-        + (this.crossesTrack(box) ? 4 : 0)
-        + (covered.some(panel => meets(panel, box)) ? 10 : 0)
+      const score =
+        3 * names.filter(name => meets(name, box)).length +
+        (this.crossesTrack(box) ? 4 : 0) +
+        (covered.some(panel => meets(panel, box)) ? 10 : 0)
       if (!best || score < best.score) best = { angle, box, score }
       if (!score) break
     }
@@ -321,16 +330,20 @@ export class Layout {
    * a word no nudge makes room for.
    */
   place(blocked: readonly Box[], most: number): Placed[] {
-    const { room }       = this
+    const { room } = this
     const kept: Placed[] = []
     for (const word of this.words) {
       if (kept.length === most) break
-      const box = room.nudges.map(nudge => boxOf(word, nudge)).find(box =>
-        this.within(box, room.edge.name)
-        && !blocked.some(each => meets(each, box))
-        && !this.crossesTrack(box)
-        && !this.crossesRing(box)
-        && !kept.some(each => meets(grown(each.box, room.gap), box)))
+      const box = room.nudges
+        .map(nudge => boxOf(word, nudge))
+        .find(
+          box =>
+            this.within(box, room.edge.name) &&
+            !blocked.some(each => meets(each, box)) &&
+            !this.crossesTrack(box) &&
+            !this.crossesRing(box) &&
+            !kept.some(each => meets(grown(each.box, room.gap), box))
+        )
       if (box) kept.push({ box, word })
     }
     return kept
@@ -345,8 +358,8 @@ export class Layout {
     const { ring, room } = this
     if (!ring) return false
     const { radius, x, y } = ring
-    const near             = Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom))
-    const far              = Math.hypot(Math.max(x - left, right - x), Math.max(y - top, bottom - y))
+    const near = Math.hypot(Math.max(left - x, 0, x - right), Math.max(top - y, 0, y - bottom))
+    const far = Math.hypot(Math.max(x - left, right - x), Math.max(y - top, bottom - y))
     return near <= radius + room.ring && far >= radius - room.ring
   }
 
@@ -356,7 +369,7 @@ export class Layout {
    */
   private crossesTrack(box: Box): boolean {
     const { track } = this
-    const near      = grown(box, this.room.track)
+    const near = grown(box, this.room.track)
     for (let index = 0; index + 3 < track.length; index += 2) {
       if (Number.isNaN(track[index] + track[index + 2])) continue
       if (crossesBox(near, track[index], track[index + 1], track[index + 2], track[index + 3])) return true

@@ -14,22 +14,22 @@
  */
 export type Failure =
   | {
-      body    : string
-      headers : { [name: string]: string }
-      kind    : 'refused' | 'unchanged'
-      reason  : string
-      since?  : string
-      status  : number
+      body: string
+      headers: { [name: string]: string }
+      kind: 'refused' | 'unchanged'
+      reason: string
+      since?: string
+      status: number
     }
-  | { kind: 'unanswered' | 'unchecked', reason: string }
+  | { kind: 'unanswered' | 'unchecked'; reason: string }
 
 /**
  * The SATCAT the cycle keeps, the time the directory lists for its file beside
  * the operational status code of each payload, keyed by catalog number.
  */
 export interface Satcat {
-  codes : { [id: string]: string }
-  time  : number
+  codes: { [id: string]: string }
+  time: number
 }
 
 const AGENT = 'upstairs-catalog'
@@ -118,7 +118,7 @@ const fieldsOf = (row: string) => [...row.matchAll(FIELD)].map(([, quoted, bare]
  * the characters already read and names the error in its reason.
  */
 const refusalOf = async (response: Response): Promise<Failure> => {
-  let body   = ''
+  let body = ''
   let reason = `CelesTrak answered ${response.status}`
   try {
     for await (const text of response.body?.pipeThrough(new TextDecoderStream()) ?? []) {
@@ -129,14 +129,14 @@ const refusalOf = async (response: Response): Promise<Failure> => {
     reason += `, and reading its body failed with ${String(error)}`
   }
   const unchanged = response.status === 403 ? UNCHANGED.exec(body.replaceAll(/\s+/g, ' ')) : null
-  const since     = Date.parse(`${unchanged?.[1]}T${unchanged?.[2]}Z`)
+  const since = Date.parse(`${unchanged?.[1]}T${unchanged?.[2]}Z`)
   return {
-    body    : body.slice(0, EXCERPT),
-    headers : Object.fromEntries([...response.headers].filter(([name]) => KEPT.includes(name))),
-    kind    : unchanged === null ? 'refused' : 'unchanged',
-    reason  : reason,
-    status  : response.status,
-    ...Number.isNaN(since) ? {} : { since: new Date(since).toISOString() }
+    body: body.slice(0, EXCERPT),
+    headers: Object.fromEntries([...response.headers].filter(([name]) => KEPT.includes(name))),
+    kind: unchanged === null ? 'refused' : 'unchanged',
+    reason: reason,
+    status: response.status,
+    ...(Number.isNaN(since) ? {} : { since: new Date(since).toISOString() })
   }
 }
 
@@ -149,14 +149,16 @@ const unchecked = (reason: string) => new Failed({ kind: 'unchecked', reason })
  */
 export const codesOf = (text: string) => {
   const [head = '', ...rows] = text.split(/\r?\n/)
-  const columns              = COLUMNS.map(column => fieldsOf(head).indexOf(column))
+  const columns = COLUMNS.map(column => fieldsOf(head).indexOf(column))
   if (columns.includes(-1))
     throw unchecked(`Expected a SATCAT file with ${COLUMNS.join(', ')}, got ${head.slice(0, 60)}`)
-  const codes: Satcat['codes'] = Object.fromEntries(rows
-    .map(fieldsOf)
-    .map(fields => columns.map(column => fields[column]))
-    .filter(([id, type]) => type === 'PAY' && id)
-    .map(([id, , code]) => [id, code ?? '']))
+  const codes: Satcat['codes'] = Object.fromEntries(
+    rows
+      .map(fieldsOf)
+      .map(fields => columns.map(column => fields[column]))
+      .filter(([id, type]) => type === 'PAY' && id)
+      .map(([id, , code]) => [id, code ?? ''])
+  )
   const payloads = Object.keys(codes).length
   if (payloads < AT_LEAST) throw unchecked(`Expected ${AT_LEAST} or more payloads, got ${payloads}`)
   return codes
@@ -192,10 +194,10 @@ export const download = async <T>(answer: Promise<Response>, read: (body: string
  * `HEADER_WAIT` milliseconds.
  */
 export const fetchFrom = async (fetcher: typeof fetch, source: string) => {
-  const bound   = new AbortController()
+  const bound = new AbortController()
   const timeout = new DOMException(`No answer within ${HEADER_WAIT} ms`, 'TimeoutError')
-  const timer   = setTimeout(() => bound.abort(timeout), HEADER_WAIT)
-  const init    = { headers: { 'user-agent': AGENT }, redirect: 'manual', signal: bound.signal } as const
+  const timer = setTimeout(() => bound.abort(timeout), HEADER_WAIT)
+  const init = { headers: { 'user-agent': AGENT }, redirect: 'manual', signal: bound.signal } as const
   try {
     return await fetcher(source, init)
   } catch (error) {
@@ -212,11 +214,11 @@ export const fetchFrom = async (fetcher: typeof fetch, source: string) => {
  */
 export const listedOf = (body: string) => {
   const entries = JSON.parse(body) as unknown
-  const name    = SATCAT.split('/').at(-1)
-  const entry   = Array.isArray(entries)
-    ? entries.find(entry => String(Object(entry).FILE_NAME).split('/').at(-1) === name) as unknown
+  const name = SATCAT.split('/').at(-1)
+  const entry = Array.isArray(entries)
+    ? (entries.find(entry => String(Object(entry).FILE_NAME).split('/').at(-1) === name) as unknown)
     : undefined
-  const match   = LISTED.exec(String(Object(entry).FILE_MTIME))
+  const match = LISTED.exec(String(Object(entry).FILE_MTIME))
   if (!match) throw unchecked(`Expected a directory listing ${name}, got ${body.slice(0, 60)}`)
   return Date.parse(`${match[1]}T${match[2]}Z`)
 }

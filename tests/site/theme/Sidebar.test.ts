@@ -1,19 +1,20 @@
 // @vitest-environment happy-dom
-import { mount }          from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { expect, it, vi } from 'vitest'
-import { h }              from 'vue'
+import { h } from 'vue'
 
-import { fakeClock, framesOf }  from '../common/frames.ts'
-import { passOf }               from '../common/passes.ts'
+import { fakeClock, framesOf } from '../common/frames.ts'
+import { passOf } from '../common/passes.ts'
 import { addScanned, freshSky } from '../common/sky.ts'
-import { stubMatchMedia }       from '../common/stubs.ts'
+import { stubMatchMedia } from '../common/stubs.ts'
 
 vi.mock('../../../docs/.vitepress/theme/Filters.tsx', async () =>
-  (await import('../common/stubs.ts')).stubOf('Filters'))
-vi.mock('../../../docs/.vitepress/theme/Focus.tsx', async () =>
-  (await import('../common/stubs.ts')).stubOf('Focus'))
+  (await import('../common/stubs.ts')).stubOf('Filters')
+)
+vi.mock('../../../docs/.vitepress/theme/Focus.tsx', async () => (await import('../common/stubs.ts')).stubOf('Focus'))
 vi.mock('../../../docs/.vitepress/theme/PassList.tsx', async () =>
-  (await import('../common/stubs.ts')).stubOf('PassList'))
+  (await import('../common/stubs.ts')).stubOf('PassList')
+)
 
 /**
  * Mounts the sidebar beside a stand-in map over a fresh copy of the shared
@@ -23,29 +24,33 @@ vi.mock('../../../docs/.vitepress/theme/PassList.tsx', async () =>
 const mounted = async (reduced: boolean) => {
   const motion = stubMatchMedia(query => reduced && query.includes('reduce'))
   fakeClock()
-  const { component: Sidebar, sky } = await freshSky(() =>
-    import('../../../docs/.vitepress/theme/Sidebar.tsx'))
-  addScanned(sky, [1, 2, 3].map(id => passOf(id, { kind: 'weather', peakAt: 300 + id * 60 })))
+  const { component: Sidebar, sky } = await freshSky(() => import('../../../docs/.vitepress/theme/Sidebar.tsx'))
+  addScanned(
+    sky,
+    [1, 2, 3].map(id => passOf(id, { kind: 'weather', peakAt: 300 + id * 60 }))
+  )
   sky.scope.value = 'sky'
-  const wrapper   = mount(Sidebar, {
-    props : { beside: true },
-    slots : { default: () => h('div', { 'data-map': '' }) }
+  const wrapper = mount(Sidebar, {
+    props: { beside: true },
+    slots: { default: () => h('div', { 'data-map': '' }) }
   })
-  const rail      = wrapper.get('button')
-  const read      = () => ({
-    drawn    : wrapper.find('aside').exists(),
-    expanded : rail.attributes('aria-expanded'),
-    label    : rail.attributes('aria-label'),
-    map      : wrapper.find('[data-map]').exists()
+  const rail = wrapper.get('button')
+  const read = () => ({
+    drawn: wrapper.find('aside').exists(),
+    expanded: rail.attributes('aria-expanded'),
+    label: rail.attributes('aria-label'),
+    map: wrapper.find('[data-map]').exists()
   })
   return { motion, rail, read, wrapper }
 }
 
 it('stands the card, the list, and the filters in order in the sidebar beside the map', async () => {
   const { wrapper } = await mounted(false)
-  expect(wrapper.findAll('aside > div').map((block, index) =>
-    block.findComponent({ name: ['Focus', 'PassList', 'Filters'][index] }).exists()))
-    .toEqual([true, true, true])
+  expect(
+    wrapper
+      .findAll('aside > div')
+      .map((block, index) => block.findComponent({ name: ['Focus', 'PassList', 'Filters'][index] }).exists())
+  ).toEqual([true, true, true])
 })
 
 it.each([

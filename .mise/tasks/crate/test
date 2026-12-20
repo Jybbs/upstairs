@@ -1,6 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "answers"
-#MISE description = "Run the orbit crate's tests, passing any further arguments to Cargo"
+#MISE depends     = ["crate:adopt"]
+#MISE description = "Run the orbit crate's tests, passing any further arguments to nextest, then run its doc tests"
 #MISE sources     = [
 #MISE   ".mise/config.toml",
 #MISE   ".mise/mise.lock",
@@ -12,4 +13,5 @@
 #MISE   "tests/site/fixtures/**"
 #MISE ]
 
-cargo test --locked --manifest-path rust/Cargo.toml "$@"
+cargo nextest run --locked --manifest-path rust/Cargo.toml "$@"
+cargo test --doc --locked --manifest-path rust/Cargo.toml

@@ -5,16 +5,19 @@
  * from every page as the site's own.
  */
 class Sheet {
-  constructor(readonly files: string[], readonly name: string) {}
+  constructor(
+    readonly files: string[],
+    readonly name: string
+  ) {}
 
   /**
    * The copy the static-copy plugin makes of the sheet and the files it reads.
    */
   get copy() {
     return {
-      dest   : this.name,
-      rename : { stripBase: 3 },
-      src    : this.files.map(file => `../node_modules/${this.name}/dist/${file}`)
+      dest: this.name,
+      rename: { stripBase: 3 },
+      src: this.files.map(file => `../node_modules/${this.name}/dist/${file}`)
     }
   }
 
@@ -38,6 +41,6 @@ class Sheet {
  * The sheet of each package a page links on its own.
  */
 export const SHEETS = {
-  katex : new Sheet(['katex.min.css', 'fonts/*'], 'katex'),
-  map   : new Sheet(['maplibre-gl.css'], 'maplibre-gl')
+  katex: new Sheet(['katex.min.css', 'fonts/*'], 'katex'),
+  map: new Sheet(['maplibre-gl.css'], 'maplibre-gl')
 }

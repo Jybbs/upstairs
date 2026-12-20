@@ -1,93 +1,130 @@
 // @vitest-environment happy-dom
-import { enableAutoUnmount, flushPromises, mount }   from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, expect, it, onTestFinished, vi } from 'vitest'
-import { ref }                                       from 'vue'
+import { ref } from 'vue'
 
 import { STEEP, TRACK_WIDTH } from '../../../docs/.vitepress/lib/orbit/scan.ts'
-import { SCHEMES }            from '../../../docs/.vitepress/lib/site/palette.ts'
-import { SHEETS }             from '../../../docs/.vitepress/lib/site/sheets.ts'
-import { passOf }             from '../common/passes.ts'
-import { freshSky }           from '../common/sky.ts'
-import { stubMatchMedia }     from '../common/stubs.ts'
+import { SCHEMES } from '../../../docs/.vitepress/lib/site/palette.ts'
+import { SHEETS } from '../../../docs/.vitepress/lib/site/sheets.ts'
+import { passOf } from '../common/passes.ts'
+import { freshSky } from '../common/sky.ts'
+import { stubMatchMedia } from '../common/stubs.ts'
 
 const {
-  DARK, GPU, TOWN, VERSION, cameraForBounds, caught, corner, draw, drawn, easeTo, fitBounds, frame, gather,
-  handlers, invalidate, made, queried, setStyle, stop, thrown
+  DARK,
+  GPU,
+  TOWN,
+  VERSION,
+  cameraForBounds,
+  caught,
+  corner,
+  draw,
+  drawn,
+  easeTo,
+  fitBounds,
+  frame,
+  gather,
+  handlers,
+  invalidate,
+  made,
+  queried,
+  setStyle,
+  stop,
+  thrown
 } = vi.hoisted(() => ({
-  DARK            : { scheme: null as null | { value: boolean } },
-  GPU             : class extends Error {},
-  TOWN            : 10 * 360 / (512 * 2 ** 5),
-  VERSION         : '6.19.0',
-  caught          : vi.fn(),
-  corner          : { x: 400, y: 300 },
-  draw            : vi.fn(),
-  drawn           : {
-    overlay : { covered: () => [] as unknown[], labels: [] as unknown[], scheme: null as unknown },
-    state   : {
-      kinds  : {} as Record<string, boolean>,
+  DARK: { scheme: null as null | { value: boolean } },
+  GPU: class extends Error {},
+  TOWN: (10 * 360) / (512 * 2 ** 5),
+  VERSION: '6.19.0',
+  caught: vi.fn(),
+  corner: { x: 400, y: 300 },
+  draw: vi.fn(),
+  drawn: {
+    overlay: { covered: () => [] as unknown[], labels: [] as unknown[], scheme: null as unknown },
+    state: {
+      kinds: {} as Record<string, boolean>,
       reduced: false,
-      spot   : null as unknown,
-      tracks : { passes: [] as unknown[] }
+      spot: null as unknown,
+      tracks: { passes: [] as unknown[] }
     }
   },
-  easeTo          : vi.fn(),
-  fitBounds       : vi.fn(),
-  frame           : vi.fn((_loop: FrameRequestCallback) => 0),
-  gather          : vi.fn(),
-  handlers        : new Map<string, ((event: unknown) => void)[]>(),
-  invalidate      : vi.fn(),
-  made            : vi.fn(),
-  queried         : vi.fn(),
-  setStyle        : vi.fn(),
-  stop            : vi.fn(),
-  thrown          : { value: null as Error | null },
-  cameraForBounds : vi.fn((_bounds: { points: unknown[] }, _options: object) =>
-    ({ center: [-71, 42], zoom: 8 }))
+  easeTo: vi.fn(),
+  fitBounds: vi.fn(),
+  frame: vi.fn((_loop: FrameRequestCallback) => 0),
+  gather: vi.fn(),
+  handlers: new Map<string, ((event: unknown) => void)[]>(),
+  invalidate: vi.fn(),
+  made: vi.fn(),
+  queried: vi.fn(),
+  setStyle: vi.fn(),
+  stop: vi.fn(),
+  thrown: { value: null as Error | null },
+  cameraForBounds: vi.fn((_bounds: { points: unknown[] }, _options: object) => ({ center: [-71, 42], zoom: 8 }))
 }))
 
 vi.mock('maplibre-gl', () => ({
-  GPUInitializationError : GPU,
-  LngLat                 : { convert: ([lng, lat]: [number, number]) => ({ lat, lng }) },
-  LngLatBounds           : class {
+  GPUInitializationError: GPU,
+  LngLat: { convert: ([lng, lat]: [number, number]) => ({ lat, lng }) },
+  LngLatBounds: class {
     points: unknown[]
-    constructor(...corners: unknown[]) { this.points = corners }
+    constructor(...corners: unknown[]) {
+      this.points = corners
+    }
     extend(point: unknown) {
       this.points.push(point)
       return this
     }
-    getNorthWest() { return this.points[0] }
-    getSouthEast() { return this.points.at(-1) }
-    isEmpty()      { return !this.points.length }
+    getNorthWest() {
+      return this.points[0]
+    }
+    getSouthEast() {
+      return this.points.at(-1)
+    }
+    isEmpty() {
+      return !this.points.length
+    }
   },
-  Map                    : class {
-    keyboard        = { disableRotation() {} }
+  Map: class {
+    keyboard = { disableRotation() {} }
     touchZoomRotate = { disableRotation() {} }
     cameraForBounds = cameraForBounds
-    easeTo          = easeTo
-    fitBounds       = fitBounds
-    setStyle        = setStyle
-    stop            = stop
+    easeTo = easeTo
+    fitBounds = fitBounds
+    setStyle = setStyle
+    stop = stop
     constructor(options: object) {
       made(options)
       if (thrown.value) throw thrown.value
     }
-    getCenter()    { return { lat: 0, lng: 0 } }
-    getContainer() { return { clientHeight: 600, clientWidth: 800 } }
-    getZoom()      { return 5 }
-    project()      { return corner }
-    on(type: string, run: (event: unknown) => void) { handlers.set(type, [...handlers.get(type) ?? [], run]) }
+    getCenter() {
+      return { lat: 0, lng: 0 }
+    }
+    getContainer() {
+      return { clientHeight: 600, clientWidth: 800 }
+    }
+    getZoom() {
+      return 5
+    }
+    project() {
+      return corner
+    }
+    on(type: string, run: (event: unknown) => void) {
+      handlers.set(type, [...(handlers.get(type) ?? []), run])
+    }
     querySourceFeatures(_: string, { sourceLayer }: { sourceLayer: string }) {
       queried(sourceLayer)
       return sourceLayer === 'place'
-        ? [{
-            geometry   : { coordinates: [TOWN, 0], type: 'Point' },
-            properties : { class: 'city', name: 'Town' }
-          }]
+        ? [
+            {
+              geometry: { coordinates: [TOWN, 0], type: 'Point' },
+              properties: { class: 'city', name: 'Town' }
+            }
+          ]
         : []
     }
-    remove()       {}
+    remove() {}
   },
-  getVersion   : () => VERSION,
+  getVersion: () => VERSION,
   setWorkerUrl() {}
 }))
 vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({ default: '' }))
@@ -95,32 +132,42 @@ vi.mock('maplibre-contour', () => ({
   default: {
     DemSource: class {
       sharedDemProtocolUrl = ''
-      contourProtocolUrl() { return '' }
-      setupMaplibre()      {}
+      contourProtocolUrl() {
+        return ''
+      }
+      setupMaplibre() {}
     }
   }
 }))
 vi.mock('vitepress', () => ({ useData: () => ({ isDark: DARK.scheme }) }))
-vi.mock('../../../docs/.vitepress/lib/map/credit.ts', () => ({ Credit: class { follow = vi.fn() } }))
+vi.mock('../../../docs/.vitepress/lib/map/credit.ts', () => ({
+  Credit: class {
+    follow = vi.fn()
+  }
+}))
 vi.mock('../../../docs/.vitepress/lib/map/overlay.ts', async () => {
   const { View } = await import('../../../docs/.vitepress/lib/map/mercator.ts')
   return {
     Overlay: class {
-      covered    = () => [] as unknown[]
-      draw       = draw
-      gather     = gather
+      covered = () => [] as unknown[]
+      draw = draw
+      gather = gather
       invalidate = invalidate
-      labels     = [] as unknown[]
-      onMap      = new Uint16Array()
-      scheme     = null as unknown
-      view       = new View()
+      labels = [] as unknown[]
+      onMap = new Uint16Array()
+      scheme = null as unknown
+      view = new View()
       constructor(_lower: unknown, _upper: unknown, state: typeof drawn.state) {
         drawn.overlay = this
-        drawn.state   = state
+        drawn.state = state
       }
-      crossing() { return new Uint8Array(1) }
-      nearest()  { return null }
-      resize()   {}
+      crossing() {
+        return new Uint8Array(1)
+      }
+      nearest() {
+        return null
+      }
+      resize() {}
     }
   }
 })
@@ -149,9 +196,9 @@ const placeReads = () => queried.mock.calls.filter(([layer]) => layer === 'place
  * and the device scheme it follows held in `dark`.
  */
 const mounted = async (error: Error | null = null, props = {}) => {
-  const dark   = ref(false)
+  const dark = ref(false)
   thrown.value = error
-  DARK.scheme  = dark
+  DARK.scheme = dark
   caught.mockClear()
   handlers.clear()
   const turn = stubMatchMedia(() => false)
@@ -161,9 +208,9 @@ const mounted = async (error: Error | null = null, props = {}) => {
     Object.assign(document.createElement('link'), { href: SHEETS.map.hrefOf(VERSION), rel: 'stylesheet' })
   )
   const { component: SkyMap, sky } = await freshSky(() => import('../../../docs/.vitepress/theme/SkyMap.tsx'))
-  const wrapper                    = mount(SkyMap, { global: { config: { errorHandler: caught } }, props })
+  const wrapper = mount(SkyMap, { global: { config: { errorHandler: caught } }, props })
   await flushPromises()
-  const pass                       = passOf(1)
+  const pass = passOf(1)
   sky.tracks.add([pass], new Float32Array(2 * TRACK_WIDTH), Uint32Array.of(0), 2)
   cameraForBounds.mockClear()
   easeTo.mockClear()
@@ -195,7 +242,9 @@ it('restyles the map and its overlay in the night scheme once the device turns d
   await flushPromises()
   const ground = expect.objectContaining({ id: 'ground', paint: { 'background-color': SCHEMES.night.page } })
   expect([setStyle.mock.lastCall, drawn.overlay.scheme, invalidate.mock.calls.length]).toEqual([
-    [expect.objectContaining({ layers: expect.arrayContaining([ground]) })], SCHEMES.night, 1
+    [expect.objectContaining({ layers: expect.arrayContaining([ground]) })],
+    SCHEMES.night,
+    1
   ])
 })
 
@@ -205,7 +254,7 @@ it('has the credit follow the lines of the map it makes', async () => {
 })
 
 it('gives each pass its point in the numeral again once a scan lands while the sky is gathered', async () => {
-  const { sky }    = await mounted()
+  const { sky } = await mounted()
   sky.gather.value = { height: 400, left: 24, top: 24, width: 600 }
   await flushPromises()
   sky.version.value++
@@ -219,7 +268,7 @@ it.each([
   ['keeps no margin where the sheet covers the frame', 640, 0]
 ] as const)('fits the pinned pass above the sheet and %s', async (_, covered, edge) => {
   const { pass, sky } = await mounted()
-  sky.covered.value   = covered
+  sky.covered.value = covered
   sky.pin(pass)
   await flushPromises()
   const [, { padding }] = fitBounds.mock.lastCall!
@@ -228,12 +277,17 @@ it.each([
 
 it.each([
   ['leaves a pinned pass in place on a wider page while its whole crossing shows', { x: 400, y: 300 }, []],
-  ['fits a pinned pass on a wider page once its crossing runs past the margin', { x: 30, y: 300 },
-    [{ maxZoom: 5, padding: { bottom: 48, left: 48, right: 48, top: 48 } }]]
+  [
+    'fits a pinned pass on a wider page once its crossing runs past the margin',
+    { x: 30, y: 300 },
+    [{ maxZoom: 5, padding: { bottom: 48, left: 48, right: 48, top: 48 } }]
+  ]
 ])('%s', async (_, at, fits) => {
   const { pass, sky } = await mounted()
   Object.assign(corner, at)
-  onTestFinished(() => { Object.assign(corner, { x: 400, y: 300 }) })
+  onTestFinished(() => {
+    Object.assign(corner, { x: 400, y: 300 })
+  })
   fitBounds.mockClear()
   sky.pin(pass)
   await flushPromises()
@@ -245,7 +299,7 @@ it.each([
   ['centers the zoom buttons in the whole map where no sheet covers it', 0, '0px']
 ])('%s', async (_, covered, bottom) => {
   const { sky, wrapper } = await mounted()
-  sky.covered.value      = covered
+  sky.covered.value = covered
   await flushPromises()
   expect(wrapper.get('[aria-label="Zoom"]').element.parentElement!.style.bottom).toBe(bottom)
 })
@@ -257,18 +311,29 @@ it('holds the zoom buttons one inset from the map’s right edge', async () => {
 
 it('sets the zoom buttons side by side where the map above the sheet stands under 6rem tall', async () => {
   const { wrapper } = await mounted()
-  const group       = wrapper.get('[aria-label="Zoom"]')
-  expect([group.element.parentElement!.classList.contains('@container-size'), group.classes()])
-    .toEqual([true, expect.arrayContaining(['[@container(height<6rem)]:flex-row'])])
+  const group = wrapper.get('[aria-label="Zoom"]')
+  expect([group.element.parentElement!.classList.contains('@container-size'), group.classes()]).toEqual([
+    true,
+    expect.arrayContaining(['[@container(height<6rem)]:flex-row'])
+  ])
 })
 
 it.each([
-  ['answers the pointer and holds its zoom buttons, spot, names, and sky as the home map', {},
-    [true, true, true, true, 'crosshair', 1, 1]],
-  ['holds still as a backdrop, with no zoom buttons, spot, names, sky, or answer to the pointer',
-    { backdrop: true }, [false, false, false, false, 'auto', 0, 0]],
-  ['draws the sky as a backdrop once it goes live', { backdrop: true, live: true },
-    [false, false, false, false, 'auto', 0, 1]]
+  [
+    'answers the pointer and holds its zoom buttons, spot, names, and sky as the home map',
+    {},
+    [true, true, true, true, 'crosshair', 1, 1]
+  ],
+  [
+    'holds still as a backdrop, with no zoom buttons, spot, names, sky, or answer to the pointer',
+    { backdrop: true },
+    [false, false, false, false, 'auto', 0, 0]
+  ],
+  [
+    'draws the sky as a backdrop once it goes live',
+    { backdrop: true, live: true },
+    [false, false, false, false, 'auto', 0, 1]
+  ]
 ])('%s', async (_, props, answers) => {
   const { wrapper } = await mounted(null, props)
   vi.useFakeTimers()
@@ -300,31 +365,32 @@ it.each([
   const before = placeReads()
   invalidate.mockClear()
   vi.advanceTimersByTime(1)
-  const after  = placeReads()
+  const after = placeReads()
   expect([before, after, invalidate.mock.calls.length]).toEqual([...reads, reads[1] - reads[0]])
 })
 
-it('links the map sheet itself where the page holds only its preload, '
- + 'building the map once it loads', async () => {
-  const href = SHEETS.map.hrefOf(VERSION)
-  await mounted()
-  document.head.replaceChildren(
-    Object.assign(document.createElement('link'), { as: 'style', href, rel: 'preload' })
-  )
-  const { component: SkyMap } = await freshSky(() => import('../../../docs/.vitepress/theme/SkyMap.tsx'))
-  made.mockClear()
-  mount(SkyMap)
-  await flushPromises()
-  const linked = [...document.head.querySelectorAll<HTMLLinkElement>(`link[href="${href}"]`)]
-  expect([linked.map(link => link.rel), made.mock.calls.length]).toEqual([['preload', 'stylesheet'], 1])
-})
+it(
+  'links the map sheet itself where the page holds only its preload, ' + 'building the map once it loads',
+  async () => {
+    const href = SHEETS.map.hrefOf(VERSION)
+    await mounted()
+    document.head.replaceChildren(Object.assign(document.createElement('link'), { as: 'style', href, rel: 'preload' }))
+    const { component: SkyMap } = await freshSky(() => import('../../../docs/.vitepress/theme/SkyMap.tsx'))
+    made.mockClear()
+    mount(SkyMap)
+    await flushPromises()
+    const linked = [...document.head.querySelectorAll<HTMLLinkElement>(`link[href="${href}"]`)]
+    expect([linked.map(link => link.rel), made.mock.calls.length]).toEqual([['preload', 'stylesheet'], 1])
+  }
+)
 
 it('builds the map without its sheet where the sheet fails to load', async () => {
   await mounted()
   document.head.replaceChildren()
   const { component: SkyMap } = await freshSky(() => import('../../../docs/.vitepress/theme/SkyMap.tsx'))
   vi.spyOn(document.head, 'append').mockImplementationOnce(link =>
-    queueMicrotask(() => (link as HTMLLinkElement).dispatchEvent(new Event('error'))))
+    queueMicrotask(() => (link as HTMLLinkElement).dispatchEvent(new Event('error')))
+  )
   made.mockClear()
   mount(SkyMap)
   await flushPromises()
@@ -343,10 +409,13 @@ it.each([
 
 it('restores filters on history traversal without replacing the router’s scroll position', async () => {
   const { sky } = await mounted()
-  const path    = location.pathname
-  const scroll  = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-  for (const [fragment, kinds, scrollPosition] of [['#?kinds=earth', ['earth'], 91], ['#?kinds=', [], 120],
-    ['#?kinds=earth', ['earth'], 91]] as const) {
+  const path = location.pathname
+  const scroll = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+  for (const [fragment, kinds, scrollPosition] of [
+    ['#?kinds=earth', ['earth'], 91],
+    ['#?kinds=', [], 120],
+    ['#?kinds=earth', ['earth'], 91]
+  ] as const) {
     const state = { scrollPosition }
     history.replaceState(state, '', path + fragment)
     window.dispatchEvent(new PopStateEvent('popstate', { state }))
@@ -364,8 +433,8 @@ it('lets the pinned pass go on a press of the empty map', async () => {
 
 it('takes the zoom-in button and the Plus key to the chosen pass’s next step', async () => {
   const { pass, sky, wrapper } = await mounted()
-  sky.selected.value           = pass
-  sky.done.value               = true
+  sky.selected.value = pass
+  sky.done.value = true
   await flushPromises()
   await wrapper.get('button[aria-label="Zoom in"]').trigger('click')
   await wrapper.get('[data-map] > div').trigger('keydown', { key: '+' })
@@ -386,10 +455,12 @@ it('pulls the pin onto a town 10 px away once the map rests', async () => {
   sky.choose()
   await flushPromises()
   fire('moveend')
-  expect(easeTo).toHaveBeenLastCalledWith(expect.objectContaining({
-    center   : [expect.closeTo(TOWN), 0],
-    duration : 120
-  }))
+  expect(easeTo).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      center: [expect.closeTo(TOWN), 0],
+      duration: 120
+    })
+  )
 })
 
 it('shuts the chooser once the map lands on the spot it set', async () => {
@@ -403,7 +474,7 @@ it('shuts the chooser once the map lands on the spot it set', async () => {
 
 it('eases the map back to the spot once the pinned pass is let go', async () => {
   const { pass, sky } = await mounted()
-  sky.covered.value   = 200
+  sky.covered.value = 200
   sky.pin(pass)
   await flushPromises()
   easeTo.mockClear()
@@ -419,24 +490,26 @@ it.each([
   ['one degree past it the step into its high stretch as well', STEEP + 1, 2]
 ] as const)('gives a pass held %s', async (_, elevation, steps) => {
   const { sky } = await mounted()
-  const pass    = passOf(2)
+  const pass = passOf(2)
   sky.tracks.add([pass], new Float32Array(2 * TRACK_WIDTH).fill(elevation), Uint32Array.of(0), 2)
   sky.selected.value = pass
-  sky.done.value     = true
+  sky.done.value = true
   await flushPromises()
   expect(cameraForBounds).toHaveBeenCalledTimes(steps)
 })
 
 it('takes the spot into the high stretch of a pass climbing past STEEP', async () => {
   const { sky } = await mounted()
-  const pass    = passOf(2)
+  const pass = passOf(2)
   sky.tracks.add([pass], new Float32Array(2 * TRACK_WIDTH).fill(45), Uint32Array.of(0), 2)
   sky.selected.value = pass
-  sky.done.value     = true
+  sky.done.value = true
   await flushPromises()
   const { latitude, longitude } = sky.spot.value
-  expect(cameraForBounds.mock.calls.map(([{ points }]) => points.at(-1)))
-    .toEqual([[longitude, latitude], [45, 45]])
+  expect(cameraForBounds.mock.calls.map(([{ points }]) => points.at(-1))).toEqual([
+    [longitude, latitude],
+    [45, 45]
+  ])
 })
 
 it.each([
@@ -448,15 +521,18 @@ it.each([
   await flushPromises()
   await wrapper.get('button[aria-label="Zoom in"]').trigger('click')
   await wrapper.get('[data-map] > div').trigger('keydown', { key: '-' })
-  expect([wrapper.find('[role="alert"]').exists(), sky.blank.value, easeTo.mock.calls])
-    .toEqual([false, true, []])
+  expect([wrapper.find('[role="alert"]').exists(), sky.blank.value, easeTo.mock.calls]).toEqual([false, true, []])
 })
 
 it.each([
   ['draws each frame while the map can draw', () => {}, 1],
-  ['draws no frame once a lost context fails to come back', () => {
-    fire('error', { error: new GPU() })
-  }, 0]
+  [
+    'draws no frame once a lost context fails to come back',
+    () => {
+      fire('error', { error: new GPU() })
+    },
+    0
+  ]
 ])('%s', async (_, lose, drawn) => {
   await mounted()
   const loop = frame.mock.lastCall![0]
@@ -478,16 +554,16 @@ it.each([
   ['leaves the map in color where the catalog failed partway', { count: 9, fetched: 0 }, false]
 ])('%s', async (_, loaded, grayed) => {
   const { sky, wrapper } = await mounted()
-  sky.loaded.value       = loaded
-  sky.failed.value       = 'TypeError: Failed to fetch'
+  sky.loaded.value = loaded
+  sky.failed.value = 'TypeError: Failed to fetch'
   await flushPromises()
   expect(wrapper.find('.backdrop-grayscale').exists()).toBe(grayed)
 })
 
 it('leaves the wheel to the page once a lost context fails to come back, whatever the pass', async () => {
   const { pass, sky, wrapper } = await mounted()
-  sky.selected.value           = pass
-  sky.done.value               = true
+  sky.selected.value = pass
+  sky.done.value = true
   fire('error', { error: new GPU() })
   await flushPromises()
   const wheel = new WheelEvent('wheel', { cancelable: true, deltaY: -100 })
@@ -497,24 +573,32 @@ it('leaves the wheel to the page once a lost context fails to come back, whateve
 
 it('draws again on a later mount where the browser can draw', async () => {
   const { SkyMap, sky } = await mounted(new GPU())
-  thrown.value          = null
+  thrown.value = null
   mount(SkyMap)
   await flushPromises()
   expect(sky.blank.value).toBe(false)
 })
 
 it('passes on any other error the map throws as it is made, leaving the map drawable', async () => {
-  const error   = new Error('Invalid style')
+  const error = new Error('Invalid style')
   const { sky } = await mounted(error)
   expect([caught.mock.lastCall?.[0], sky.blank.value]).toEqual([error, false])
 })
 
 it('keeps names out of the zoom buttons, reading each marked panel’s box', async () => {
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-    .mockReturnValue({ bottom: 120, height: 100, left: 20, right: 70, top: 20, width: 50 } as DOMRect)
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    bottom: 120,
+    height: 100,
+    left: 20,
+    right: 70,
+    top: 20,
+    width: 50
+  } as DOMRect)
   const { wrapper } = await mounted()
-  expect([wrapper.get('[aria-label="Zoom"]').attributes('data-label-clear'), drawn.overlay.covered()])
-    .toEqual(['true', [{ bottom: 100, left: 0, right: 50, top: 0 }]])
+  expect([wrapper.get('[aria-label="Zoom"]').attributes('data-label-clear'), drawn.overlay.covered()]).toEqual([
+    'true',
+    [{ bottom: 100, left: 0, right: 50, top: 0 }]
+  ])
   vi.restoreAllMocks()
 })
 
@@ -528,13 +612,20 @@ it('places the names again once the sheet covers more of the map', async () => {
 
 it('observes a panel beside the map once the page turns to a phone’s width, but no zoom button', async () => {
   const resized = { run: () => {}, targets: [] as Element[] }
-  vi.stubGlobal('ResizeObserver', class {
-    constructor(run: () => void) { resized.run = run }
-    disconnect() {}
-    observe(target: Element) { resized.targets.push(target) }
-  })
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(run: () => void) {
+        resized.run = run
+      }
+      disconnect() {}
+      observe(target: Element) {
+        resized.targets.push(target)
+      }
+    }
+  )
   const { turn, wrapper } = await mounted()
-  const panel             = document.createElement('div')
+  const panel = document.createElement('div')
   panel.toggleAttribute('data-label-clear')
   wrapper.element.parentElement!.append(panel)
   turn(true)
@@ -559,8 +650,8 @@ it.each([
 
 it('counts each frame the overlay draws in the map’s `drawn`', async () => {
   const { wrapper } = await mounted()
-  const element     = wrapper.get('[data-map]').element as HTMLElement & { drawn?: number }
-  const loop        = frame.mock.calls.at(-1)![0]
+  const element = wrapper.get('[data-map]').element as HTMLElement & { drawn?: number }
+  const loop = frame.mock.calls.at(-1)![0]
   loop(0)
   loop(16)
   loop(32)

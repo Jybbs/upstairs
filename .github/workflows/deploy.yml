@@ -14,6 +14,7 @@ on:
       - .github/workflows/deploy.yml
       - .mise/**
       - bun.lock
+      - bunfig.toml
       - docs/**
       - package.json
       - rust/**
@@ -45,13 +46,13 @@ jobs:
 
       - name : Provision
         uses : $/.github/actions/provision
-        with : { tools: bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen }
+        with : { tools: aqua:WebAssembly/binaryen bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen }
 
       - name : Press the site and check its links
         run  : mise run site:links
 
       - name : Run the suite under coverage
-        if   : &pushed github.event_name != 'pull_request'
+        if   : &pushed github.ref == 'refs/heads/main'
         run  : mise run site:coverage
 
       - name : Write the coverage figure the badge reads
@@ -60,7 +61,7 @@ jobs:
 
       - name : Attach the pressed site
         uses : actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with : { if-no-files-found: error, name: site, path: docs/.vitepress/dist, retention-days: 1 }
+        with : { if-no-files-found: error, include-hidden-files: true, name: site, path: docs/.vitepress/dist, retention-days: 1 }
 
   site:
     name            : 🌐 Site

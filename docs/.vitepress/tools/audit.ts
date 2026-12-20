@@ -4,16 +4,22 @@
  * newest release `version` reports, for each tool with a listed advisory.
  */
 interface Audit {
-  latest          : { ids: string[], tool: string, version: string }[]
-  unchecked       : { tool: string, version: string }[]
-  vulnerabilities : { aliases: string[], fixed: string[], id: string, summary: string, tool: string, version: string }[]
+  latest: { ids: string[]; tool: string; version: string }[]
+  unchecked: { tool: string; version: string }[]
+  vulnerabilities: { aliases: string[]; fixed: string[]; id: string; summary: string; tool: string; version: string }[]
 }
 
 /**
  * The first word of each line of a list that opens each line on a name and
  * continues on its reason, as `AUDIT_IGNORE` and `AUDIT_UNCHECKED` set it out.
  */
-const namesOf = (list = '') => new Set(list.split('\n').map(line => line.split(/\s/, 1)[0]).filter(Boolean))
+const namesOf = (list = '') =>
+  new Set(
+    list
+      .split('\n')
+      .map(line => line.split(/\s/, 1)[0])
+      .filter(Boolean)
+  )
 
 /**
  * Returns each advisory in `audit` that `ignore` lists neither by its ID nor by
@@ -23,26 +29,36 @@ const namesOf = (list = '') => new Set(list.split('\n').map(line => line.split(/
  */
 export const findingsOf = (audit: Audit, ignore?: string, unchecked?: string): string[] => {
   const ignored = namesOf(ignore)
-  const named   = namesOf(unchecked)
-  const listed  = ({ aliases, id }: Audit['vulnerabilities'][number]) => [id, ...aliases].some(name => ignored.has(name))
-  const lift    = ({ aliases, fixed, id, tool }: Audit['vulnerabilities'][number]) => {
+  const named = namesOf(unchecked)
+  const listed = ({ aliases, id }: Audit['vulnerabilities'][number]) => [id, ...aliases].some(name => ignored.has(name))
+  const lift = ({ aliases, fixed, id, tool }: Audit['vulnerabilities'][number]) => {
     const names = [id, ...aliases]
-    return fixed[0] ?? audit.latest.find(newest => newest.tool === tool && !names.some(name => newest.ids.includes(name)))?.version
+    return (
+      fixed[0] ??
+      audit.latest.find(newest => newest.tool === tool && !names.some(name => newest.ids.includes(name)))?.version
+    )
   }
   return [
     ...audit.vulnerabilities
       .filter(vulnerability => !listed(vulnerability))
-      .map(({ id, summary, tool, version }) =>
-        `${tool}@${version} has the advisory ${id}, ${summary.replace(/\s+/g, ' ').trim()}, so lift the tool or list the advisory in AUDIT_IGNORE beside its reason`),
-    ...audit.vulnerabilities
-      .filter(listed)
-      .flatMap(vulnerability => {
-        const version = lift(vulnerability)
-        return version ? [`a release patching ${vulnerability.id}, so delete its line from AUDIT_IGNORE in .mise/config.toml and lift ${vulnerability.tool} to ${version}`] : []
-      }),
+      .map(
+        ({ id, summary, tool, version }) =>
+          `${tool}@${version} has the advisory ${id}, ${summary.replace(/\s+/g, ' ').trim()}, so lift the tool or list the advisory in AUDIT_IGNORE beside its reason`
+      ),
+    ...audit.vulnerabilities.filter(listed).flatMap(vulnerability => {
+      const version = lift(vulnerability)
+      return version
+        ? [
+            `a release patching ${vulnerability.id}, so delete its line from AUDIT_IGNORE in .mise/config.toml and lift ${vulnerability.tool} to ${version}`
+          ]
+        : []
+    }),
     ...audit.unchecked
       .filter(({ tool }) => !named.has(tool))
-      .map(({ tool, version }) => `${tool}@${version} is a tool the audit cannot check, so list it in AUDIT_UNCHECKED beside its reason`)
+      .map(
+        ({ tool, version }) =>
+          `${tool}@${version} is a tool the audit cannot check, so list it in AUDIT_UNCHECKED beside its reason`
+      )
   ]
 }
 

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import ICONS      from '../../../../docs/.vitepress/lib/site/icons.json' with { type: 'json' }
+import ICONS from '../../../../docs/.vitepress/lib/site/icons.json' with { type: 'json' }
 import { iconOf } from '../../../../docs/.vitepress/lib/site/icons.ts'
 
 it.each([

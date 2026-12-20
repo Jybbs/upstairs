@@ -1,28 +1,28 @@
-import { useElementSize, usePreferredReducedMotion }                  from '@vueuse/core'
+import { useElementSize, usePreferredReducedMotion } from '@vueuse/core'
 import { computed, defineComponent, onBeforeUnmount, ref, useId, watch } from 'vue'
 
 import { GRID_STEP, TRACK_STEP } from '../lib/orbit/scan.ts'
-import { clamp, Spring }         from '../lib/site/motion.ts'
-import { pathOf }                from '../lib/site/paths.ts'
-import { usePlay }               from '../lib/site/play.ts'
-import { useSlider }             from '../lib/site/slider.ts'
-import { titleOf, useDrawings }  from '../lib/state/drawings.ts'
-import Readings                  from './Readings.tsx'
+import { clamp, Spring } from '../lib/site/motion.ts'
+import { pathOf } from '../lib/site/paths.ts'
+import { usePlay } from '../lib/site/play.ts'
+import { useSlider } from '../lib/site/slider.ts'
+import { titleOf, useDrawings } from '../lib/state/drawings.ts'
+import Readings from './Readings.tsx'
 
-const CARRY  = 0.12
-const FLING  = 6
+const CARRY = 0.12
+const FLING = 6
 const FOLLOW = 28
-const INSET  = 16
-const LAND   = 22
+const INSET = 16
+const LAND = 22
 /**
  * Milliseconds between two stops as the scale plays, the length of the site's
  * main motion.
  */
-const PACE   = 650
+const PACE = 650
 const RADIUS = 3.5
-const STOPS  = [10, 15, 20, TRACK_STEP, 45, 60, 90, GRID_STEP, 180, 240]
-const LAST   = STOPS.length - 1
-const NAMES  = STOPS.map(step => step < 60 ? `${step} S` : `${step / 60} MIN`)
+const STOPS = [10, 15, 20, TRACK_STEP, 45, 60, 90, GRID_STEP, 180, 240]
+const LAST = STOPS.length - 1
+const NAMES = STOPS.map(step => (step < 60 ? `${step} S` : `${step / 60} MIN`))
 
 /**
  * Draws a pass of the space station sampled at a spacing the reader drags along
@@ -36,17 +36,17 @@ export default defineComponent(
   () => {
     const { drawings, failure } = useDrawings()
 
-    const clip    = `peak-${useId()}`
-    const frame   = ref<HTMLElement>()
-    const gap     = ref<SVGRectElement>()
-    const handle  = ref<SVGGElement>()
-    const level   = ref<SVGLineElement>()
-    const missed  = ref('')
+    const clip = `peak-${useId()}`
+    const frame = ref<HTMLElement>()
+    const gap = ref<SVGRectElement>()
+    const handle = ref<SVGGElement>()
+    const level = ref<SVGLineElement>()
+    const missed = ref('')
     const samples = ref<SVGGElement>()
-    const summit  = ref<SVGCircleElement>()
-    const motion  = usePreferredReducedMotion()
-    const size    = useElementSize(frame)
-    const width   = computed(() => Math.round(size.width.value))
+    const summit = ref<SVGCircleElement>()
+    const motion = usePreferredReducedMotion()
+    const size = useElementSize(frame)
+    const width = computed(() => Math.round(size.width.value))
 
     /**
      * Reads the scanned pass at every stop, meaning the time of its highest
@@ -56,25 +56,22 @@ export default defineComponent(
     const scale = computed(() => {
       const pass = drawings.value?.scanned
       if (!pass) return null
-      const tops   = STOPS.map(step => pass.highest(step))
+      const tops = STOPS.map(step => pass.highest(step))
       const misses = STOPS.map(step => pass.miss(step))
-      const ranks  = STOPS.map((step, index) => {
+      const ranks = STOPS.map((step, index) => {
         const times = pass.comb(step)
-        const top   = times.indexOf(tops[index])
+        const top = times.indexOf(tops[index])
         return [-top, times.length - 1 - top]
       })
       const low = Math.min(...ranks.map(([first]) => first))
       return {
-        count  : Math.max(...ranks.map(([, last]) => last)) - low + 1,
-        exact  : misses.map(degrees),
-        low    : low,
-        misses : misses,
-        pass   : pass,
-        tops   : tops,
-        words  : Array.from(
-          { length: Math.ceil(Math.max(...misses) * 100) + 2 },
-          (_, at) => degrees(at / 100)
-        )
+        count: Math.max(...ranks.map(([, last]) => last)) - low + 1,
+        exact: misses.map(degrees),
+        low: low,
+        misses: misses,
+        pass: pass,
+        tops: tops,
+        words: Array.from({ length: Math.ceil(Math.max(...misses) * 100) + 2 }, (_, at) => degrees(at / 100))
       }
     })
 
@@ -83,30 +80,32 @@ export default defineComponent(
       if (!pass || !width.value) return null
       const full = width.value
       const tall = Math.round(clamp(full * 0.46, 250, 300)) + 8
-      const box  = {
-        bottom : tall - 74,
-        height : tall - 108,
-        left   : 4,
-        right  : full - 4,
-        top    : 34,
-        width  : full - 8
+      const box = {
+        bottom: tall - 74,
+        height: tall - 108,
+        left: 4,
+        right: full - 4,
+        top: 34,
+        width: full - 8
       }
       const ceiling = Math.ceil(pass.pass.peak / 10) * 10
-      const span    = box.width / (pass.to - pass.from)
-      const x       = (time: number) => box.left + (time - pass.from) * span
-      const y       = (elevation: number) => box.bottom - elevation / ceiling * box.height
-      const curve   = Array.from(pass.curve, (elevation, index): [number, number] =>
-        [x(pass.from + index * 1000), y(elevation)]).filter((_, index) => pass.curve[index] >= 0)
+      const span = box.width / (pass.to - pass.from)
+      const x = (time: number) => box.left + (time - pass.from) * span
+      const y = (elevation: number) => box.bottom - (elevation / ceiling) * box.height
+      const curve = Array.from(pass.curve, (elevation, index): [number, number] => [
+        x(pass.from + index * 1000),
+        y(elevation)
+      ]).filter((_, index) => pass.curve[index] >= 0)
       return {
-        along : (stop: number) => INSET + stop / LAST * (full - 2 * INSET),
-        below : tall - 48,
-        box   : box,
-        curve : pathOf(curve),
-        full  : full,
-        peak  : { x: x(pass.pass.peakAt), y: y(pass.pass.peak) },
-        tall  : tall,
-        x     : x,
-        y     : y
+        along: (stop: number) => INSET + (stop / LAST) * (full - 2 * INSET),
+        below: tall - 48,
+        box: box,
+        curve: pathOf(curve),
+        full: full,
+        peak: { x: x(pass.pass.peakAt), y: y(pass.pass.peak) },
+        tall: tall,
+        x: x,
+        y: y
       }
     })
 
@@ -119,37 +118,39 @@ export default defineComponent(
 
     const knob = new Spring()
 
-    let aim     = 0
+    let aim = 0
     let pointer = 0
-    let raf     = 0
-    let said    = -1
-    let seen    = 0
-    let speed   = 0
-    let then    = 0
+    let raf = 0
+    let said = -1
+    let seen = 0
+    let speed = 0
+    let then = 0
 
     /**
      * The lengths and the transform a frame writes, bound to the nodes the
      * drawing made when it last fit.
      */
-    let nodes: {
-      gapHeight : SVGLength
-      gapY      : SVGLength
-      levelA    : SVGLength
-      levelB    : SVGLength
-      place     : SVGTransform
-      radii     : SVGLength[]
-      topX      : SVGLength
-      topY      : SVGLength
-      xs        : SVGLength[]
-      ys        : SVGLength[]
-    } | undefined
+    let nodes:
+      | {
+          gapHeight: SVGLength
+          gapY: SVGLength
+          levelA: SVGLength
+          levelB: SVGLength
+          place: SVGTransform
+          radii: SVGLength[]
+          topX: SVGLength
+          topY: SVGLength
+          xs: SVGLength[]
+          ys: SVGLength[]
+        }
+      | undefined
 
     const degrees = (elevation: number) => `${elevation.toFixed(2)}°`
 
     const kick = () => {
       if (raf) return
       then = performance.now()
-      raf  = requestAnimationFrame(tick)
+      raf = requestAnimationFrame(tick)
     }
 
     const moved = () => {
@@ -168,18 +169,17 @@ export default defineComponent(
      * keeping where along the scale the pointer stands and how fast it moves.
      */
     const pick = (x: number): number => {
-      const stop = clamp((x - INSET) / (width.value - 2 * INSET) * LAST, 0, LAST)
-      const now  = performance.now()
-      if (slider.grip.gripped.value)
-        speed = 0.6 * (stop - pointer) / (Math.max(now - seen, 16) / 1000) + 0.4 * speed
+      const stop = clamp(((x - INSET) / (width.value - 2 * INSET)) * LAST, 0, LAST)
+      const now = performance.now()
+      if (slider.grip.gripped.value) speed = (0.6 * (stop - pointer)) / (Math.max(now - seen, 16) / 1000) + 0.4 * speed
       pointer = stop
-      seen    = now
+      seen = now
       return Math.round(stop)
     }
 
     const press = (event: PointerEvent) => {
       speed = 0
-      seen  = performance.now()
+      seen = performance.now()
       slider.grip.press(event)
     }
 
@@ -192,7 +192,7 @@ export default defineComponent(
       slider.go(clamp(pointer + clamp(speed * CARRY, -0.45, 0.45), 0, LAST))
     }
 
-    const shown  = ref(STOPS.indexOf(TRACK_STEP))
+    const shown = ref(STOPS.indexOf(TRACK_STEP))
     const slider = useSlider(STOPS.length, shown, pick, moved)
 
     /**
@@ -204,36 +204,37 @@ export default defineComponent(
       if (!view || !data || !nodes) return
       const springs = dots.value
       let along = 0
-      let when  = 0
-      let top   = 0
+      let when = 0
+      let top = 0
       for (let index = 0; index < data.count; index++) {
-        const rank      = index + data.low
-        const stop      = clamp(springs[index].position, 0, LAST)
-        const time      = timeAt(stop, rank)
+        const rank = index + data.low
+        const stop = clamp(springs[index].position, 0, LAST)
+        const time = timeAt(stop, rank)
         const elevation = data.pass.elevationAt(time)
-        nodes.xs[index].value    = view.x(time)
-        nodes.ys[index].value    = view.y(Math.max(elevation, -3))
-        nodes.radii[index].value = elevation >= 0
-          ? RADIUS
-          : RADIUS * clamp(1 + elevation / 1.5, 0, 1) * clamp(Math.abs(stop - Math.round(stop)) * 6, 0, 1)
+        nodes.xs[index].value = view.x(time)
+        nodes.ys[index].value = view.y(Math.max(elevation, -3))
+        nodes.radii[index].value =
+          elevation >= 0
+            ? RADIUS
+            : RADIUS * clamp(1 + elevation / 1.5, 0, 1) * clamp(Math.abs(stop - Math.round(stop)) * 6, 0, 1)
         if (rank !== 0) continue
         along = stop
-        when  = time
-        top   = elevation
+        when = time
+        top = elevation
       }
-      const index  = Math.min(Math.floor(along), LAST - 1)
-      const miss   = data.misses[index] + (along - index) * (data.misses[index + 1] - data.misses[index])
+      const index = Math.min(Math.floor(along), LAST - 1)
+      const miss = data.misses[index] + (along - index) * (data.misses[index + 1] - data.misses[index])
       const height = view.y(data.pass.pass.peak - miss)
-      nodes.topX.value      = view.x(when)
-      nodes.topY.value      = view.y(top)
-      nodes.levelA.value    = height
-      nodes.levelB.value    = height
-      nodes.gapY.value      = view.y(data.pass.pass.peak)
+      nodes.topX.value = view.x(when)
+      nodes.topY.value = view.y(top)
+      nodes.levelA.value = height
+      nodes.levelB.value = height
+      nodes.gapY.value = view.y(data.pass.pass.peak)
       nodes.gapHeight.value = Math.max(0, height - nodes.gapY.value)
       nodes.place.setTranslate(view.along(clamp(knob.position, -0.25, LAST + 0.25)), view.below)
       const word = clamp(Math.round(miss * 100), 0, data.words.length - 1)
       if (word === said) return
-      said         = word
+      said = word
       missed.value = data.words[word]
     }
 
@@ -246,19 +247,20 @@ export default defineComponent(
       aim = stop
       for (const dot of dots.value) dot.rest(stop)
       render()
-      said         = -1
+      said = -1
       missed.value = scale.value?.exact[stop] ?? ''
     }
 
-    const spoken = (index: number) => `A sample every ${NAMES[index].toLowerCase()}, `
-      + `peak missed by ${scale.value!.misses[index].toFixed(2)} degrees`
+    const spoken = (index: number) =>
+      `A sample every ${NAMES[index].toLowerCase()}, ` +
+      `peak missed by ${scale.value!.misses[index].toFixed(2)} degrees`
 
     const still = () => motion.value === 'reduce'
 
     const tick = (now: number) => {
       const dt = clamp((now - then) / 1000, 0, 0.032)
       then = now
-      raf  = 0
+      raf = 0
       if (still()) return settle(shown.value)
       const held = slider.grip.gripped.value
       let moving = !held && knob.advance(aim, LAND, dt)
@@ -274,29 +276,33 @@ export default defineComponent(
      */
     const timeAt = (stop: number, rank: number) => {
       const { tops } = scale.value!
-      const index    = Math.min(Math.floor(stop), LAST - 1)
-      const from     = tops[index] + rank * STOPS[index] * 1000
+      const index = Math.min(Math.floor(stop), LAST - 1)
+      const from = tops[index] + rank * STOPS[index] * 1000
       return from + (stop - index) * (tops[index + 1] + rank * STOPS[index + 1] * 1000 - from)
     }
 
-    watch(layout, view => {
-      if (!view || !samples.value) return
-      const marks = [...samples.value.children] as SVGCircleElement[]
-      nodes = {
-        gapHeight : gap.value!.height.baseVal,
-        gapY      : gap.value!.y.baseVal,
-        levelA    : level.value!.y1.baseVal,
-        levelB    : level.value!.y2.baseVal,
-        place     : handle.value!.transform.baseVal.getItem(0),
-        radii     : marks.map(mark => mark.r.baseVal),
-        topX      : summit.value!.cx.baseVal,
-        topY      : summit.value!.cy.baseVal,
-        xs        : marks.map(mark => mark.cx.baseVal),
-        ys        : marks.map(mark => mark.cy.baseVal)
-      }
-      if (raf) render()
-      else settle(shown.value)
-    }, { flush: 'post' })
+    watch(
+      layout,
+      view => {
+        if (!view || !samples.value) return
+        const marks = [...samples.value.children] as SVGCircleElement[]
+        nodes = {
+          gapHeight: gap.value!.height.baseVal,
+          gapY: gap.value!.y.baseVal,
+          levelA: level.value!.y1.baseVal,
+          levelB: level.value!.y2.baseVal,
+          place: handle.value!.transform.baseVal.getItem(0),
+          radii: marks.map(mark => mark.r.baseVal),
+          topX: summit.value!.cx.baseVal,
+          topY: summit.value!.cy.baseVal,
+          xs: marks.map(mark => mark.cx.baseVal),
+          ys: marks.map(mark => mark.cy.baseVal)
+        }
+        if (raf) render()
+        else settle(shown.value)
+      },
+      { flush: 'post' }
+    )
 
     usePlay(
       computed(() => layout.value && frame.value),
@@ -313,28 +319,26 @@ export default defineComponent(
 
       return (
         <figure ref={frame} class="panel">
-          {failure.value
-            ? <p class="caps m-0 text-base text-soft">{failure.value}</p>
-            : [
+          {failure.value ? (
+            <p class="caps m-0 text-base text-soft">{failure.value}</p>
+          ) : (
+            [
               <div class="caps mb-3 text-base leading-snug text-soft">
                 {drawings.value && titleOf(drawings.value, 'scanned')}
                 <br />
                 Drag the knob to change the spacing
               </div>,
               <svg
-                class={[
-                  'drawing group',
-                  slider.grip.gripped.value ? 'cursor-grabbing held' : 'cursor-grab'
-                ]}
+                class={['drawing group', slider.grip.gripped.value ? 'cursor-grabbing held' : 'cursor-grab']}
                 width={view?.full ?? 0}
                 height={view?.tall ?? 0}
                 viewBox={`0 0 ${view?.full ?? 0} ${view?.tall ?? 0}`}
                 aria-label="Time between samples"
                 {...{
                   ...slider.props.value,
-                  onPointercancel : release,
-                  onPointerdown   : press,
-                  onPointerup     : release
+                  onPointercancel: release,
+                  onPointerdown: press,
+                  onPointerup: release
                 }}
                 aria-valuetext={data ? spoken(shown.value) : undefined}
               >
@@ -348,12 +352,7 @@ export default defineComponent(
                       class="fill-lift"
                     />
                     <clipPath id={clip}>
-                      <rect
-                        x={view.box.left}
-                        y={view.box.top}
-                        width={view.box.width}
-                        height={view.box.height}
-                      />
+                      <rect x={view.box.left} y={view.box.top} width={view.box.width} height={view.box.height} />
                     </clipPath>
                     <path d={`M${view.box.left} ${view.y(0)}H${view.box.right}`} class="axis" />
                     <g clip-path={`url(#${clip})`}>
@@ -381,12 +380,7 @@ export default defineComponent(
                     </g>
                     <circle ref={summit} r="7.5" class="fill-none stroke-ink stroke-[1.5]" />
                     <circle cx={view.peak.x} cy={view.peak.y} r="5.5" class="fill-u" />
-                    <text
-                      x={view.peak.x}
-                      y={view.peak.y - 13}
-                      class="caps fill-soft text-base"
-                      text-anchor="middle"
-                    >
+                    <text x={view.peak.x} y={view.peak.y - 13} class="caps fill-soft text-base" text-anchor="middle">
                       PEAK
                     </text>
                     <path d={`M${INSET} ${view.below}H${view.full - INSET}`} class="axis" />
@@ -399,15 +393,14 @@ export default defineComponent(
                             y={view.below + 36}
                             class="caps fill-soft text-base"
                             text-anchor="middle"
-                          >{NAMES[index]}</text>
+                          >
+                            {NAMES[index]}
+                          </text>
                         )}
                       </g>
                     ))}
                     <g ref={handle} transform="translate(0 0)">
-                      <circle
-                        r="19"
-                        class="fill-none stroke-u stroke-2 opacity-0 group-focus-visible:opacity-100"
-                      />
+                      <circle r="19" class="fill-none stroke-u stroke-2 opacity-0 group-focus-visible:opacity-100" />
                       <circle
                         r="14"
                         class="fill-panel stroke-ink stroke-2 transition-[stroke,stroke-width] duration-200
@@ -424,7 +417,8 @@ export default defineComponent(
                 )}
               </svg>,
               <Readings readings={readings.value} />
-            ]}
+            ]
+          )}
         </figure>
       )
     }

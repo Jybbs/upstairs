@@ -1,7 +1,7 @@
 import { defineComponent } from 'vue'
 
 import { type Moment, NAMES, STEPS, type Step } from '../lib/state/words.ts'
-import StepMark                                from './StepMark.tsx'
+import StepMark from './StepMark.tsx'
 
 /**
  * The radius of each step's orbit in the drawing's 56-unit box, the catalog
@@ -17,7 +17,7 @@ const RADII = { catalog: 25, map: 9, passes: 17 } as const
  * it reached drawn solid over it, and every other orbit dims.
  */
 export default defineComponent(
-  (props: { moment: Moment, size: number }) => {
+  (props: { moment: Moment; size: number }) => {
     /**
      * Draws the share `share` of the orbit of radius `r`, clockwise from the
      * top.
@@ -27,8 +27,11 @@ export default defineComponent(
         cx="28"
         cy="28"
         r={r}
-        class={[stroke, '[stroke-linecap:round]', spins && 'origin-center [transform-box:fill-box] '
-          + 'motion-safe:animate-[spin_1.6s_linear_infinite]']}
+        class={[
+          stroke,
+          '[stroke-linecap:round]',
+          spins && 'origin-center [transform-box:fill-box] ' + 'motion-safe:animate-[spin_1.6s_linear_infinite]'
+        ]}
         pathLength={1}
         stroke-dasharray={`${share} ${1 - share}`}
         stroke-dashoffset={0.25}

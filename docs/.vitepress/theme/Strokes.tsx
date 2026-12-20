@@ -7,7 +7,7 @@ import type { Stroke } from '../lib/site/seals.ts'
  * kind, those marked clipped inside the clip path `clip`.
  */
 export default defineComponent(
-  (props: { strokes: readonly Stroke[], clip?: string }) => () =>
+  (props: { strokes: readonly Stroke[]; clip?: string }) => () =>
     props.strokes.map(({ at, clipped, d, kind }) => (
       <path
         class={`pen-${kind}`}

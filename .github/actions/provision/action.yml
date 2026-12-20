@@ -26,7 +26,13 @@ runs:
       id    : floor
       shell : bash
       run: |
-        echo "version=$(sed -n 's/^min_version = "\(.*\)"$/\1/p' .mise/config.toml)" >> "$GITHUB_OUTPUT"
+        python3 - <<'PYTHON' >> "$GITHUB_OUTPUT"
+        import tomllib
+        with open(".mise/config.toml", "rb") as file:
+            config = tomllib.load(file)
+        print("version=" + config["min_version"])
+        print("mbx=" + config["tools"]["mr-boxington"])
+        PYTHON
         echo "label=${TOOLS// /+}" >> "$GITHUB_OUTPUT"
         echo "data=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}" >> "$GITHUB_OUTPUT"
 
@@ -37,5 +43,12 @@ runs:
 
     - name : Restore the mbx cache
       if   : inputs.mbx == 'true'
-      uses : jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd # v1.7.4
-      with : { working-directory: rust }
+      uses : jdx/mr-boxington-action@b150db08a5c8bee93ac1dd6a04088a542b425718 # v1.10.1
+      with : { version: "${{ steps.floor.outputs.mbx }}", working-directory: rust }
+
+    - name : Restore Bun downloads
+      if   : inputs.cache == 'true' && contains(inputs.tools, 'bun')
+      uses : actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with :
+        path : .store/bun
+        key  : bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}

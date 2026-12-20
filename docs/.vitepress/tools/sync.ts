@@ -1,22 +1,22 @@
 import { $ } from 'bun'
 
-import manifest        from '../../../package.json' with { type: 'json' }
+import manifest from '../../../package.json' with { type: 'json' }
 import * as repository from './repository.ts'
 
 export type Live = Pick<repository.Ruleset, 'name'> & { id: number }
 
 interface Request {
-  method : 'DELETE' | 'PATCH' | 'POST' | 'PUT'
-  path   : string
-  body?  : unknown
+  method: 'DELETE' | 'PATCH' | 'POST' | 'PUT'
+  path: string
+  body?: unknown
 }
 
 export interface Settings {
-  actions    : Record<string, unknown>
-  pages      : Record<string, unknown>
-  repository : Record<string, unknown>
-  toggles    : Record<string, boolean>
-  workflow   : Record<string, unknown>
+  actions: Record<string, unknown>
+  pages: Record<string, unknown>
+  repository: Record<string, unknown>
+  toggles: Record<string, boolean>
+  workflow: Record<string, unknown>
 }
 
 const REPOSITORY = 'repos/{owner}/{repo}'
@@ -33,8 +33,8 @@ const failureOf = (request: string, result: $.ShellOutput) =>
 
 const labels = async (declared: repository.Repository) => {
   const listed = await $`gh label list --json name --jq .[].name --limit 1000`.text()
-  const live   = listed.split('\n').filter(Boolean)
-  const sync   = new LabelSync(declared.labels, live)
+  const live = listed.split('\n').filter(Boolean)
+  const sync = new LabelSync(declared.labels, live)
   await apply(sync.requests, sync.strays)
 }
 
@@ -42,8 +42,8 @@ const notFound = (result: $.ShellOutput) => result.stderr.includes('(HTTP 404)')
 
 const rulesets = async (declared: repository.Repository) => {
   const settings: Settings = await repository.parseFile(repository.FILES.settings)
-  const live: Live[]       = await $`gh api ${`${REPOSITORY}/rulesets`}`.json()
-  const pages              = await $`gh api ${`${REPOSITORY}/pages`}`.nothrow().quiet()
+  const live: Live[] = await $`gh api ${`${REPOSITORY}/rulesets`}`.json()
+  const pages = await $`gh api ${`${REPOSITORY}/pages`}`.nothrow().quiet()
   if (pages.exitCode && !notFound(pages)) throw failureOf(`GET ${REPOSITORY}/pages`, pages)
   await apply(
     [...requestsOf(!pages.exitCode, settings), ...rulesetRequestsOf(live, declared.rulesets)],
@@ -52,7 +52,7 @@ const rulesets = async (declared: repository.Repository) => {
 }
 
 const send = async ({ body, method, path }: Request) => {
-  const input  = Buffer.from(JSON.stringify(body ?? {}))
+  const input = Buffer.from(JSON.stringify(body ?? {}))
   const result = await $`gh api --method ${method} --input - ${path} < ${input}`.nothrow().quiet()
   if (result.exitCode && !(method === 'DELETE' && notFound(result))) {
     throw failureOf(`${method} ${path}`, result)
@@ -67,17 +67,17 @@ const send = async ({ body, method, path }: Request) => {
  * `POST` creating the site where `site` is false and a `PUT` updating it.
  */
 export const requestsOf = (
-  site     : boolean,
-  settings : Settings,
-  about    : Pick<typeof manifest, 'description' | 'homepage' | 'keywords'> = manifest
+  site: boolean,
+  settings: Settings,
+  about: Pick<typeof manifest, 'description' | 'homepage' | 'keywords'> = manifest
 ): Request[] => [
   {
-    method : 'PATCH',
-    path   : REPOSITORY,
-    body   : {
+    method: 'PATCH',
+    path: REPOSITORY,
+    body: {
       ...settings.repository,
-      description : about.description,
-      homepage    : new URL(about.homepage).host
+      description: about.description,
+      homepage: new URL(about.homepage).host
     }
   },
   { body: { names: about.keywords }, method: 'PUT', path: `${REPOSITORY}/topics` },
@@ -86,9 +86,7 @@ export const requestsOf = (
   ...Object.entries(settings.toggles).map(([toggle, on]): Request => {
     const path = `${REPOSITORY}/${toggle}`
     if (!on) return { method: 'DELETE', path }
-    return toggle === 'pages'
-      ? { body: settings.pages, method: site ? 'PUT' : 'POST', path }
-      : { method: 'PUT', path }
+    return toggle === 'pages' ? { body: settings.pages, method: site ? 'PUT' : 'POST', path } : { method: 'PUT', path }
   })
 ]
 
@@ -119,7 +117,10 @@ export const unnamedOf = (live: Live[], rulesets: repository.Ruleset[]): string[
  * GitHub, matching each row to the live label it writes to.
  */
 export class LabelSync {
-  constructor(readonly declared: repository.RegistryLabel[], readonly live: string[]) {}
+  constructor(
+    readonly declared: repository.RegistryLabel[],
+    readonly live: string[]
+  ) {}
 
   /**
    * The requests that write each registry row to GitHub, updating the live
@@ -129,13 +130,13 @@ export class LabelSync {
   get requests(): Request[] {
     return this.declared.map(label => {
       const { color, description, name } = label
-      const from                         = this.liveNameOf(label)
+      const from = this.liveNameOf(label)
       return from
         ? {
-          body   : { color, description, new_name: name },
-          method : 'PATCH',
-          path   : `${REPOSITORY}/labels/${encodeURIComponent(from)}`
-        }
+            body: { color, description, new_name: name },
+            method: 'PATCH',
+            path: `${REPOSITORY}/labels/${encodeURIComponent(from)}`
+          }
         : { body: { color, description, name }, method: 'POST', path: `${REPOSITORY}/labels` }
     })
   }
@@ -159,8 +160,7 @@ export class LabelSync {
     const word = repository.wordOf(label.name)
     return this.live.includes(label.name)
       ? label.name
-      : this.live.find(name =>
-        !this.declared.some(other => other.name === name) && repository.wordOf(name) === word)
+      : this.live.find(name => !this.declared.some(other => other.name === name) && repository.wordOf(name) === word)
   }
 }
 

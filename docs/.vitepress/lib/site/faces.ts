@@ -1,8 +1,8 @@
-import { readFile }      from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 
 import { create, type Font } from 'fontkit'
-import { decompress }        from 'woff2-encoder'
+import { decompress } from 'woff2-encoder'
 
 /**
  * The faces a card sets its words in, by the name the site gives each.
@@ -14,9 +14,9 @@ export type Faces = Record<keyof typeof FACES, Face>
  * its tracking as a share of that size.
  */
 export interface Setting {
-  size      : number
-  text      : string
-  tracking? : number
+  size: number
+  text: string
+  tracking?: number
 }
 
 /**
@@ -24,9 +24,9 @@ export interface Setting {
  * set, the optical size of a variable face following the size it is set at.
  */
 const FACES = {
-  book    : { axes: { wght: 400 }, cut: 'opsz', font: '@fontsource-variable/newsreader' },
-  display : { axes: {},            cut: '700',  font: '@fontsource/averia-serif-libre' },
-  mono    : { axes: { wght: 500 }, cut: 'wght', font: '@fontsource-variable/jetbrains-mono' }
+  book: { axes: { wght: 400 }, cut: 'opsz', font: '@fontsource-variable/newsreader' },
+  display: { axes: {}, cut: '700', font: '@fontsource/averia-serif-libre' },
+  mono: { axes: { wght: 500 }, cut: 'wght', font: '@fontsource-variable/jetbrains-mono' }
 } as const
 
 /**
@@ -37,15 +37,18 @@ const FACES = {
 export class Face {
   private readonly instances = new Map<number, Font>()
 
-  private constructor(private readonly axes: Readonly<Record<string, number>>, private readonly font: Font) {}
+  private constructor(
+    private readonly axes: Readonly<Record<string, number>>,
+    private readonly font: Font
+  ) {}
 
   /**
    * Reads the face the site names `name`.
    */
   static async read(name: keyof typeof FACES) {
     const { axes, cut, font } = FACES[name]
-    const file                = `${font}/files/${font.split('/')[1]}-latin-${cut}-normal.woff2`
-    const woff2               = await readFile(createRequire(import.meta.url).resolve(file))
+    const file = `${font}/files/${font.split('/')[1]}-latin-${cut}-normal.woff2`
+    const woff2 = await readFile(createRequire(import.meta.url).resolve(file))
     return new Face(axes, create(Buffer.from(await decompress(woff2))) as Font)
   }
 
@@ -65,7 +68,7 @@ export class Face {
    */
   baselineOf(size: number, leading: number) {
     const { ascent, descent, unitsPerEm } = this.font
-    return (leading * size - (ascent - descent) * size / unitsPerEm) / 2 + ascent * size / unitsPerEm
+    return (leading * size - ((ascent - descent) * size) / unitsPerEm) / 2 + (ascent * size) / unitsPerEm
   }
 
   /**
@@ -75,16 +78,19 @@ export class Face {
    */
   outline({ size, text, tracking = 0 }: Setting, x: number, y: number) {
     const scale = size / this.font.unitsPerEm
-    const run   = this.instanceAt(size).layout(text)
-    let pen     = x
-    return run.glyphs.map((glyph, i) => {
-      const at = run.positions[i]
-      const d  = glyph.path.scale(scale, -scale)
-        .translate(pen + at.xOffset * scale, y - at.yOffset * scale)
-        .toSVG()
-      pen     += at.xAdvance * scale + tracking * size
-      return d
-    }).join('')
+    const run = this.instanceAt(size).layout(text)
+    let pen = x
+    return run.glyphs
+      .map((glyph, i) => {
+        const at = run.positions[i]
+        const d = glyph.path
+          .scale(scale, -scale)
+          .translate(pen + at.xOffset * scale, y - at.yOffset * scale)
+          .toSVG()
+        pen += at.xAdvance * scale + tracking * size
+        return d
+      })
+      .join('')
   }
 
   /**
@@ -101,7 +107,7 @@ export class Face {
    */
   widthOf({ size, text, tracking = 0 }: Setting) {
     const run = this.instanceAt(size).layout(text)
-    return run.advanceWidth * size / this.font.unitsPerEm + run.glyphs.length * tracking * size
+    return (run.advanceWidth * size) / this.font.unitsPerEm + run.glyphs.length * tracking * size
   }
 
   private instanceAt(size: number) {

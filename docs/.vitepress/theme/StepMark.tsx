@@ -8,11 +8,11 @@ import type { Step } from '../lib/state/words.ts'
  * where the step failed.
  */
 export default defineComponent(
-  (props: { step: Step, size?: number }) => () => {
+  (props: { step: Step; size?: number }) => () => {
     const size = props.size ?? 8
-    const c    = size / 2
-    const r    = c - 0.75
-    const d    = r * 0.62
+    const c = size / 2
+    const r = c - 0.75
+    const d = r * 0.62
     const ring = (stroke: string) => <circle cx={c} cy={c} r={r} class={stroke} />
     const { mark, share = 0.3 } = props.step
     return (

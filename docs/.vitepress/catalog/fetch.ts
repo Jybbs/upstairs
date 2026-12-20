@@ -7,26 +7,26 @@
  * modification time of the elements file where one is given.
  */
 import { readFile, stat, writeFile } from 'node:fs/promises'
-import { homedir }                   from 'node:os'
-import { join }                      from 'node:path'
-import { parseArgs }                 from 'node:util'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
 
-import { FILE }               from '../lib/orbit/catalog.ts'
-import * as celestrak         from './celestrak.ts'
+import { FILE } from '../lib/orbit/catalog.ts'
+import * as celestrak from './celestrak.ts'
 import { AT_LEAST, activeOf } from './cycle.ts'
-import { encode }             from './encode.ts'
-import { savedLogin }         from './login.ts'
-import * as spacetrack        from './spacetrack.ts'
+import { encode } from './encode.ts'
+import { savedLogin } from './login.ts'
+import * as spacetrack from './spacetrack.ts'
 
 /**
  * What a run reads and writes beyond the files its flags name.
  */
 interface Io {
-  error   : (line: string) => void
-  fetcher : typeof fetch
-  home    : string
-  print   : (line: string) => void
-  target  : string
+  error: (line: string) => void
+  fetcher: typeof fetch
+  home: string
+  print: (line: string) => void
+  target: string
 }
 
 const OPTIONS = { elements: { type: 'string' }, satcat: { type: 'string' } } as const
@@ -40,15 +40,18 @@ const OPTIONS = { elements: { type: 'string' }, satcat: { type: 'string' } } as 
 export const run = async (argv: string[], io: Io) => {
   const { elements, satcat } = parseArgs({ args: argv, options: OPTIONS }).values
   try {
-    const records = elements !== undefined
-      ? spacetrack.queriedOf(JSON.parse(await readFile(elements, 'utf8')))
-      : await new spacetrack.SpaceTrack(io.fetcher).elements(await savedLogin(join(io.home, '.netrc')),
-          error => io.error(`${error.message}, so the session may still be open.`))
-    const codes   = satcat !== undefined
-      ? celestrak.codesOf(await readFile(satcat, 'utf8'))
-      : await celestrak.download(celestrak.fetchFrom(io.fetcher, celestrak.SATCAT), celestrak.codesOf)
+    const records =
+      elements !== undefined
+        ? spacetrack.queriedOf(JSON.parse(await readFile(elements, 'utf8')))
+        : await new spacetrack.SpaceTrack(io.fetcher).elements(await savedLogin(join(io.home, '.netrc')), error =>
+            io.error(`${error.message}, so the session may still be open.`)
+          )
+    const codes =
+      satcat !== undefined
+        ? celestrak.codesOf(await readFile(satcat, 'utf8'))
+        : await celestrak.download(celestrak.fetchFrom(io.fetcher, celestrak.SATCAT), celestrak.codesOf)
     const fetched = elements !== undefined ? (await stat(elements)).mtimeMs : Date.now()
-    const active  = activeOf(codes, records)
+    const active = activeOf(codes, records)
     if (active.length < AT_LEAST) {
       io.error(`Expected ${AT_LEAST} or more active payloads, got ${active.length}.`)
       return 1
@@ -57,8 +60,13 @@ export const run = async (argv: string[], io: Io) => {
     io.print(`${active.length} satellites written to ${io.target}`)
     return 0
   } catch (error) {
-    if (!(error instanceof celestrak.Failed || error instanceof celestrak.Unreachable
-          || error instanceof spacetrack.Failure || error instanceof SyntaxError)) throw error
+    if (!(
+      error instanceof celestrak.Failed ||
+      error instanceof celestrak.Unreachable ||
+      error instanceof spacetrack.Failure ||
+      error instanceof SyntaxError
+    ))
+      throw error
     io.error(`${error.message}.`)
     return 1
   }
@@ -66,9 +74,9 @@ export const run = async (argv: string[], io: Io) => {
 
 if (import.meta.main)
   process.exitCode = await run(process.argv.slice(2), {
-    error   : line => console.error(line),
-    fetcher : fetch,
-    home    : homedir(),
-    print   : line => console.log(line),
-    target  : join(import.meta.dirname, '../../public', FILE)
+    error: line => console.error(line),
+    fetcher: fetch,
+    home: homedir(),
+    print: line => console.log(line),
+    target: join(import.meta.dirname, '../../public', FILE)
   })

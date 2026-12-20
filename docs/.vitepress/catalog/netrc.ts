@@ -4,24 +4,24 @@
  * double quote, or a backslash is quoted with the escapes curl reads since
  * 7.84.0, per https://everything.curl.dev/usingcurl/netrc.html.
  */
-import { constants }                  from 'node:fs'
+import { constants } from 'node:fs'
 import { link, open, rename, unlink } from 'node:fs/promises'
 
 export interface Login {
-  identity : string
-  password : string
+  identity: string
+  password: string
 }
 
 interface Token {
-  end   : number
-  start : number
-  value : string
+  end: number
+  start: number
+  value: string
 }
 
 interface Entry {
-  login?    : Token
-  machine?  : Token
-  password? : Token
+  login?: Token
+  machine?: Token
+  password?: Token
 }
 
 /**
@@ -30,7 +30,7 @@ interface Entry {
  */
 const snapshotOf = async (path: string) => {
   const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
-  const file  = await open(path, flags).catch((error: NodeJS.ErrnoException) => {
+  const file = await open(path, flags).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'ENOENT') throw error
   })
   if (!file) return { mode: 0o600, path, stamp: null, text: '' }
@@ -39,7 +39,7 @@ const snapshotOf = async (path: string) => {
     if (stat.isDirectory()) throw Object.assign(new Error('The .netrc is a directory'), { code: 'EISDIR' })
     if (!stat.isFile() || stat.nlink !== 1n) throw new Error('Expected a regular .netrc without links')
     const stamp = `${stat.dev}/${stat.ino}/${stat.ctimeNs}/${stat.mtimeNs}`
-    const text  = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.readFile())
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.readFile())
     return { mode: Number(stat.mode) & 0o777, path, stamp, text }
   } finally {
     await file.close()
@@ -53,8 +53,8 @@ const ESCAPES = { '\n': 'n', '\r': 'r', '\t': 't' } as { [character: string]: st
  * A comment, a quoted token capturing what sits between its quotes, or a
  * bare token.
  */
-const TOKEN   = /#[^\r\n]*|"((?:\\.|[^"\\])*)"|(\S+)/g
-const VALUED  = ['account', 'login', 'password'] as const
+const TOKEN = /#[^\r\n]*|"((?:\\.|[^"\\])*)"|(\S+)/g
+const VALUED = ['account', 'login', 'password'] as const
 const ESCAPED = Object.fromEntries(Object.entries(ESCAPES).map(([character, escape]) => [escape, character]))
 
 const quoted = (value: string) =>
@@ -62,17 +62,16 @@ const quoted = (value: string) =>
     ? `"${value.replaceAll(/[\\"\n\r\t]/g, character => `\\${ESCAPES[character] ?? character}`)}"`
     : value
 
-const unquoted = (value: string) =>
-  value.replaceAll(/\\(.)/gs, (_, escape: string) => ESCAPED[escape] ?? escape)
+const unquoted = (value: string) => value.replaceAll(/\\(.)/gs, (_, escape: string) => ESCAPED[escape] ?? escape)
 
 /**
  * The token positions of one file, so an edit changes only credential values.
  */
 export class Netrc {
   private constructor(
-    readonly text             : string,
-    private readonly entries  : Entry[],
-    private readonly inMacro  : boolean,
+    readonly text: string,
+    private readonly entries: Entry[],
+    private readonly inMacro: boolean,
     private readonly snapshot?: Snapshot
   ) {}
 
@@ -82,10 +81,10 @@ export class Netrc {
    */
   static parse(text: string, snapshot?: Snapshot) {
     const entries: Entry[] = []
-    const pattern          = new RegExp(TOKEN)
-    let inMacro            = false
+    const pattern = new RegExp(TOKEN)
+    let inMacro = false
     let key: (typeof VALUED)[number] | 'machine' | undefined
-    for (let match; (match = pattern.exec(text)); ) {
+    for (let match; (match = pattern.exec(text));) {
       if (match[1] === undefined && match[2] === undefined) continue
       const value = match[2] ?? unquoted(match[1]!)
       const token = { end: pattern.lastIndex, start: match.index, value }
@@ -125,8 +124,8 @@ export class Netrc {
   savedFor(machine: string): Partial<Login> {
     const entry = this.entryFor(machine)
     return {
-      ...entry?.login    && { identity: entry.login.value },
-      ...entry?.password && { password: entry.password.value }
+      ...(entry?.login && { identity: entry.login.value }),
+      ...(entry?.password && { password: entry.password.value })
     }
   }
 
@@ -135,19 +134,26 @@ export class Netrc {
    * the host. Apply the edits from the end to keep the offsets valid.
    */
   withLogin(machine: string, login: Login) {
-    const entry    = this.entryFor(machine)
+    const entry = this.entryFor(machine)
     const identity = quoted(login.identity)
     const password = quoted(login.password)
     if (!entry?.machine) {
       const end = this.text.includes('\r\n') ? '\r\n' : '\n'
       const gap = this.text && !this.text.endsWith('\n') ? end : ''
-      return this.text + gap + (this.inMacro ? end : '')
-           + `machine ${quoted(machine)} login ${identity} password ${password}${end}`
+      return (
+        this.text +
+        gap +
+        (this.inMacro ? end : '') +
+        `machine ${quoted(machine)} login ${identity} password ${password}${end}`
+      )
     }
     const { end } = entry.machine
-    const edits   = []
-    let missing   = ''
-    for (const [key, value] of [['login', identity], ['password', password]] as const) {
+    const edits = []
+    let missing = ''
+    for (const [key, value] of [
+      ['login', identity],
+      ['password', password]
+    ] as const) {
       const token = entry[key]
       if (token) edits.push({ ...token, value })
       else missing += ` ${key} ${value}`
@@ -170,7 +176,7 @@ export class Netrc {
     const text = this.withLogin(machine, login)
     const lock = path + '.lock'
     const file = await open(lock, 'wx', 0o600)
-    let moved  = false
+    let moved = false
     try {
       try {
         await file.writeFile(text)

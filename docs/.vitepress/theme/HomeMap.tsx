@@ -1,20 +1,20 @@
-import { useMediaQuery }                         from '@vueuse/core'
+import { useMediaQuery } from '@vueuse/core'
 import { Transition, computed, defineComponent } from 'vue'
 
 import { provideChooser } from '../lib/site/chooser.ts'
-import { usePhone }       from '../lib/site/phone.ts'
-import { sky }            from '../lib/state/sky.ts'
-import Entries            from './Entries.tsx'
-import Filters            from './Filters.tsx'
-import Focus              from './Focus.tsx'
-import PassList           from './PassList.tsx'
-import Readout            from './Readout.tsx'
-import Sheet              from './Sheet.tsx'
-import Sidebar            from './Sidebar.tsx'
-import SkyMap             from './SkyMap.tsx'
-import SpotChooser        from './SpotChooser.tsx'
-import Stamp              from './Stamp.tsx'
-import TimeStrip          from './TimeStrip.tsx'
+import { usePhone } from '../lib/site/phone.ts'
+import { sky } from '../lib/state/sky.ts'
+import Entries from './Entries.tsx'
+import Filters from './Filters.tsx'
+import Focus from './Focus.tsx'
+import PassList from './PassList.tsx'
+import Readout from './Readout.tsx'
+import Sheet from './Sheet.tsx'
+import Sidebar from './Sidebar.tsx'
+import SkyMap from './SkyMap.tsx'
+import SpotChooser from './SpotChooser.tsx'
+import Stamp from './Stamp.tsx'
+import TimeStrip from './TimeStrip.tsx'
 
 /**
  * Lays out the home page, the map with the readout and the strip over it, or
@@ -26,7 +26,7 @@ export default defineComponent(
   () => {
     provideChooser()
     sky.loadOnce()
-    const phone   = usePhone()
+    const phone = usePhone()
     const desktop = useMediaQuery('(width >= 64rem)')
     /**
      * Whether the spot chooser stands over the map, the readout's card and the
@@ -40,14 +40,14 @@ export default defineComponent(
         class={[
           'contents [&>*]:transition-[opacity,translate] [&>*]:duration-500',
           'motion-reduce:[&>*]:transition-none',
-          away.value && '[&>*]:pointer-events-none [&>*]:-translate-y-2 [&>*]:opacity-0 '
-                      + '[&>*]:duration-250'
+          away.value && '[&>*]:pointer-events-none [&>*]:-translate-y-2 [&>*]:opacity-0 ' + '[&>*]:duration-250'
         ]}
         inert={away.value}
       >
-        {phone.value
-          ? <Sheet data-label-clear />
-          : [
+        {phone.value ? (
+          <Sheet data-label-clear />
+        ) : (
+          [
             <Readout
               class="absolute top-inset left-inset z-10 w-readout has-[[data-part=positioner]]:z-20"
               data-label-clear
@@ -56,7 +56,8 @@ export default defineComponent(
               class="absolute inset-x-inset bottom-inset z-10 rounded-sm border shadow-lift"
               data-label-clear
             />
-          ]}
+          ]
+        )}
       </div>,
       <Transition
         enterFromClass="translate-y-[calc(100%+8px)]"

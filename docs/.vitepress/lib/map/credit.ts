@@ -1,4 +1,4 @@
-import type { Map }                  from 'maplibre-gl'
+import type { Map } from 'maplibre-gl'
 import { computed, ref, shallowRef } from 'vue'
 
 import { CHIP_MARKS, GLYPHS, SOURCES, type Source, type Stroke } from '../site/seals.ts'
@@ -10,13 +10,13 @@ import { CHIP_MARKS, GLYPHS, SOURCES, type Source, type Stroke } from '../site/s
  * where its terms require a credit.
  */
 interface Entry {
-  glyph   : readonly Stroke[]
-  label   : string
-  name    : string
-  pick    : string
-  text    : string
-  at?     : string
-  source? : Source['id']
+  glyph: readonly Stroke[]
+  label: string
+  name: string
+  pick: string
+  text: string
+  at?: string
+  source?: Source['id']
 }
 
 /**
@@ -24,9 +24,9 @@ interface Entry {
  * square, and its entries in order.
  */
 interface Group {
-  entries : readonly Entry[]
-  heading : string
-  mark    : readonly Stroke[]
+  entries: readonly Entry[]
+  heading: string
+  mark: readonly Stroke[]
 }
 
 /**
@@ -34,8 +34,8 @@ interface Group {
  * the source its seal stands for.
  */
 export interface Track extends Omit<Entry, 'source'> {
-  href    : string
-  source? : Source
+  href: string
+  source?: Source
 }
 
 const CORE = 'M8 4.6a3.4 3.4 0 1 1 0 6.8a3.4 3.4 0 1 1 0-6.8z'
@@ -54,58 +54,58 @@ export const CREDITS = [
  */
 const GROUPS: readonly Group[] = [
   {
-    heading : 'Sources',
-    mark    : [
+    heading: 'Sources',
+    mark: [
       { d: 'M8 1.5a6.5 6.5 0 1 1 0 13a6.5 6.5 0 1 1 0-13z', kind: 'line' },
       { d: CORE, kind: 'land' },
       { d: CORE, kind: 'line' }
     ],
-    entries : [
+    entries: [
       {
-        glyph  : GLYPHS.track,
-        label  : 'Orbits',
-        name   : 'Space-Track',
-        pick   : '[href$="#credits-st"]',
-        source : 'st',
-        text   : 'USSPACECOM via Space-Track'
+        glyph: GLYPHS.track,
+        label: 'Orbits',
+        name: 'Space-Track',
+        pick: '[href$="#credits-st"]',
+        source: 'st',
+        text: 'USSPACECOM via Space-Track'
       },
       {
-        glyph  : GLYPHS.relief,
-        label  : 'Terrain',
-        name   : 'Terrain Tiles',
-        pick   : '[href$="#credits-tt"]',
-        source : 'tt',
-        text   : 'Mapzen and its sources'
+        glyph: GLYPHS.relief,
+        label: 'Terrain',
+        name: 'Terrain Tiles',
+        pick: '[href$="#credits-tt"]',
+        source: 'tt',
+        text: 'Mapzen and its sources'
       },
       {
-        glyph  : GLYPHS.map,
-        label  : 'Map data',
-        name   : 'OpenStreetMap',
-        pick   : '[href*="openstreetmap.org"]',
-        source : 'osm',
-        text   : 'OpenStreetMap contributors'
+        glyph: GLYPHS.map,
+        label: 'Map data',
+        name: 'OpenStreetMap',
+        pick: '[href*="openstreetmap.org"]',
+        source: 'osm',
+        text: 'OpenStreetMap contributors'
       }
     ]
   },
   {
-    heading : 'Tiles',
-    mark    : CHIP_MARKS.tiles,
-    entries : [
+    heading: 'Tiles',
+    mark: CHIP_MARKS.tiles,
+    entries: [
       {
-        at    : 'translate(-24 -24) scale(3)',
-        glyph : CHIP_MARKS.tiles,
-        label : 'Host',
-        name  : 'OpenFreeMap',
-        pick  : '[href*="openfreemap.org"]',
-        text  : 'OpenFreeMap'
+        at: 'translate(-24 -24) scale(3)',
+        glyph: CHIP_MARKS.tiles,
+        label: 'Host',
+        name: 'OpenFreeMap',
+        pick: '[href*="openfreemap.org"]',
+        text: 'OpenFreeMap'
       },
       {
-        glyph  : GLYPHS.schema,
-        label  : 'Schema',
-        name   : 'OpenMapTiles',
-        pick   : '[href*="openmaptiles.org"]',
-        source : 'omt',
-        text   : '© OpenMapTiles'
+        glyph: GLYPHS.schema,
+        label: 'Schema',
+        name: 'OpenMapTiles',
+        pick: '[href*="openmaptiles.org"]',
+        source: 'omt',
+        text: '© OpenMapTiles'
       }
     ]
   }
@@ -116,7 +116,7 @@ const GROUPS: readonly Group[] = [
  * writes it in.
  */
 const linksOf = (lines: readonly string[]) => {
-  const box     = document.createElement('template')
+  const box = document.createElement('template')
   box.innerHTML = lines.join(' ')
   return [...box.content.querySelectorAll('a')]
 }
@@ -128,13 +128,15 @@ const linksOf = (lines: readonly string[]) => {
 export const groupsOf = (lines: readonly string[]) => {
   const links = linksOf(lines)
   return GROUPS.flatMap(({ entries, heading, mark }) => {
-    const tracks = entries.flatMap(({ source, ...entry }): Track[] => links
-      .filter(link => link.matches(entry.pick))
-      .map(link => ({
-        ...entry,
-        href   : link.getAttribute('href')!,
-        source : SOURCES.find(each => each.id === source)
-      })))
+    const tracks = entries.flatMap(({ source, ...entry }): Track[] =>
+      links
+        .filter(link => link.matches(entry.pick))
+        .map(link => ({
+          ...entry,
+          href: link.getAttribute('href')!,
+          source: SOURCES.find(each => each.id === source)
+        }))
+    )
     return tracks.length ? [{ heading, mark, tracks }] : []
   })
 }
@@ -143,19 +145,22 @@ export const groupsOf = (lines: readonly string[]) => {
  * The lines `CREDITS` adds, then each source's own credit once, as the map's
  * sources carry them.
  */
-const linesOf = (map: Map) => [...new Set([
-  ...CREDITS,
-  ...Object.keys(map.getStyle()?.sources ?? {}).flatMap(id => map.getSource(id)?.attribution || [])
-])]
+const linesOf = (map: Map) => [
+  ...new Set([
+    ...CREDITS,
+    ...Object.keys(map.getStyle()?.sources ?? {}).flatMap(id => map.getSource(id)?.attribution || [])
+  ])
+]
 
 /**
  * Measures the width a line of a track takes whole, or broken at its longest
  * word, on a copy laid out beside it in the track's own type.
  */
 const widthOf = (line: HTMLElement, fit: 'max-content' | 'min-content') => {
-  const copy         = line.cloneNode(true) as HTMLElement
-  copy.style.cssText = `position:absolute;visibility:hidden;width:${fit};height:auto;overflow:visible;`
-                     + `white-space:${fit === 'max-content' ? 'nowrap' : 'normal'}`
+  const copy = line.cloneNode(true) as HTMLElement
+  copy.style.cssText =
+    `position:absolute;visibility:hidden;width:${fit};height:auto;overflow:visible;` +
+    `white-space:${fit === 'max-content' ? 'nowrap' : 'normal'}`
   line.parentElement!.append(copy)
   const { width } = copy.getBoundingClientRect()
   copy.remove()
@@ -173,10 +178,10 @@ const widthOf = (line: HTMLElement, fit: 'max-content' | 'min-content') => {
  *   its longest word
  */
 export const pitchOf = (panel: HTMLElement, mode: 'phone' | 'tablet' | 'wide') => {
-  const css  = getComputedStyle(panel)
-  const px   = (name: string) => Number.parseFloat(css.getPropertyValue(name)) || 0
+  const css = getComputedStyle(panel)
+  const px = (name: string) => Number.parseFloat(css.getPropertyValue(name)) || 0
   const seal = px('--credit-seal')
-  const gap  = px('--credit-col')
+  const gap = px('--credit-col')
   const each = [...panel.querySelectorAll('.credit-track')].map(track => {
     const [name, said, license] = [...track.querySelectorAll<HTMLElement>(':scope > span')]
     const whole = [name!, license!].map(line => widthOf(line, 'max-content'))
@@ -193,11 +198,13 @@ export const pitchOf = (panel: HTMLElement, mode: 'phone' | 'tablet' | 'wide') =
  * stays as the reader sets it until a drag of the map closes it.
  */
 export class Credit {
-  readonly lines  = shallowRef<readonly string[]>(CREDITS)
-  readonly open   = ref(false)
+  readonly lines = shallowRef<readonly string[]>(CREDITS)
+  readonly open = ref(false)
   readonly groups = computed(() => groupsOf(this.lines.value))
 
-  readonly close = () => { this.open.value = false }
+  readonly close = () => {
+    this.open.value = false
+  }
 
   /**
    * Follows the lines the sources of `map` carry, holding the lines it has
@@ -207,7 +214,7 @@ export class Credit {
   follow(map: Map) {
     const read = () => {
       const lines = linesOf(map)
-      const held  = this.lines.value
+      const held = this.lines.value
       if (lines.length !== held.length || lines.some((line, index) => line !== held[index])) {
         this.lines.value = lines
       }

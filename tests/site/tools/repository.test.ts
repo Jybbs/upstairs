@@ -3,30 +3,28 @@ import { basename, join, relative } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 
 import * as repository from '../../../docs/.vitepress/tools/repository.ts'
-import manifest        from '../../../package.json' with { type: 'json' }
-import { ROOT }        from '../common/reads.ts'
+import manifest from '../../../package.json' with { type: 'json' }
+import { ROOT } from '../common/reads.ts'
 
 type Change = (base: repository.Repository) => Partial<repository.Repository>
-type Job    = repository.Workflow['jobs'][string]
+type Job = repository.Workflow['jobs'][string]
 
-const ACTIVITY      = ['opened', 'synchronize', 'reopened', 'ready_for_review']
-const CHECKOUT_PIN  = 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
-const CI            = '.github/workflows/ci.yml'
-const DEPLOY        = '.github/workflows/deploy.yml'
-const DRAFT         = '.github/workflows/draft.yml'
-const DRAFT_GROUP   = '${{ github.event.pull_request.draft }}'
-const CI_MBX        = "matrix.task == 'crate:lint' || matrix.task == 'crate:test' "
-                    + "|| startsWith(matrix.task, 'site:coverage')"
+const ACTIVITY = ['opened', 'synchronize', 'reopened', 'ready_for_review']
+const CI = '.github/workflows/ci.yml'
+const DEPLOY = '.github/workflows/deploy.yml'
+const DRAFT = '.github/workflows/draft.yml'
+const DRAFT_GROUP = '${{ github.event.pull_request.draft }}'
+const CI_MBX =
+  "matrix.task == 'crate:lint' || matrix.task == 'crate:test' " + "|| startsWith(matrix.task, 'site:coverage')"
 const HEAD_NOT_MAIN = " && github.head_ref != 'main'"
-const MAIN          = "github.ref == 'refs/heads/main'"
-const PROVISION     = '$/.github/actions/provision'
-const READY         = '!github.event.pull_request.draft'
-const SPLIT_ROW     = { Rust: null, name: '🔥 Bun', tools: 'bun' }
-const TRIGGERS      = { push: { branches: ['main'] }, workflow_dispatch: null }
-const CANCELS       = 'lets a draft run cancel a ready one, '
-                    + `its concurrency group not ending on ${DRAFT_GROUP}`
-const CATALOG       = `${MAIN} && ${READY}`
-const SPEC          = [
+const MAIN = "github.ref == 'refs/heads/main'"
+const PROVISION = '$/.github/actions/provision'
+const READY = '!github.event.pull_request.draft'
+const SPLIT_ROW = { Rust: null, name: '🔥 Bun', tools: 'bun' }
+const TRIGGERS = { push: { branches: ['main'] }, workflow_dispatch: null }
+const CANCELS = 'lets a draft run cancel a ready one, ' + `its concurrency group not ending on ${DRAFT_GROUP}`
+const CATALOG = `${MAIN} && ${READY}`
+const SPEC = [
   'name mise',
   'flag --timing {',
   '    alias "--no-timing" hide=#true',
@@ -45,58 +43,73 @@ const SPEC          = [
   '    }',
   '}'
 ].join('\n')
-const SITE          = `(${MAIN} || (github.event_name == 'pull_request'${HEAD_NOT_MAIN} `
-                    + `&& github.event.pull_request.head.repo.full_name == github.repository)) && ${READY}`
+const SITE =
+  `(${MAIN} || (github.event_name == 'pull_request'${HEAD_NOT_MAIN} ` +
+  `&& github.event.pull_request.head.repo.full_name == github.repository)) && ${READY}`
 
 let base: repository.Repository
 
-const action = (uses: string) =>
-  ({ actions: [{ jobs: { step: { steps: [{ uses }] } }, on: {}, path: 'action.yml' }] })
-
-const added = (jobs: Record<string, Job>, on: repository.Workflow['on'] = {}): Change => ({ workflows }) =>
-  ({ workflows: [...workflows, { jobs, on, path: 'added.yml' }] })
+const added =
+  (jobs: Record<string, Job>, on: repository.Workflow['on'] = {}): Change =>
+  ({ workflows }) => ({ workflows: [...workflows, { jobs, on, path: 'added.yml' }] })
 
 const checked = (jobs: Record<string, Job>, types?: string[]) =>
   added(jobs, { pull_request: { paths: ['docs/**'], types } })
 
-const chained = (...changes: Change[]): Change => base =>
-  changes.reduce<Partial<repository.Repository>>((made, change) =>
-    ({ ...made, ...change(Object.assign(Object.create(repository.Repository.prototype), base, made)) }), {})
+const chained =
+  (...changes: Change[]): Change =>
+  base =>
+    changes.reduce<Partial<repository.Repository>>(
+      (made, change) => ({
+        ...made,
+        ...change(Object.assign(Object.create(repository.Repository.prototype), base, made))
+      }),
+      {}
+    )
 
 const job = (change: Job) => added({ added: change })
 
-const rembx = (mbx: string | undefined, file: string, id: string) => rework(file, workflow => ({
-  ...workflow,
-  jobs: {
-    ...workflow.jobs,
-    [id]: {
-      ...workflow.jobs[id],
-      steps: workflow.jobs[id].steps?.map(step =>
-        step.uses?.endsWith(PROVISION) ? { ...step, with: { ...step.with, mbx } } : step)
+const rembx = (mbx: string | undefined, file: string, id: string) =>
+  rework(file, workflow => ({
+    ...workflow,
+    jobs: {
+      ...workflow.jobs,
+      [id]: {
+        ...workflow.jobs[id],
+        steps: workflow.jobs[id].steps?.map(step =>
+          step.uses?.endsWith(PROVISION) ? { ...step, with: { ...step.with, mbx } } : step
+        )
+      }
     }
-  }
-}))
+  }))
 
-const realias = (...aliases: string[]): Change => ({ tasks }) => ({
-  commands : repository.commandsOf(SPEC),
-  tasks    : tasks.map(task => task.name === 'repo:audit' ? { ...task, aliases } : task)
-})
+const realias =
+  (...aliases: string[]): Change =>
+  ({ tasks }) => ({
+    commands: repository.commandsOf(SPEC),
+    tasks: tasks.map(task => (task.name === 'repo:audit' ? { ...task, aliases } : task))
+  })
 
 const refit = (file: string, fields: Partial<repository.Workflow>) =>
   rework(file, workflow => ({ ...workflow, ...fields }))
 
-const rejob = (change: Job, file: string, id: string) => rework(file, workflow =>
-  ({ ...workflow, jobs: { ...workflow.jobs, [id]: { ...workflow.jobs[id], ...change } } }))
+const rejob = (change: Job, file: string, id: string) =>
+  rework(file, workflow => ({ ...workflow, jobs: { ...workflow.jobs, [id]: { ...workflow.jobs[id], ...change } } }))
 
-const relabel = (change: object, index: number): Change => ({ labels }) =>
-  ({ labels: labels.with(index, { ...labels[index], ...change }) })
+const relabel =
+  (change: object, index: number): Change =>
+  ({ labels }) => ({ labels: labels.with(index, { ...labels[index], ...change }) })
 
-const retrigger = (on: repository.Workflow['on']): [Change, string] =>
-  [refit(DRAFT, { on }), `${DRAFT} runs on ${JSON.stringify(on)} rather than ${JSON.stringify(TRIGGERS)}`]
+const retrigger = (on: repository.Workflow['on']): [Change, string] => [
+  refit(DRAFT, { on }),
+  `${DRAFT} runs on ${JSON.stringify(on)} rather than ${JSON.stringify(TRIGGERS)}`
+]
 
-const rework = (file: string, change: (workflow: repository.Workflow) => repository.Workflow): Change =>
-  ({ workflows }) =>
-    ({ workflows: workflows.map(workflow => workflow.path.endsWith(file) ? change(workflow) : workflow) })
+const rework =
+  (file: string, change: (workflow: repository.Workflow) => repository.Workflow): Change =>
+  ({ workflows }) => ({
+    workflows: workflows.map(workflow => (workflow.path.endsWith(file) ? change(workflow) : workflow))
+  })
 
 const variant = (change: Change): repository.Repository =>
   Object.assign(Object.create(repository.Repository.prototype), base, change(base))
@@ -109,45 +122,51 @@ describe('Repository', () => {
   it('reads the gate the ruleset requires and one row per check', () => {
     expect(base.gates).toEqual(['📓 Logbook'])
     expect(base.problems).toEqual([])
-    expect(base.rows.flatMap(repository.tasksOf).sort()).toEqual([...base.sweep].sort())
+    expect([...base.rows.flatMap(repository.tasksOf), 'site:links'].sort()).toEqual([...base.sweep].sort())
   })
 
   it('reads the labels of each issue template, a Markdown one from its frontmatter', () =>
-    expect(base.templates.map(({ labels, path }) => [basename(path), labels]))
-      .toEqual([['bug.yml', ['🐞 bug']], ['spec.md', []]]))
+    expect(base.templates.map(({ labels, path }) => [basename(path), labels])).toEqual([
+      ['bug.yml', ['🐞 bug']],
+      ['spec.md', []]
+    ]))
 
-  it.each<[string, string | string[]]>([['a string', 'a'], ['a list', ['a']]])(
-    'names a gate with no name by its job id, reading needs as %s',
-    (_, needs) => {
-      const workflow = { jobs: { a: {}, gate: { needs } }, on: { pull_request: null }, path: 'ci.yml' }
-      expect(variant(() => ({ workflows: [workflow] })).gates).toEqual(['gate'])
-    }
-  )
+  it.each<[string, string | string[]]>([
+    ['a string', 'a'],
+    ['a list', ['a']]
+  ])('names a gate with no name by its job id, reading needs as %s', (_, needs) => {
+    const workflow = { jobs: { a: {}, gate: { needs } }, on: { pull_request: null }, path: 'ci.yml' }
+    expect(variant(() => ({ workflows: [workflow] })).gates).toEqual(['gate'])
+  })
 
   it('reads each package of the manifest’s dependencies, devDependencies, and overrides', () =>
-    expect(base.packages).toEqual([manifest.dependencies, manifest.devDependencies, manifest.overrides]
-      .flatMap(Object.entries)))
+    expect(base.packages).toEqual(
+      [manifest.dependencies, manifest.devDependencies, manifest.overrides].flatMap(Object.entries)
+    ))
 
   it('reads a manifest without overrides or devDependencies', () =>
     expect(repository.packagesOf({ dependencies: { vue: '3.5.45' } })).toEqual([['vue', '3.5.45']]))
 
   it.each(['~3.5.45', '>=3.5.45', '3.5', 'latest', 'npm:vue@3.5.45', '3.5.45+build.1'])(
     'reports a package at %s, which is no X.Y.Z version with an optional prerelease',
-    version => expect(variant(() => ({ packages: [['vue', version]] })).problems)
-      .toEqual([`package.json sets vue to ${version} rather than one exact version`])
+    version =>
+      expect(variant(() => ({ packages: [['vue', version]] })).problems).toEqual([
+        `package.json sets vue to ${version} rather than one exact version`
+      ])
   )
 
-  it.each(['3.5.45', '2.0.0-alpha.21', '1.0.0-rc.1', '1.0.0-alpha-1'])(
-    'reports nothing for a package at %s',
-    version => expect(variant(() => ({ packages: [['vue', version]] })).problems).toEqual([])
+  it.each(['3.5.45', '2.0.0-alpha.21', '1.0.0-rc.1', '1.0.0-alpha-1'])('reports nothing for a package at %s', version =>
+    expect(variant(() => ({ packages: [['vue', version]] })).problems).toEqual([])
   )
 
   it('reads each task by its name and its alias, from a task file and from a TOML table', () =>
-    expect(base.tasks).toEqual(expect.arrayContaining([
-      expect.objectContaining({ aliases: ['declarations'], name: 'repo:audit' }),
-      expect.objectContaining({ aliases: [], name: 'catalog:bundle' }),
-      expect.objectContaining({ aliases: ['ci'], name: 'repo:ci' })
-    ])))
+    expect(base.tasks).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ aliases: ['declarations'], name: 'repo:audit' }),
+        expect.objectContaining({ aliases: [], name: 'catalog:bundle' }),
+        expect.objectContaining({ aliases: ['ci'], name: 'repo:ci' })
+      ])
+    ))
 
   it('reads each top-level command of a usage spec with its bare aliases, beside help', () =>
     expect(repository.commandsOf(SPEC)).toEqual(['help', 'audit', 'exec', 'x', 'ex', 'run-with']))
@@ -162,29 +181,48 @@ describe('Repository', () => {
     'leaves out of the checks a workflow whose pull_request trigger filters by %s',
     filter => {
       const workflow = {
-        jobs : { a: {}, gate: { needs: 'a' } },
-        on   : { pull_request: { [filter]: ['docs/**'] } },
-        path : 'deploy.yml'
+        jobs: { a: {}, gate: { needs: 'a' } },
+        on: { pull_request: { [filter]: ['docs/**'] } },
+        path: 'deploy.yml'
       }
-      expect(variant(({ workflows }) => ({ workflows: [...workflows, workflow] })).gates)
-        .toEqual(['📓 Logbook'])
+      expect(variant(({ workflows }) => ({ workflows: [...workflows, workflow] })).gates).toEqual(['📓 Logbook'])
     }
   )
 
+  it('presses only through the link check and deploys that artifact', () => {
+    expect(base.rows.flatMap(row => row.task)).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/site:(press|links)/)])
+    )
+    const { press, site } = base.workflows.find(workflow => workflow.path.endsWith(DEPLOY))!.jobs
+    expect(press.steps!.flatMap(step => step.run?.match(/site:(press|links)/g) ?? [])).toEqual(['site:links'])
+    expect(site.needs).toContain('press')
+    const upload = press.steps!.find(step => step.uses?.startsWith('actions/upload-artifact@'))!
+    const download = site.steps!.find(step => step.uses?.startsWith('actions/download-artifact@'))!
+    for (const step of [upload, download])
+      expect(step.with).toMatchObject({ name: 'site', path: 'docs/.vitepress/dist' })
+  })
+
   it('reads the mbx default the provision action declares for a step passing none', () => {
     const reset = ({ actions }: repository.Repository) => ({
-      actions: actions.map(action => action.path.endsWith('provision/action.yml')
-        ? { ...action, inputs: { ...action.inputs, mbx: { default: 'true' } }, path: relative(ROOT, action.path) }
-        : action)
+      actions: actions.map(action =>
+        action.path.endsWith('provision/action.yml')
+          ? { ...action, inputs: { ...action.inputs, mbx: { default: 'true' } }, path: relative(ROOT, action.path) }
+          : action
+      )
     })
-    expect(variant(reset).problems)
-      .toContain(`${join(ROOT, DEPLOY)} restores the mbx cache in 📰 Press, a job that may not`)
+    expect(variant(reset).problems).toContain(
+      `${join(ROOT, DEPLOY)} restores the mbx cache in 📰 Press, a job that may not`
+    )
   })
 
   it('reports no mbx cache for a matrix expression in a job with no matrix', () =>
-    expect(variant(job({
-      steps: [{ uses: PROVISION, with: { mbx: "${{ matrix.name == 'a' }}", tools: 'bun' } }]
-    })).problems.filter(found => !base.problems.includes(found))).toEqual([]))
+    expect(
+      variant(
+        job({
+          steps: [{ uses: PROVISION, with: { mbx: "${{ matrix.name == 'a' }}", tools: 'bun' } }]
+        })
+      ).problems.filter(found => !base.problems.includes(found))
+    ).toEqual([]))
 
   it.each<[string, Job]>([
     ['runs a task by its alias', { steps: [{ run: 'mise run declarations' }] }],
@@ -204,48 +242,48 @@ describe('Repository', () => {
     [
       'restores tools a Warm row saves',
       {
-        steps: [{
-          uses : PROVISION,
-          with : { tools: 'bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen' }
-        }]
+        steps: [
+          {
+            uses: PROVISION,
+            with: {
+              tools:
+                'aqua:WebAssembly/binaryen bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen'
+            }
+          }
+        ]
       }
     ]
-  ])('reports nothing for a job that %s', (_, added) =>
-    expect(variant(job(added)).problems).toEqual(base.problems))
+  ])('reports nothing for a job that %s', (_, added) => expect(variant(job(added)).problems).toEqual(base.problems))
 
   it.each([
-    READY, `\${{ ${READY} }}`, `always() && ${READY}`, `\${{ always() && ${READY} }}`,
-    `\${{ always() &&\n  ${READY} }}`, `(${MAIN} || always()) && ${READY}`,
+    READY,
+    `\${{ ${READY} }}`,
+    `always() && ${READY}`,
+    `\${{ always() && ${READY} }}`,
+    `\${{ always() &&\n  ${READY} }}`,
+    `(${MAIN} || always()) && ${READY}`,
     `(success() || failure() || cancelled()) && ${READY}`,
     `inputs.a == vars.b && needs.c.result == 'success' && ${READY}`
-  ])(
-    'reports nothing for a pull_request job under %s',
-    condition =>
-      expect(variant(checked({ added: { if: condition } }, ACTIVITY)).problems).toEqual(base.problems)
+  ])('reports nothing for a pull_request job under %s', condition =>
+    expect(variant(checked({ added: { if: condition } }, ACTIVITY)).problems).toEqual(base.problems)
   )
 
   it.each<[string, repository.Workflow['concurrency']]>([
     ['a group string ending on the draft flag', `ci-\${{ github.ref }}-${DRAFT_GROUP}`],
     ['a group under its key ending on the draft flag', { group: `\${{ github.workflow }}-${DRAFT_GROUP}` }],
     ['absent', undefined]
-  ])(
-    'reports nothing for a pull_request workflow whose concurrency is %s',
-    (_, concurrency) =>
-      expect(variant(refit(CI, { concurrency })).problems).toEqual(base.problems)
+  ])('reports nothing for a pull_request workflow whose concurrency is %s', (_, concurrency) =>
+    expect(variant(refit(CI, { concurrency })).problems).toEqual(base.problems)
   )
 
   it('names a gate two pull-request workflows share once', () => {
-    const workflow = (path: string) =>
-      ({ jobs: { a: {}, gate: { needs: 'a' } }, on: { pull_request: null }, path })
-    expect(variant(() => ({ workflows: [workflow('ci.yml'), workflow('deploy.yml')] })).gates)
-      .toEqual(['gate'])
+    const workflow = (path: string) => ({ jobs: { a: {}, gate: { needs: 'a' } }, on: { pull_request: null }, path })
+    expect(variant(() => ({ workflows: [workflow('ci.yml'), workflow('deploy.yml')] })).gates).toEqual(['gate'])
   })
 
   it('reports a second job of a guarded name that runs without the guard', () => {
-    const again = rework(DRAFT, workflow =>
-      ({ ...workflow, jobs: { ...workflow.jobs, again: { name: '🏷️ Cut' } } }))
-    expect(variant(again).problems)
-      .toContain(`${DRAFT} runs 🏷️ Cut under no condition rather than ${MAIN}`)
+    const again = rework(DRAFT, workflow => ({ ...workflow, jobs: { ...workflow.jobs, again: { name: '🏷️ Cut' } } }))
+    expect(variant(again).problems).toContain(`${DRAFT} runs 🏷️ Cut under no condition rather than ${MAIN}`)
   })
 
   it.each<[string, Change, string | string[]]>([
@@ -309,8 +347,8 @@ describe('Repository', () => {
     ],
     [
       'a guide leaving a row out',
-      ({ guide }) => ({ guide: guide.replace('`mise run site:press`', '') }),
-      '.github/CONTRIBUTING.md lists no 🏗️ Build row running mise run site:press'
+      ({ guide }) => ({ guide: guide.replace('`mise run site:typecheck`', '') }),
+      '.github/CONTRIBUTING.md lists no 🏗️ Build row running mise run site:typecheck'
     ],
     [
       'a label in two release categories',
@@ -320,14 +358,14 @@ describe('Repository', () => {
     [
       'a guide naming a row by another name',
       ({ guide }) => ({ guide: guide.replace('| `🏗️ Build` |', '| `🏗️ Built` |') }),
-      [
-        'site:coverage', 'site:cruft', 'site:links', 'site:press', 'site:typecheck'
-      ].map(task => `.github/CONTRIBUTING.md lists no 🏗️ Build row running mise run ${task}`)
+      ['site:coverage', 'site:cruft', 'site:typecheck'].map(
+        task => `.github/CONTRIBUTING.md lists no 🏗️ Build row running mise run ${task}`
+      )
     ],
     [
       'a sweep missing a row',
-      ({ sweep }) => ({ sweep: sweep.filter(task => task !== 'site:press') }),
-      'repo:ci does not run site:press, which a row runs'
+      ({ sweep }) => ({ sweep: sweep.filter(task => task !== 'site:typecheck') }),
+      'repo:ci does not run site:typecheck, which a row runs'
     ],
     [
       'a sweep running a task no row runs',
@@ -337,23 +375,25 @@ describe('Repository', () => {
     [
       'a ruleset requiring a check no workflow ends on',
       ({ rulesets }) => ({
-        rulesets: [...rulesets, {
-          name  : 'gate',
-          rules : [{
-            parameters : { required_status_checks: [{ context: '🔭 Gate' }] },
-            type       : 'required_status_checks'
-          }]
-        }]
+        rulesets: [
+          ...rulesets,
+          {
+            name: 'gate',
+            rules: [
+              {
+                parameters: { required_status_checks: [{ context: '🔭 Gate' }] },
+                type: 'required_status_checks'
+              }
+            ]
+          }
+        ]
       }),
       'A ruleset requires 🔭 Gate, which no workflow every pull request runs ends on'
     ],
     [
       'a workflow whose gate leaves a job out of its needs',
       ({ workflows }) => ({
-        workflows: [
-          ...workflows,
-          { jobs: { a: {}, b: {}, gate: { needs: ['a'] } }, on: {}, path: 'deploy.yml' }
-        ]
+        workflows: [...workflows, { jobs: { a: {}, b: {}, gate: { needs: ['a'] } }, on: {}, path: 'deploy.yml' }]
       }),
       'deploy.yml ends on no job whose needs list every other job'
     ],
@@ -414,20 +454,22 @@ describe('Repository', () => {
     [
       'a Warm job restoring tools no Warm row saves',
       ({ workflows }) => ({
-        workflows: [...workflows, {
-          jobs : { added: { steps: [{ uses: PROVISION, with: { tools: 'bun lychee' } }] } },
-          on   : {},
-          path : repository.FILES.warm
-        }]
+        workflows: [
+          ...workflows,
+          {
+            jobs: { added: { steps: [{ uses: PROVISION, with: { tools: 'bun lychee' } }] } },
+            on: {},
+            path: repository.FILES.warm
+          }
+        ]
       }),
-        '.github/workflows/warm.yml restores the tools bun lychee, '
-      + 'which no .github/workflows/warm.yml row saves'
+      '.github/workflows/warm.yml restores the tools bun lychee, ' + 'which no .github/workflows/warm.yml row saves'
     ],
     [
       'a matrix row restoring tools no Warm row saves',
       job({
-        steps    : [{ uses: PROVISION, with: { tools: '${{ matrix.tools }}' } }],
-        strategy : { matrix: { include: [{ name: 'a', tools: 'bun lychee' }] } }
+        steps: [{ uses: PROVISION, with: { tools: '${{ matrix.tools }}' } }],
+        strategy: { matrix: { include: [{ name: 'a', tools: 'bun lychee' }] } }
       }),
       'added.yml restores the tools bun lychee, which no .github/workflows/warm.yml row saves'
     ],
@@ -436,12 +478,13 @@ describe('Repository', () => {
       rembx('true', DEPLOY, 'press'),
       `${join(ROOT, DEPLOY)} restores the mbx cache in 📰 Press, a job that may not`
     ],
-    ...['True', 'TRUE', '${{true}}', "${{ github.event_name != 'pull_request' }}", '${{ vars.MBX }}']
-      .map((mbx): [string, Change, string] => [
+    ...['True', 'TRUE', '${{true}}', "${{ github.event_name != 'pull_request' }}", '${{ vars.MBX }}'].map(
+      (mbx): [string, Change, string] => [
         `a Deploy job passing the mbx input as ${mbx}`,
         rembx(mbx, DEPLOY, 'press'),
         `${join(ROOT, DEPLOY)} restores the mbx cache in 📰 Press, a job that may not`
-      ]),
+      ]
+    ),
     [
       'a Deploy job named as a CI row restoring the cache',
       chained(rembx('true', DEPLOY, 'press'), rejob({ name: '🏗️ Build' }, DEPLOY, 'press')),
@@ -460,16 +503,30 @@ describe('Repository', () => {
     ],
     [
       'a Deploy job running the mbx action itself',
-      rejob({
-        steps: [{ uses: 'jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd' }]
-      }, DEPLOY, 'press'),
+      rejob(
+        {
+          steps: [
+            { run: 'mise run site:links' },
+            { uses: 'jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd' }
+          ]
+        },
+        DEPLOY,
+        'press'
+      ),
       `${join(ROOT, DEPLOY)} restores the mbx cache in 📰 Press, a job that may not`
     ],
     [
       'each matrix row of a job running the mbx action itself',
       job({
-        steps    : [{ uses: 'jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd' }],
-        strategy : { matrix: { include: [{ name: 'a', tools: 'bun' }, { name: 'b', tools: 'bun' }] } }
+        steps: [{ uses: 'jdx/mr-boxington-action@b3ef673bd77c5426927fe8836c6185cdae04c2dd' }],
+        strategy: {
+          matrix: {
+            include: [
+              { name: 'a', tools: 'bun' },
+              { name: 'b', tools: 'bun' }
+            ]
+          }
+        }
       }),
       ['a', 'b'].map(name => `added.yml restores the mbx cache in ${name}, a job that may not`)
     ],
@@ -511,8 +568,15 @@ describe('Repository', () => {
     [
       'a matrix row restoring the cache through its own name',
       job({
-        steps    : [{ uses: PROVISION, with: { mbx: "${{ matrix.name == 'a' }}", tools: 'bun' } }],
-        strategy : { matrix: { include: [{ name: 'a', tools: 'jq' }, { name: 'b', tools: 'jq' }] } }
+        steps: [{ uses: PROVISION, with: { mbx: "${{ matrix.name == 'a' }}", tools: 'bun' } }],
+        strategy: {
+          matrix: {
+            include: [
+              { name: 'a', tools: 'jq' },
+              { name: 'b', tools: 'jq' }
+            ]
+          }
+        }
       }),
       'added.yml restores the mbx cache in a, a job that may not'
     ],
@@ -536,11 +600,7 @@ describe('Repository', () => {
       rejob({ name: '🏷️ Tag' }, DRAFT, 'cut'),
       `${DRAFT} holds no 🏷️ Cut job`
     ],
-    [
-      'a publishing job moved to another workflow',
-      refit(DRAFT, { path: 'moved.yml' }),
-      `${DRAFT} holds no 🏷️ Cut job`
-    ],
+    ['a publishing job moved to another workflow', refit(DRAFT, { path: 'moved.yml' }), `${DRAFT} holds no 🏷️ Cut job`],
     ['a Draft push filtered by path', ...retrigger({ ...TRIGGERS, push: { ...TRIGGERS.push, paths: ['docs/**'] } })],
     ['a Draft workflow no longer run by hand', ...retrigger({ push: TRIGGERS.push })],
     ['a Draft workflow run on a push to any branch', ...retrigger({ ...TRIGGERS, push: null })],
@@ -615,21 +675,6 @@ describe('Repository', () => {
       'package.json sets vue to ^3.5.45 rather than one exact version'
     ],
     [
-      'an action pinned to a tag',
-      () => action('octo/unpinned@v1'),
-      'action.yml uses octo/unpinned@v1, which names no full commit'
-    ],
-    [
-      'an action pinned to a short commit',
-      () => action('octo/unpinned@3d3c42e'),
-      'action.yml uses octo/unpinned@3d3c42e, which names no full commit'
-    ],
-    [
-      'an action pinned to two commits',
-      () => action(CHECKOUT_PIN.replace('3d3c', '0000')),
-      'actions/checkout is pinned to more than one commit'
-    ],
-    [
       'a task alias a mise command takes',
       realias('audit'),
       "repo:audit takes the alias audit, which runs one of mise's own commands rather than the task"
@@ -657,17 +702,17 @@ describe('Repository', () => {
       '.github/settings.toml leaves immutable-releases off'
     ]
   ])('reports %s', (_, change, problem) =>
-    expect(variant(change).problems.filter(found => !base.problems.includes(found)))
-      .toEqual([problem].flat()))
+    expect(variant(change).problems.filter(found => !base.problems.includes(found))).toEqual([problem].flat())
+  )
 })
 
 describe('parseFile', () => {
   it.each([
     [
       'the frontmatter of a Markdown file',
-      '.github/ISSUE_TEMPLATE/spec.md', { about: expect.any(String), name: 'Spec' }
+      '.github/ISSUE_TEMPLATE/spec.md',
+      { about: expect.any(String), name: 'Spec' }
     ],
     ['a Markdown file with no frontmatter as empty', repository.FILES.guide, {}]
-  ])('reads %s', async (_, path, parsed) =>
-    expect(await repository.parseFile(join(ROOT, path))).toEqual(parsed))
+  ])('reads %s', async (_, path, parsed) => expect(await repository.parseFile(join(ROOT, path))).toEqual(parsed))
 })

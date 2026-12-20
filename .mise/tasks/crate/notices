@@ -1,4 +1,5 @@
 #!/usr/bin/env -S bash -euo pipefail
+#MISE depends     = ["crate:adopt"]
 #MISE description = "Write into `rust/pkg/licenses.txt` the license notice of each crate compiled into the WebAssembly module"
 #MISE outputs     = ["rust/pkg/licenses.txt"]
 #MISE sources     = [

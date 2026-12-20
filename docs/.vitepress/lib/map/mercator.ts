@@ -2,10 +2,10 @@
  * A rectangle of the view in pixels.
  */
 export interface Box {
-  bottom : number
-  left   : number
-  right  : number
-  top    : number
+  bottom: number
+  left: number
+  right: number
+  top: number
 }
 
 /**
@@ -17,8 +17,12 @@ const EQUATOR = 40075.017
  * Returns the box `halfWidth` pixels each side of `x` and `halfHeight` above
  * and below `y`.
  */
-export const boxAround = (x: number, y: number, halfWidth: number, halfHeight: number): Box =>
-  ({ bottom: y + halfHeight, left: x - halfWidth, right: x + halfWidth, top: y - halfHeight })
+export const boxAround = (x: number, y: number, halfWidth: number, halfHeight: number): Box => ({
+  bottom: y + halfHeight,
+  left: x - halfWidth,
+  right: x + halfWidth,
+  top: y - halfHeight
+})
 
 /**
  * Whether the straight line from one pixel to another passes through `box`.
@@ -35,10 +39,10 @@ export const enteringOf = (box: Box, by: number, x: number, y: number, dx: numbe
   const { bottom, left, right, top } = box
   if (dx === 0 && (x < left - by || x > right + by)) return Infinity
   if (dy === 0 && (y < top - by || y > bottom + by)) return Infinity
-  const x1   = dx ? (left - by - x) / dx : -Infinity
-  const x2   = dx ? (right + by - x) / dx : Infinity
-  const y1   = dy ? (top - by - y) / dy : -Infinity
-  const y2   = dy ? (bottom + by - y) / dy : Infinity
+  const x1 = dx ? (left - by - x) / dx : -Infinity
+  const x2 = dx ? (right + by - x) / dx : Infinity
+  const y1 = dy ? (top - by - y) / dy : -Infinity
+  const y2 = dy ? (bottom + by - y) / dy : Infinity
   const near = Math.max(0, Math.min(x1, x2), Math.min(y1, y2))
   return near <= Math.min(Math.max(x1, x2), Math.max(y1, y2)) ? near : Infinity
 }
@@ -46,8 +50,12 @@ export const enteringOf = (box: Box, by: number, x: number, y: number, dx: numbe
 /**
  * Returns `box` moved out by `by` pixels on every side.
  */
-export const grown = (box: Box, by: number): Box =>
-  ({ bottom: box.bottom + by, left: box.left - by, right: box.right + by, top: box.top - by })
+export const grown = (box: Box, by: number): Box => ({
+  bottom: box.bottom + by,
+  left: box.left - by,
+  right: box.right + by,
+  top: box.top - by
+})
 
 /**
  * Whether two boxes overlap.
@@ -65,7 +73,7 @@ export const xOf = (longitude: number): number => (longitude + 180) / 360
  */
 export const yOf = (latitude: number): number => {
   const clamped = Math.max(Math.min(latitude, 85.05), -85.05)
-  return 0.5 - Math.log(Math.tan(Math.PI / 4 + clamped * Math.PI / 360)) / (2 * Math.PI)
+  return 0.5 - Math.log(Math.tan(Math.PI / 4 + (clamped * Math.PI) / 360)) / (2 * Math.PI)
 }
 
 /**
@@ -74,9 +82,9 @@ export const yOf = (latitude: number): number => {
  * frame.
  */
 export class View {
-  width   = 0
-  height  = 0
-  world   = 512
+  width = 0
+  height = 0
+  world = 512
   centerX = 0.5
   centerY = 0.5
   /**
@@ -86,13 +94,13 @@ export class View {
   readonly bounds: Box = { bottom: 0, left: 0, right: 0, top: 0 }
 
   set(width: number, height: number, zoom: number, longitude: number, latitude: number) {
-    this.width         = width
-    this.height        = height
-    this.bounds.right  = width
+    this.width = width
+    this.height = height
+    this.bounds.right = width
     this.bounds.bottom = height
-    this.world         = 512 * 2 ** zoom
-    this.centerX       = xOf(longitude)
-    this.centerY       = yOf(latitude)
+    this.world = 512 * 2 ** zoom
+    this.centerX = xOf(longitude)
+    this.centerY = yOf(latitude)
   }
 
   /**
@@ -114,7 +122,7 @@ export class View {
    * Returns the pixels per kilometer on the ground at a latitude.
    */
   scale(latitude: number): number {
-    return this.world / (EQUATOR * Math.cos(latitude * Math.PI / 180))
+    return this.world / (EQUATOR * Math.cos((latitude * Math.PI) / 180))
   }
 
   inside(x: number, y: number, margin = 0): boolean {

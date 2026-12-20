@@ -3,27 +3,27 @@
  * stored as columns of 32-bit integers, and judges how old a catalog is.
  */
 export type Record = {
-  readonly [Field in typeof FIELDS[number]]: Field extends 'OBJECT_NAME' | 'EPOCH' ? string : number
+  readonly [Field in (typeof FIELDS)[number]]: Field extends 'OBJECT_NAME' | 'EPOCH' ? string : number
 }
 
 /**
  * Days old past which positions may drift, and past which none are drawn.
  */
 export const AGES = { limit: 14, warn: 3 } as const
-export const DAY  = 86_400_000
+export const DAY = 86_400_000
 /**
  * The decimal fields in file order, each a column of whole mantissas beside
  * their powers of ten, mapped to whether the column holds differences from the
  * row before.
  */
 export const DECIMALS = {
-  MEAN_MOTION       : false,
-  ECCENTRICITY      : false,
-  INCLINATION       : true,
-  RA_OF_ASC_NODE    : true,
-  ARG_OF_PERICENTER : false,
-  MEAN_ANOMALY      : false,
-  BSTAR             : false
+  MEAN_MOTION: false,
+  ECCENTRICITY: false,
+  INCLINATION: true,
+  RA_OF_ASC_NODE: true,
+  ARG_OF_PERICENTER: false,
+  MEAN_ANOMALY: false,
+  BSTAR: false
 } as const
 /**
  * The name of the catalog file, both where the site requests it and where
@@ -62,7 +62,10 @@ export const UNLOADED = 'The catalog did not load'
  * Every field a catalog record keeps.
  */
 export const FIELDS = [
-  'OBJECT_NAME', 'NORAD_CAT_ID', 'EPOCH', ...Object.keys(DECIMALS) as (keyof typeof DECIMALS)[]
+  'OBJECT_NAME',
+  'NORAD_CAT_ID',
+  'EPOCH',
+  ...(Object.keys(DECIMALS) as (keyof typeof DECIMALS)[])
 ] as const
 /**
  * Bytes per record before the name tails, for the id, the epoch, the decimals,
@@ -74,12 +77,19 @@ const WIDTH = 4 + 8 + 5 * Object.keys(DECIMALS).length + 1
  * The grid counts sightings in unsigned 16-bit integers. Bound the name
  * bytes separately before allocating a segment from its untrusted header.
  */
-const MAX_ROWS  = 0xffff
+const MAX_ROWS = 0xffff
 const MAX_TAILS = 8 * 1024 * 1024
 
 const lengthOf = (count: number, tails: number) => {
-  if (!Number.isInteger(count) || count < 0 || count > MAX_ROWS || tails < Math.max(0, count - 1)
-      || tails > MAX_TAILS || (!count && tails)) throw new Error('Invalid catalog segment length')
+  if (
+    !Number.isInteger(count) ||
+    count < 0 ||
+    count > MAX_ROWS ||
+    tails < Math.max(0, count - 1) ||
+    tails > MAX_TAILS ||
+    (!count && tails)
+  )
+    throw new Error('Invalid catalog segment length')
   return WIDTH * count + tails
 }
 
@@ -90,9 +100,9 @@ const lengthOf = (count: number, tails: number) => {
 const columnOf = (bytes: Uint8Array, count: number, delta: boolean) => {
   const column = new Int32Array(count)
   for (let row = 0, last = 0; row < count; row++) {
-    const value = bytes[row] | bytes[count + row] << 8 | bytes[2 * count + row] << 16
-                | bytes[3 * count + row] << 24
-    column[row] = delta ? last += (value >>> 1) ^ -(value & 1) : value
+    const value =
+      bytes[row] | (bytes[count + row] << 8) | (bytes[2 * count + row] << 16) | (bytes[3 * count + row] << 24)
+    column[row] = delta ? (last += (value >>> 1) ^ -(value & 1)) : value
   }
   return column
 }
@@ -123,7 +133,7 @@ class Reader {
       }
     })
     const compressed = stream.pipeThrough(trailer, { signal })
-    this.reader      = compressed.pipeThrough(new DecompressionStream('gzip')).getReader()
+    this.reader = compressed.pipeThrough(new DecompressionStream('gzip')).getReader()
   }
 
   async read(length: number) {
@@ -209,15 +219,16 @@ export const recordsOf = (body: Uint8Array, count: number): Record[] => {
   lengthOf(count, body.length - WIDTH * count)
   if (!count) return []
   let at = 0
-  const take = (length: number) => body.subarray(at, at += length)
-  const ids      = columnOf(take(4 * count), count, true)
-  const days     = columnOf(take(4 * count), count, false)
-  const ticks    = columnOf(take(4 * count), count, false)
-  const decimals = Object.entries(DECIMALS)
-    .map(([field, delta]) => [field, take(count), columnOf(take(4 * count), count, delta)] as const)
+  const take = (length: number) => body.subarray(at, (at += length))
+  const ids = columnOf(take(4 * count), count, true)
+  const days = columnOf(take(4 * count), count, false)
+  const ticks = columnOf(take(4 * count), count, false)
+  const decimals = Object.entries(DECIMALS).map(
+    ([field, delta]) => [field, take(count), columnOf(take(4 * count), count, delta)] as const
+  )
   const shared = take(count)
-  const utf8   = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
-  const tails  = utf8.decode(body.subarray(at)).split('\n', count + 1)
+  const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
+  const tails = utf8.decode(body.subarray(at)).split('\n', count + 1)
   if (tails.length !== count) throw new Error('Wrong number of OBJECT_NAME suffixes')
 
   let name = ''
@@ -227,9 +238,9 @@ export const recordsOf = (body: Uint8Array, count: number): Record[] => {
       throw new Error('Invalid OBJECT_NAME prefix')
     name = name.slice(0, prefix) + tails[row]
     const record: { [field: string]: number | string } = {
-      EPOCH        : epochOf(days[row], ticks[row]),
-      NORAD_CAT_ID : id,
-      OBJECT_NAME  : name
+      EPOCH: epochOf(days[row], ticks[row]),
+      NORAD_CAT_ID: id,
+      OBJECT_NAME: name
     }
     for (const [field, powers, mantissas] of decimals) record[field] = mantissas[row] / 10 ** powers[row]
     return record as unknown as Record
@@ -243,19 +254,18 @@ export const recordsOf = (body: Uint8Array, count: number): Record[] => {
 export async function* segmentsOf(stream: ReadableStream<Uint8Array<ArrayBuffer>>, signal?: AbortSignal) {
   const reader = new Reader(stream, signal)
   try {
-    const head   = viewOf(await reader.read(HEAD))
+    const head = viewOf(await reader.read(HEAD))
     const format = head.getUint32(0, true)
     if (format !== FORMAT) throw new Error(`The catalog file has layout ${format}, not ${FORMAT}`)
     const fetched = head.getFloat64(4, true)
-    if (!Number.isFinite(fetched) || head.getUint32(12, true) !== SEGMENTS)
-      throw new Error('Invalid catalog header')
+    if (!Number.isFinite(fetched) || head.getUint32(12, true) !== SEGMENTS) throw new Error('Invalid catalog header')
     let total = 0
     for (let segment = 1; segment <= SEGMENTS; segment++) {
       const counts = viewOf(await reader.read(SEGMENT_HEAD))
-      const count  = counts.getUint32(0, true)
+      const count = counts.getUint32(0, true)
       total += count
       if (total > MAX_ROWS) throw new Error('Too many catalog rows')
-      const length  = lengthOf(count, counts.getUint32(4, true))
+      const length = lengthOf(count, counts.getUint32(4, true))
       const records = recordsOf(await reader.read(length), count)
       if (segment === SEGMENTS) await reader.end()
       yield { fetched, records }

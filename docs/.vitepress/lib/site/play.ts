@@ -1,9 +1,4 @@
-import {
-  useEventListener,
-  useIntersectionObserver,
-  useIntervalFn,
-  usePreferredReducedMotion
-} from '@vueuse/core'
+import { useEventListener, useIntersectionObserver, useIntervalFn, usePreferredReducedMotion } from '@vueuse/core'
 import type { MaybeRefOrGetter } from 'vue'
 
 /**
@@ -19,24 +14,32 @@ import type { MaybeRefOrGetter } from 'vue'
  *   steps : Reads the steps to play through once the drawing comes into view.
  */
 export const usePlay = (
-  frame : MaybeRefOrGetter<HTMLElement | null | undefined>,
-  every : number,
-  go    : (step: number) => void,
-  steps : () => Iterable<number>
+  frame: MaybeRefOrGetter<HTMLElement | null | undefined>,
+  every: number,
+  go: (step: number) => void,
+  steps: () => Iterable<number>
 ) => {
-  const motion                = usePreferredReducedMotion()
+  const motion = usePreferredReducedMotion()
   let queue: Iterator<number> = [].values()
-  const play = useIntervalFn(() => {
-    const step = queue.next()
-    if (step.done) play.pause()
-    else go(step.value)
-  }, every, { immediate: false })
-  const seen = useIntersectionObserver(frame, ([entry]) => {
-    if (!entry?.isIntersecting) return
-    seen.stop()
-    if (motion.value === 'reduce') return
-    queue = steps()[Symbol.iterator]()
-    play.resume()
-  }, { threshold: 0.6 })
+  const play = useIntervalFn(
+    () => {
+      const step = queue.next()
+      if (step.done) play.pause()
+      else go(step.value)
+    },
+    every,
+    { immediate: false }
+  )
+  const seen = useIntersectionObserver(
+    frame,
+    ([entry]) => {
+      if (!entry?.isIntersecting) return
+      seen.stop()
+      if (motion.value === 'reduce') return
+      queue = steps()[Symbol.iterator]()
+      play.resume()
+    },
+    { threshold: 0.6 }
+  )
   useEventListener(frame, ['keydown', 'pointerdown', 'pointermove'], play.pause)
 }

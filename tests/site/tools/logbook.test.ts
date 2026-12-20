@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest'
 
 import { contextOf, logbookOf } from '../../../docs/.vitepress/tools/logbook.ts'
 
-const BRANCH   = '20/pull-request-previews'
-const COMMIT   = '[`abc1234`](https://github.com/Jybbs/upstairs/commit/abc1234def)'
-const DEPLOY   = readFileSync(new URL('../../../.github/scripts/summaries/deploy.md', import.meta.url), {
-  encoding : 'utf8'
+const BRANCH = '20/pull-request-previews'
+const COMMIT = '[`abc1234`](https://github.com/Jybbs/upstairs/commit/abc1234def)'
+const DEPLOY = readFileSync(new URL('../../../.github/scripts/summaries/deploy.md', import.meta.url), {
+  encoding: 'utf8'
 })
-const PREVIEW  = 'https://1.upstairs.pages.dev'
-const RUN      = 'https://github.com/Jybbs/upstairs/actions/runs/1'
+const PREVIEW = 'https://1.upstairs.pages.dev'
+const RUN = 'https://github.com/Jybbs/upstairs/actions/runs/1'
 const TEMPLATE = '| **Job** | **Result** |\n|---|---|\n{{jobs}}\n\n[The workflow run]({{run}})'
 
 const job = (conclusion: string | null, name: string, status = 'completed') => ({ conclusion, name, status })
@@ -24,17 +24,14 @@ describe('logbookOf', () => {
     ['one job of two failed', { check: { result: 'failure' }, prune: { result: 'success' } }, false],
     ['the need of a skipped job failed', { press: { result: 'failure' }, site: { result: 'skipped' } }, false]
   ])('passes only where %s', (_, needs, passed) =>
-    expect(logbookOf([], needs, TEMPLATE, { run: RUN }).passed).toBe(passed))
+    expect(logbookOf([], needs, TEMPLATE, { run: RUN }).passed).toBe(passed)
+  )
 
   it('writes one row per finished job under its expanded name, leaving out the gate still running', () => {
-    const jobs = [
-      job('success', '🩺 Advisories'),
-      job('failure', '🔗 Links'),
-      job(null, '📓 Logbook', 'in_progress')
-    ]
+    const jobs = [job('success', '🩺 Advisories'), job('failure', '🔗 Links'), job(null, '📓 Logbook', 'in_progress')]
     expect(logbookOf(jobs, { check: { result: 'failure' } }, TEMPLATE, { run: RUN }).summary).toBe(
-        '| **Job** | **Result** |\n|---|---|\n| `🩺 Advisories` | success |\n| `🔗 Links` | failure |\n\n'
-      + `[The workflow run](${RUN})`
+      '| **Job** | **Result** |\n|---|---|\n| `🩺 Advisories` | success |\n| `🔗 Links` | failure |\n\n' +
+        `[The workflow run](${RUN})`
     )
   })
 
@@ -45,8 +42,9 @@ describe('logbookOf', () => {
     ['no step naming one', ['Run repo:audit'], null]
   ])('names the failed tasks of a job row given %s', (_, steps, named) => {
     const failed = { ...job('failure', '📋 Audit'), steps: steps.map(name => ({ name })) }
-    expect(logbookOf([failed], { check: { result: 'failure' } }, TEMPLATE, { run: RUN }).summary)
-      .toContain(`| \`📋 Audit\` | failure${named ? ` in ${named}` : ''} |`)
+    expect(logbookOf([failed], { check: { result: 'failure' } }, TEMPLATE, { run: RUN }).summary).toContain(
+      `| \`📋 Audit\` | failure${named ? ` in ${named}` : ''} |`
+    )
   })
 
   it.each([
@@ -68,11 +66,15 @@ describe('logbookOf', () => {
 
   it.each([
     ['one failed job', [job('failure', '📰 Press')], '`📰 Press` failed.\nDone'],
-    ['each of several failed jobs', [job('failure', '📰 Press'), job('failure', '📡 Catalog')],
-      '`📰 Press` and `📡 Catalog` failed.\nDone'],
+    [
+      'each of several failed jobs',
+      [job('failure', '📰 Press'), job('failure', '📡 Catalog')],
+      '`📰 Press` and `📡 Catalog` failed.\nDone'
+    ],
     ['no failed job, leaving the line out', [job('success', '📰 Press')], 'Done']
   ])('names %s in the failed line', (_, jobs, summary) =>
-    expect(logbookOf(jobs, {}, '{{failed}} failed.\nDone', {}).summary).toBe(summary))
+    expect(logbookOf(jobs, {}, '{{failed}} failed.\nDone', {}).summary).toBe(summary)
+  )
 
   it.each([
     [
@@ -97,22 +99,24 @@ describe('logbookOf', () => {
 })
 
 describe('contextOf', () => {
-  it('reads every path, the needs context, and the run\'s fields from the variables of a workflow step', () =>
-    expect(contextOf({
-      GITHUB_REPOSITORY   : 'Jybbs/upstairs',
-      GITHUB_RUN_ID       : '1',
-      GITHUB_SERVER_URL   : 'https://github.com',
-      GITHUB_STEP_SUMMARY : '/tmp/summary.md',
-      GITHUB_WORKFLOW_REF : 'Jybbs/upstairs/.github/workflows/deploy.yml@refs/heads/main',
-      NEEDS               : '{"save":{"result":"success"}}',
-      REF                 : BRANCH,
-      SHA                 : 'abc1234def'
-    })).toEqual({
-      fields   : { commit: COMMIT, ref: BRANCH, run: RUN },
-      jobs     : 'repos/Jybbs/upstairs/actions/runs/1/jobs?per_page=100',
-      needs    : { save: { result: 'success' } },
-      summary  : '/tmp/summary.md',
-      template : '.github/scripts/summaries/deploy.md'
+  it("reads every path, the needs context, and the run's fields from the variables of a workflow step", () =>
+    expect(
+      contextOf({
+        GITHUB_REPOSITORY: 'Jybbs/upstairs',
+        GITHUB_RUN_ID: '1',
+        GITHUB_SERVER_URL: 'https://github.com',
+        GITHUB_STEP_SUMMARY: '/tmp/summary.md',
+        GITHUB_WORKFLOW_REF: 'Jybbs/upstairs/.github/workflows/deploy.yml@refs/heads/main',
+        NEEDS: '{"save":{"result":"success"}}',
+        REF: BRANCH,
+        SHA: 'abc1234def'
+      })
+    ).toEqual({
+      fields: { commit: COMMIT, ref: BRANCH, run: RUN },
+      jobs: 'repos/Jybbs/upstairs/actions/runs/1/jobs?per_page=100',
+      needs: { save: { result: 'success' } },
+      summary: '/tmp/summary.md',
+      template: '.github/scripts/summaries/deploy.md'
     }))
 
   it('leaves the commit and the branch empty where the workflow sets neither', () =>

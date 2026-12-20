@@ -1,7 +1,7 @@
 import { vi } from 'vitest'
 
 import { TRACK_WIDTH, type Pass } from '../../../docs/.vitepress/lib/orbit/scan.ts'
-import type { sky as Sky }        from '../../../docs/.vitepress/lib/state/sky.ts'
+import type { sky as Sky } from '../../../docs/.vitepress/lib/state/sky.ts'
 
 /**
  * Adds `passes` to the scan the shared state holds, every one reading the same
@@ -18,9 +18,14 @@ export const addScanned = (sky: typeof Sky, passes: Pass[]) => {
  */
 export const freshSky = async <T>(load: () => Promise<{ default: T }>) => {
   history.replaceState(null, '', location.pathname + location.search)
-  vi.stubGlobal('Worker', class { postMessage() {} })
+  vi.stubGlobal(
+    'Worker',
+    class {
+      postMessage() {}
+    }
+  )
   vi.resetModules()
-  const { sky }                = await import('../../../docs/.vitepress/lib/state/sky.ts')
+  const { sky } = await import('../../../docs/.vitepress/lib/state/sky.ts')
   const { default: component } = await load()
   return { component, sky }
 }
@@ -31,8 +36,7 @@ export const freshSky = async <T>(load: () => Promise<{ default: T }>) => {
  * 2026.
  */
 export const lateSky = async <T>(load: () => Promise<{ default: T }>) => {
-  vi.stubEnv('TZ', 'America/New_York')
-  const fresh           = await freshSky(load)
+  const fresh = await freshSky(load)
   fresh.sky.start.value = new Date(2026, 10, 10, 23, 47).getTime()
   return fresh
 }
