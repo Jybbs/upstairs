@@ -38,11 +38,7 @@ const ROWS           = 200
 const WORTH          = 20
 const clockFormat    = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' })
 const dayFormat      = new Intl.DateTimeFormat([], { day: 'numeric', month: 'short', weekday: 'short' })
-const reduced        = matchMedia('(prefers-reduced-motion: reduce)').matches
-/**
- * What the clock does at the present, holding still under reduced motion.
- */
-const resting: Clock = reduced ? 'held' : 'live'
+const motion         = matchMedia('(prefers-reduced-motion: reduce)')
 const shared         = address.spotIn(location.hash)
 const opening        = shared ? { place: null, spot: shared } : address.HOME
 /**
@@ -133,8 +129,21 @@ class Sky {
    * Whether the device asks for reduced motion, under which the clock holds
    * the frame it opened on.
    */
-  readonly reduced  = reduced
-  readonly clock    = ref(resting)
+  private readonly reducing = ref(motion.matches)
+  private resume            = motion.matches
+  readonly clock            = ref<Clock>(motion.matches ? 'held' : 'live')
+
+  get reduced() { return this.reducing.value }
+
+  constructor() {
+    motion.addEventListener('change', ({ matches }) => {
+      this.reducing.value = matches
+      if (matches && this.clock.value !== 'held') {
+        this.seek(this.seconds)
+        this.resume = true
+      } else if (!matches && this.resume) this.back()
+    })
+  }
   /**
    * Whether each kind is shown, the one choice the map, the readout, the strip,
    * and the list all read.
@@ -230,6 +239,7 @@ class Sky {
   private countStep                  = 120
   private heard                      = new Heard(0)
   private latchedAt                  = -Infinity
+  private loadId                     = 0
   private scanId                     = 0
   /**
    * The scan workers, the first downloading the catalog and handing each of
@@ -346,12 +356,13 @@ class Sky {
     this.heard               = new Heard(this.workers.length)
     const [lead, ...helpers] = this.workers
     const url                = `${import.meta.env.BASE_URL}${catalog.FILE}`
+    const loadId             = ++this.loadId
     const ports              = helpers.map(helper => {
       const { port1, port2 } = new MessageChannel()
-      helper.postMessage({ from: port2, type: 'follow' } satisfies Asked, [port2])
+      helper.postMessage({ from: port2, loadId, type: 'follow' } satisfies Asked, [port2])
       return port1
     })
-    lead.postMessage({ helpers: ports, type: 'load', url } satisfies Asked, ports)
+    lead.postMessage({ helpers: ports, loadId, type: 'load', url } satisfies Asked, ports)
   }
 
   /**
@@ -362,8 +373,11 @@ class Sky {
     const size = clamp(Math.floor(navigator.hardwareConcurrency / 2), 2, 4)
     return Array.from({ length: size }, (_, index) => {
       const worker     = new Worker(new URL('../orbit/worker.ts', import.meta.url), { type: 'module' })
-      worker.onmessage = ({ data }: MessageEvent<Answer>) => this.hear(data, index)
+      worker.onmessage = ({ data }: MessageEvent<Answer>) => {
+        if (this.workers[index] === worker) this.hear(data, index)
+      }
       worker.onerror   = () => {
+        if (this.workers[index] !== worker) return
         for (const each of this.workers) each.terminate()
         this.workers      = []
         this.failed.value = 'The worker did not start'
@@ -378,6 +392,7 @@ class Sky {
    * once every worker has finished.
    */
   private hear(answer: Answer, from: number) {
+    if ('loadId' in answer && answer.loadId !== this.loadId) return
     const { counted, finished, segments } = this.heard
     if (answer.type === 'loaded') {
       if (answer.satellites.length) this.satellites.value = [...this.satellites.value, ...answer.satellites]
@@ -499,8 +514,12 @@ class Sky {
    * reading.
    */
   trace(shown: readonly kinds.Kind[]) {
-    for (const kind of kinds.kindOrder) this.traced[kind] = shown.includes(kind)
+    this.show(shown)
     this.record(address.spotIn(location.hash))
+  }
+
+  private show(shown: readonly kinds.Kind[]) {
+    for (const kind of kinds.kindOrder) this.traced[kind] = shown.includes(kind)
     if (this.done.value) this.chooseFocus()
     this.unlatch()
     if (this.blank.value) this.tally()
@@ -513,7 +532,9 @@ class Sky {
   private record(spot: Spot | null) {
     const shown = this.showing.value
     const kept  = shown.join() === declared.join() ? null : shown
-    history.replaceState(null, '', location.pathname + location.search + address.fragmentOf(spot, kept))
+    const url   = new URL(location.href)
+    url.hash    = address.fragmentOf(spot, kept)
+    history.replaceState(history.state, '', url.href)
   }
 
   /**
@@ -527,7 +548,7 @@ class Sky {
     if (spot && address.fragmentOf(spot, null) !== address.fragmentOf(this.spot.value, null)) {
       this.moveTo(spot, null)
     }
-    if (shown ?? spot) this.trace(shown ?? declared)
+    if (shown || spot || !location.hash) this.show(shown ?? declared)
   }
 
   private moveTo(spot: Spot, place: string | null) {
@@ -552,7 +573,8 @@ class Sky {
    */
   back() {
     if (this.outside) return this.toNow()
-    this.clock.value = resting
+    this.resume      = this.reduced
+    this.clock.value = this.reduced ? 'held' : 'live'
     this.moveClock(this.present)
   }
 
@@ -563,7 +585,7 @@ class Sky {
    * else.
    */
   turn() {
-    if (reduced) this.seek(this.seconds + CLOCK.ahead)
+    if (this.reduced) this.seek(this.seconds + CLOCK.ahead)
     else if (this.clock.value === 'live') this.clock.value = 'running'
     else this.back()
   }
@@ -636,6 +658,7 @@ class Sky {
    * Holds the clock at a moment the reader chose.
    */
   seek(seconds: number) {
+    this.resume      = false
     this.clock.value = 'held'
     this.moveClock(seconds)
   }

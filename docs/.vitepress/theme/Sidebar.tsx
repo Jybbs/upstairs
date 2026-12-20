@@ -1,5 +1,5 @@
 import { useTimeoutFn }                       from '@vueuse/core'
-import { defineComponent, ref, type SlotsType } from 'vue'
+import { defineComponent, ref, type SlotsType, watch } from 'vue'
 
 import { sky }  from '../lib/state/sky.ts'
 import Filters  from './Filters.tsx'
@@ -42,9 +42,16 @@ export default defineComponent(
     const drawn = ref(true)
     const close = useTimeoutFn(
       () => { drawn.value = false },
-      sky.reduced ? 0 : main + step,
+      () => sky.reduced ? 0 : main + step,
       { immediate: false }
     )
+
+    watch(() => sky.reduced, reduced => {
+      if (reduced && close.isPending.value) {
+        close.stop()
+        drawn.value = false
+      }
+    })
 
     const toggle = () => {
       if (open.value) {
