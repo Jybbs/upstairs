@@ -1,44 +1,54 @@
 import { cp, mkdtempDisposable } from 'node:fs/promises'
-import { tmpdir }                from 'node:os'
-import { join }                  from 'node:path'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
-import { $ }                   from 'bun'
+import { $ } from 'bun'
 import { beforeAll, describe } from 'vitest'
 
-import { it as scratched }                                 from '../common/scratch.ts'
+import { it as scratched } from '../common/scratch.ts'
 import { type Env, STAND_IN_PATH, type TaskRun, runTask } from '../common/tasks.ts'
 
 type Change = (repo: Repo) => Promise<unknown>
 type Pinned = keyof typeof PINNED
-type Task   = 'crate/affected' | 'site/affected' | 'site/check' | 'site/typecheck'
+type Task = 'crate/affected' | 'site/affected' | 'site/check' | 'site/typecheck'
 
 const ANSWERS = 'tests/site/fixtures/answers.json'
 const CHECKED = [
-  'run', 'lock:mise', ':::', 'site:lint', ':::', 'site:typecheck', ':::', 'site:affected', ':::', 'crate:affected'
+  'run',
+  'lock:mise',
+  ':::',
+  'site:lint',
+  ':::',
+  'site:typecheck',
+  ':::',
+  'site:affected',
+  ':::',
+  'crate:affected'
 ]
-const CONFIG  = '.mise/config.toml'
-const DENY    = 'rust/.cargo/deny.toml'
-const LOCK    = '.mise/mise.lock'
-const PHOTON  = 'tests/site/fixtures/photon.json'
+const CONFIG = '.mise/config.toml'
+const DENY = 'rust/.cargo/deny.toml'
+const LOCK = '.mise/mise.lock'
+const PHOTON = 'tests/site/fixtures/photon.json'
 const RECORDS = 'tests/site/fixtures/records.json'
 const SKIPPED = /^crate:affected found no change since origin\/main\b/
-const TYPED   = [
+const TYPED = [
   ['run', '--bun', 'vue-tsc', '--noEmit', '--project', '.vitepress'],
   ['run', '--bun', 'tsc', '--noEmit', '--project', '.vitepress/catalog']
 ]
-const PINNED  = {
-  [CONFIG] : '[tools]\nbun = "1.3.2"\nrust = "1.91.0"\n',
-  [LOCK]   : '[[tools.bun]]\nversion = "1.3.2"\n\n[[tools.rust]]\nversion = "1.91.0"\n\n'
-           + '[tools.rust.options]\ncomponents = "clippy"\n'
+const PINNED = {
+  [CONFIG]: '[tools]\nbun = "1.3.2"\nrust = "1.91.0"\n',
+  [LOCK]:
+    '[[tools.bun]]\nversion = "1.3.2"\n\n[[tools.rust]]\nversion = "1.91.0"\n\n' +
+    '[tools.rust.options]\ncomponents = "clippy"\n'
 }
-const SEEDED  = {
-  '.gitignore'      : '.cache/\nrust/pkg/\n',
-  'README.md'       : 'Upstairs\n',
-  [ANSWERS]         : '{}\n',
-  [PHOTON]          : '{}\n',
-  [RECORDS]         : '[]\n',
-  [DENY]            : '\n',
-  'rust/src/lib.rs' : '\n'
+const SEEDED = {
+  '.gitignore': '.cache/\nrust/pkg/\n',
+  'README.md': 'Upstairs\n',
+  [ANSWERS]: '{}\n',
+  [PHOTON]: '{}\n',
+  [RECORDS]: '[]\n',
+  [DENY]: '\n',
+  'rust/src/lib.rs': '\n'
 }
 
 /**
@@ -47,16 +57,16 @@ const SEEDED  = {
  * and `bun`.
  */
 class Repo {
-  private readonly env  : Env
-  private readonly root : string
+  private readonly env: Env
+  private readonly root: string
 
   constructor(dir: string) {
     this.root = join(dir, 'repository')
-    this.env  = {
-      GIT_CONFIG_NOSYSTEM : '1',
-      HOME                : dir,
-      PATH                : STAND_IN_PATH,
-      STAND_IN_CALLS      : join(dir, 'calls')
+    this.env = {
+      GIT_CONFIG_NOSYSTEM: '1',
+      HOME: dir,
+      PATH: STAND_IN_PATH,
+      STAND_IN_CALLS: join(dir, 'calls')
     }
   }
 
@@ -84,7 +94,13 @@ class Repo {
   async commit(): Promise<void> {
     await this.git('add', '--all')
     await this.git(
-      '-c', 'user.email=check@upstairs.fyi', '-c', 'user.name=check', 'commit', '--message=change', '--quiet'
+      '-c',
+      'user.email=check@upstairs.fyi',
+      '-c',
+      'user.name=check',
+      'commit',
+      '--message=change',
+      '--quiet'
     )
   }
 
@@ -119,7 +135,7 @@ let seed: Repo
 
 beforeAll(async () => {
   const scratch = await mkdtempDisposable(join(tmpdir(), 'upstairs-check-'))
-  seed          = await Repo.seeded(scratch.path)
+  seed = await Repo.seeded(scratch.path)
   return () => scratch.remove()
 })
 
@@ -129,52 +145,66 @@ const it = scratched.extend('repo', ({ scratch }) => Repo.copied(seed, scratch))
  * Commits `change` on a branch of its own, moves `origin/main` to that commit,
  * and switches back to `main`, so the change sits on `origin/main` alone.
  */
-const advanced = (change: Change): Change => async repo => {
-  await repo.git('switch', '--create', 'advanced', '--quiet')
-  await committed(change)(repo)
-  await repo.publish()
-  await repo.git('switch', 'main', '--quiet')
-}
+const advanced =
+  (change: Change): Change =>
+  async repo => {
+    await repo.git('switch', '--create', 'advanced', '--quiet')
+    await committed(change)(repo)
+    await repo.publish()
+    await repo.git('switch', 'main', '--quiet')
+  }
 
-const committed = (change: Change): Change => async repo => {
-  await change(repo)
-  await repo.commit()
-}
+const committed =
+  (change: Change): Change =>
+  async repo => {
+    await change(repo)
+    await repo.commit()
+  }
 
-const edit = (...paths: string[]): Change => repo =>
-  Promise.all(paths.map(path => repo.write(path, 'edited\n')))
+const edit =
+  (...paths: string[]): Change =>
+  repo =>
+    Promise.all(paths.map(path => repo.write(path, 'edited\n')))
 
 /**
  * Commits the `PINNED` text of each of `paths`, moves `origin/main` to that
  * commit, and makes `change` over it, so the commit is the merge base.
  */
-const pinned = (change: Change, paths: Pinned[] = [CONFIG, LOCK]): Change => async repo => {
-  await Promise.all(paths.map(path => repo.write(path, PINNED[path])))
-  await repo.commit()
-  await repo.publish()
-  await change(repo)
-}
+const pinned =
+  (change: Change, paths: Pinned[] = [CONFIG, LOCK]): Change =>
+  async repo => {
+    await Promise.all(paths.map(path => repo.write(path, PINNED[path])))
+    await repo.commit()
+    await repo.publish()
+    await change(repo)
+  }
 
-const removed = (path: Pinned): Change => repo => repo.git('rm', '--quiet', path)
+const removed =
+  (path: Pinned): Change =>
+  repo =>
+    repo.git('rm', '--quiet', path)
 
 /**
  * Writes the `PINNED` text of `path` with `from` replaced by `to`, or as
  * `PINNED` holds it where neither is given.
  */
-const rewritten = (path: Pinned, from = '', to = ''): Change => repo =>
-  repo.write(path, PINNED[path].replace(from, to))
+const rewritten =
+  (path: Pinned, from = '', to = ''): Change =>
+  repo =>
+    repo.write(path, PINNED[path].replace(from, to))
 
 describe.concurrent('runTask', () => {
   it('refuses a task file the running test declares no read of in READS', ({ expect }) =>
-    expect(runTask('site/serve', tmpdir(), { STAND_IN_CALLS: join(tmpdir(), 'calls') }))
-      .rejects.toThrow('check.test.ts runs .mise/tasks/site/serve, which READS gives it no glob for'))
+    expect(runTask('site/serve', tmpdir(), { STAND_IN_CALLS: join(tmpdir(), 'calls') })).rejects.toThrow(
+      'check.test.ts runs .mise/tasks/site/serve, which READS gives it no glob for'
+    ))
 })
 
 describe.concurrent('site:check', () => {
-  it(
-    'calls lock:mise, site:lint, site:typecheck, site:affected, and crate:affected in one mise run',
-    async ({ expect, repo }) => expect((await repo.run('site/check')).calls).toEqual([CHECKED])
-  )
+  it('calls lock:mise, site:lint, site:typecheck, site:affected, and crate:affected in one mise run', async ({
+    expect,
+    repo
+  }) => expect((await repo.run('site/check')).calls).toEqual([CHECKED]))
 
   it('exits with the status of the tasks it runs', async ({ expect, repo }) =>
     expect((await repo.run('site/check', [], 3)).code).toBe(3))
@@ -184,11 +214,10 @@ describe.concurrent('site:affected', () => {
   it.for<[string, string[]]>([
     ['no further arguments', []],
     ['a case file and --bail 1', ['tools/check.test.ts', '--bail', '1']]
-  ])(
-    'runs the suite with --changed origin/main given %s',
-    async ([, args], { expect, repo }) =>
-      expect((await repo.run('site/affected', args)).calls)
-        .toEqual([['run', '--skip-deps', 'site:test', '--changed', 'origin/main', ...args]])
+  ])('runs the suite with --changed origin/main given %s', async ([, args], { expect, repo }) =>
+    expect((await repo.run('site/affected', args)).calls).toEqual([
+      ['run', '--skip-deps', 'site:test', '--changed', 'origin/main', ...args]
+    ])
   )
 })
 
@@ -225,16 +254,13 @@ describe.concurrent('crate:affected', () => {
       pinned(rewritten(LOCK, 'bun', 'rust-analyzer')),
       false
     ],
-    [
-      'a toolchain move that only origin/main holds',
-      pinned(advanced(rewritten(CONFIG, '1.91.0', '1.92.0'))),
-      false
-    ]
+    ['a toolchain move that only origin/main holds', pinned(advanced(rewritten(CONFIG, '1.91.0', '1.92.0'))), false]
   ])('runs the crate tests or prints its skip line given %s', async ([, change, runs], { expect, repo }) => {
     await change(repo)
     const run = await repo.run('crate/affected')
-    expect([run.calls.filter(([command]) => command === 'run'), run.stdout])
-      .toEqual(runs ? [[['run', 'crate:test']], ''] : [[], expect.stringMatching(SKIPPED)])
+    expect([run.calls.filter(([command]) => command === 'run'), run.stdout]).toEqual(
+      runs ? [[['run', 'crate:test']], ''] : [[], expect.stringMatching(SKIPPED)]
+    )
   })
 })
 

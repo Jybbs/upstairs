@@ -1,9 +1,9 @@
-import { useTimeoutFn }                       from '@vueuse/core'
+import { useTimeoutFn } from '@vueuse/core'
 import { defineComponent, ref, type SlotsType } from 'vue'
 
-import { sky }  from '../lib/state/sky.ts'
-import Filters  from './Filters.tsx'
-import Focus    from './Focus.tsx'
+import { sky } from '../lib/state/sky.ts'
+import Filters from './Filters.tsx'
+import Focus from './Focus.tsx'
 import PassList from './PassList.tsx'
 
 /**
@@ -14,14 +14,14 @@ import PassList from './PassList.tsx'
  * over, how far a block slides, and the column's width.
  */
 const MOTION = {
-  ease   : 'cubic-bezier(0.22, 0.61, 0.36, 1)',
-  fade   : 300,
-  label  : 200,
-  main   : 600,
-  settle : 40,
-  slide  : '1.5rem',
-  step   : 120,
-  width  : '26rem'
+  ease: 'cubic-bezier(0.22, 0.61, 0.36, 1)',
+  fade: 300,
+  label: 200,
+  main: 600,
+  settle: 40,
+  slide: '1.5rem',
+  step: 120,
+  width: '26rem'
 } as const
 
 /**
@@ -38,10 +38,12 @@ const MOTION = {
 export default defineComponent(
   (props: { beside: boolean }, { slots }) => {
     const { ease, fade, label, main, settle, slide, step, width } = MOTION
-    const open  = ref(true)
+    const open = ref(true)
     const drawn = ref(true)
     const close = useTimeoutFn(
-      () => { drawn.value = false },
+      () => {
+        drawn.value = false
+      },
       sky.reduced ? 0 : main + step,
       { immediate: false }
     )
@@ -53,13 +55,17 @@ export default defineComponent(
       }
       close.stop()
       drawn.value = true
-      requestAnimationFrame(() => requestAnimationFrame(() => { open.value = true }))
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          open.value = true
+        })
+      )
     }
 
-    const motion = (opening: string, closing: string) => sky.reduced ? 'none' : open.value ? opening : closing
+    const motion = (opening: string, closing: string) => (sky.reduced ? 'none' : open.value ? opening : closing)
 
     return () => {
-      const total  = sky.rows.value.total
+      const total = sky.rows.value.total
       const blocks = [<Focus />, <PassList boxed />, <Filters />]
       return (
         <div class="flex h-[calc(100dvh-var(--vp-nav-height))]">
@@ -80,8 +86,8 @@ export default defineComponent(
                 height="16"
                 aria-hidden="true"
                 style={{
-                  transform  : `rotate(${open.value ? 180 : 0}deg)`,
-                  transition : sky.reduced ? 'none' : `transform ${main}ms ${ease}`
+                  transform: `rotate(${open.value ? 180 : 0}deg)`,
+                  transition: sky.reduced ? 'none' : `transform ${main}ms ${ease}`
                 }}
               >
                 <path d="M10 3L5 8L10 13" fill="none" stroke="currentColor" stroke-width="1.75" />
@@ -89,8 +95,8 @@ export default defineComponent(
               <span
                 class="caps whitespace-nowrap text-soft [writing-mode:vertical-rl]"
                 style={{
-                  opacity    : open.value ? 0 : 1,
-                  transition : motion(`opacity ${label}ms ease`, `opacity ${main}ms ease ${2 * step}ms`)
+                  opacity: open.value ? 0 : 1,
+                  transition: motion(`opacity ${label}ms ease`, `opacity ${main}ms ease ${2 * step}ms`)
                 }}
                 aria-hidden="true"
               >
@@ -100,8 +106,8 @@ export default defineComponent(
             <div
               class="h-full shrink-0 overflow-hidden"
               style={{
-                width      : open.value ? width : '0px',
-                transition : motion(`width ${main}ms ${ease}`, `width ${main}ms ${ease} ${step}ms`)
+                width: open.value ? width : '0px',
+                transition: motion(`width ${main}ms ${ease}`, `width ${main}ms ${ease} ${step}ms`)
               }}
             >
               {drawn.value && (
@@ -115,13 +121,13 @@ export default defineComponent(
                       key={index}
                       class={['flex flex-col', index === 1 ? 'min-h-0 flex-1' : 'shrink-0']}
                       style={{
-                        opacity    : open.value ? 1 : 0,
-                        transform  : open.value ? 'none' : `translateX(${slide})`,
-                        transition : motion(
-                          `opacity ${main}ms ${ease} ${(index + 1) * step}ms, `
-                          + `transform ${main}ms ${ease} ${(index + 1) * step}ms`,
-                          `opacity ${fade}ms ease ${(blocks.length - 1 - index) * settle}ms, `
-                          + `transform ${fade}ms ease ${(blocks.length - 1 - index) * settle}ms`
+                        opacity: open.value ? 1 : 0,
+                        transform: open.value ? 'none' : `translateX(${slide})`,
+                        transition: motion(
+                          `opacity ${main}ms ${ease} ${(index + 1) * step}ms, ` +
+                            `transform ${main}ms ${ease} ${(index + 1) * step}ms`,
+                          `opacity ${fade}ms ease ${(blocks.length - 1 - index) * settle}ms, ` +
+                            `transform ${fade}ms ease ${(blocks.length - 1 - index) * settle}ms`
                         )
                       }}
                     >

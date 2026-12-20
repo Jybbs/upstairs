@@ -3,27 +3,27 @@
  * stored as columns of 32-bit integers, and judges how old a catalog is.
  */
 export type Record = {
-  readonly [Field in typeof FIELDS[number]]: Field extends 'OBJECT_NAME' | 'EPOCH' ? string : number
+  readonly [Field in (typeof FIELDS)[number]]: Field extends 'OBJECT_NAME' | 'EPOCH' ? string : number
 }
 
 /**
  * Days old past which positions may drift, and past which none are drawn.
  */
 export const AGES = { limit: 14, warn: 3 } as const
-export const DAY  = 86_400_000
+export const DAY = 86_400_000
 /**
  * The decimal fields in file order, each a column of whole mantissas beside
  * their powers of ten, mapped to whether the column holds differences from the
  * row before.
  */
 export const DECIMALS = {
-  MEAN_MOTION       : false,
-  ECCENTRICITY      : false,
-  INCLINATION       : true,
-  RA_OF_ASC_NODE    : true,
-  ARG_OF_PERICENTER : false,
-  MEAN_ANOMALY      : false,
-  BSTAR             : false
+  MEAN_MOTION: false,
+  ECCENTRICITY: false,
+  INCLINATION: true,
+  RA_OF_ASC_NODE: true,
+  ARG_OF_PERICENTER: false,
+  MEAN_ANOMALY: false,
+  BSTAR: false
 } as const
 /**
  * The name of the catalog file, both where the site requests it and where
@@ -58,7 +58,10 @@ export const UNLOADED = 'The catalog did not load'
  * Every field a catalog record keeps.
  */
 export const FIELDS = [
-  'OBJECT_NAME', 'NORAD_CAT_ID', 'EPOCH', ...Object.keys(DECIMALS) as (keyof typeof DECIMALS)[]
+  'OBJECT_NAME',
+  'NORAD_CAT_ID',
+  'EPOCH',
+  ...(Object.keys(DECIMALS) as (keyof typeof DECIMALS)[])
 ] as const
 /**
  * Bytes per record before the name tails, for the id, the epoch, the decimals,
@@ -73,9 +76,9 @@ const WIDTH = 4 + 8 + 5 * Object.keys(DECIMALS).length + 1
 const columnOf = (bytes: Uint8Array, count: number, delta: boolean) => {
   const column = new Int32Array(count)
   for (let row = 0, last = 0; row < count; row++) {
-    const value = bytes[row] | bytes[count + row] << 8 | bytes[2 * count + row] << 16
-                | bytes[3 * count + row] << 24
-    column[row] = delta ? last += (value >>> 1) ^ -(value & 1) : value
+    const value =
+      bytes[row] | (bytes[count + row] << 8) | (bytes[2 * count + row] << 16) | (bytes[3 * count + row] << 24)
+    column[row] = delta ? (last += (value >>> 1) ^ -(value & 1)) : value
   }
   return column
 }
@@ -151,22 +154,23 @@ export const timeOf = (epoch: string) => Date.parse(`${epoch.slice(0, 23)}Z`)
  */
 export const recordsOf = (body: Uint8Array, count: number): Record[] => {
   let at = 0
-  const take = (length: number) => body.subarray(at, at += length)
-  const ids      = columnOf(take(4 * count), count, true)
-  const days     = columnOf(take(4 * count), count, false)
-  const ticks    = columnOf(take(4 * count), count, false)
-  const decimals = Object.entries(DECIMALS)
-    .map(([field, delta]) => [field, take(count), columnOf(take(4 * count), count, delta)] as const)
+  const take = (length: number) => body.subarray(at, (at += length))
+  const ids = columnOf(take(4 * count), count, true)
+  const days = columnOf(take(4 * count), count, false)
+  const ticks = columnOf(take(4 * count), count, false)
+  const decimals = Object.entries(DECIMALS).map(
+    ([field, delta]) => [field, take(count), columnOf(take(4 * count), count, delta)] as const
+  )
   const shared = take(count)
-  const tails  = new TextDecoder().decode(body.subarray(at)).split('\n')
+  const tails = new TextDecoder().decode(body.subarray(at)).split('\n')
 
   let name = ''
   return Array.from(ids, (id, row) => {
     name = name.slice(0, shared[row]) + tails[row]
     const record: { [field: string]: number | string } = {
-      EPOCH        : epochOf(days[row], ticks[row]),
-      NORAD_CAT_ID : id,
-      OBJECT_NAME  : name
+      EPOCH: epochOf(days[row], ticks[row]),
+      NORAD_CAT_ID: id,
+      OBJECT_NAME: name
     }
     for (const [field, powers, mantissas] of decimals) record[field] = mantissas[row] / 10 ** powers[row]
     return record as unknown as Record
@@ -178,14 +182,14 @@ export const recordsOf = (body: Uint8Array, count: number): Record[] => {
  * elements were fetched from Space-Track.
  */
 export async function* segmentsOf(stream: ReadableStream<Uint8Array<ArrayBuffer>>) {
-  const read   = readerOf(stream.pipeThrough(new DecompressionStream('gzip')))
-  const head   = viewOf(await read(HEAD))
+  const read = readerOf(stream.pipeThrough(new DecompressionStream('gzip')))
+  const head = viewOf(await read(HEAD))
   const format = head.getUint32(0, true)
   if (format !== FORMAT) throw new Error(`The catalog file has layout ${format}, not ${FORMAT}`)
   const fetched = head.getFloat64(4, true)
   for (let segment = head.getUint32(12, true); segment > 0; segment--) {
     const counts = viewOf(await read(SEGMENT_HEAD))
-    const count  = counts.getUint32(0, true)
+    const count = counts.getUint32(0, true)
     yield { fetched, records: recordsOf(await read(WIDTH * count + counts.getUint32(4, true)), count) }
   }
 }

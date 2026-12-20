@@ -1,4 +1,4 @@
-import MARK                         from './mark.json' with { type: 'json' }
+import MARK from './mark.json' with { type: 'json' }
 import { SCHEMES, type SchemeName } from './palette.ts'
 
 /**
@@ -25,7 +25,7 @@ export const TOUCH = { file: 'apple-touch-icon.png', mark: 112, size: 180 } as c
  * capital's outline below the outlined cap height.
  */
 const capitalOf = (height: number, u: string) => {
-  const cap     = height * CAP_SHARE
+  const cap = height * CAP_SHARE
   const outline = cap < CAPS.outlined ? `<path d="${MARK.capital}" fill="${u}" fill-opacity=".3"/>` : ''
   return outline + `<path d="${cap < CAPS.small ? MARK.s16.d : MARK.word}" fill="${u}" fill-rule="evenodd"/>`
 }
@@ -48,20 +48,20 @@ export const drawnWordOf = (height: number, ink: string, u: string) =>
  * the a, and the i's tittle in `u`.
  */
 export const fadedWordOf = (height: number, ink: string, u: string) =>
-    capitalOf(height, u)
-  + `<defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="${MARK.fade.from}" `
-  + `x2="${MARK.fade.to}" y1="0" y2="0"><stop offset="0" stop-color="${u}"/>`
-  + `<stop offset="1" stop-color="${ink}"/></linearGradient></defs>`
-  + `<path d="${MARK.lowercase}" fill="url(#fade)"/><path d="${MARK.tittle}" fill="${u}"/>`
+  capitalOf(height, u) +
+  `<defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="${MARK.fade.from}" ` +
+  `x2="${MARK.fade.to}" y1="0" y2="0"><stop offset="0" stop-color="${u}"/>` +
+  `<stop offset="1" stop-color="${ink}"/></linearGradient></defs>` +
+  `<path d="${MARK.lowercase}" fill="url(#fade)"/><path d="${MARK.tittle}" fill="${u}"/>`
 
 /**
  * Builds the favicon, the 16 px drawing over the capital's outline at 30% in
  * the U's color of the scheme the device prefers.
  */
 export const faviconOf = () =>
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK.s16.box}"><style>path{fill:${SCHEMES.day.u}}`
-  + `@media (prefers-color-scheme:dark){path{fill:${SCHEMES.night.u}}}</style>`
-  + `<path d="${MARK.capital}" fill-opacity=".3"/><path d="${MARK.s16.d}" fill-rule="evenodd"/></svg>\n`
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK.s16.box}"><style>path{fill:${SCHEMES.day.u}}` +
+  `@media (prefers-color-scheme:dark){path{fill:${SCHEMES.night.u}}}</style>` +
+  `<path d="${MARK.capital}" fill-opacity=".3"/><path d="${MARK.s16.d}" fill-rule="evenodd"/></svg>\n`
 
 /**
  * Builds the touch icon, the favicon's drawing knocked out in the Daylight
@@ -70,13 +70,15 @@ export const faviconOf = () =>
  */
 export const touchIconOf = () => {
   const { mark, size } = TOUCH
-  const { page, u }    = SCHEMES.day
-  const inset          = (size - mark) / 2
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" `
-       + `viewBox="0 0 ${size} ${size}"><rect width="${size}" height="${size}" fill="${u}"/>`
-       + `<svg x="${inset}" y="${inset}" width="${mark}" height="${mark}" viewBox="${MARK.s16.box}">`
-       + `<path d="${MARK.capital}" fill="${page}" fill-opacity=".3"/>`
-       + `<path d="${MARK.s16.d}" fill="${page}" fill-rule="evenodd"/></svg></svg>`
+  const { page, u } = SCHEMES.day
+  const inset = (size - mark) / 2
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" ` +
+    `viewBox="0 0 ${size} ${size}"><rect width="${size}" height="${size}" fill="${u}"/>` +
+    `<svg x="${inset}" y="${inset}" width="${mark}" height="${mark}" viewBox="${MARK.s16.box}">` +
+    `<path d="${MARK.capital}" fill="${page}" fill-opacity=".3"/>` +
+    `<path d="${MARK.s16.d}" fill="${page}" fill-rule="evenodd"/></svg></svg>`
+  )
 }
 
 /**
@@ -85,9 +87,11 @@ export const touchIconOf = () => {
  */
 export const wordmarkOf = (scheme: SchemeName) => {
   const [, , width, height] = boxOf(MARK.box)
-  const { ink, u }          = SCHEMES[scheme]
-  const tall                = README_WIDTH * height / width
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK.box}" `
-       + `width="${README_WIDTH}" height="${tall.toFixed(1)}" role="img" aria-label="Upstairs">`
-       + `${fadedWordOf(tall, ink, u)}</svg>\n`
+  const { ink, u } = SCHEMES[scheme]
+  const tall = (README_WIDTH * height) / width
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${MARK.box}" ` +
+    `width="${README_WIDTH}" height="${tall.toFixed(1)}" role="img" aria-label="Upstairs">` +
+    `${fadedWordOf(tall, ink, u)}</svg>\n`
+  )
 }

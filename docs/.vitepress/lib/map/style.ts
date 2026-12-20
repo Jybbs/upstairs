@@ -13,10 +13,7 @@ const SHALLOWS = FLOORS.indexOf(0) - 1
 /**
  * Turns the bands into a ramp of hard steps, as color relief only interpolates.
  */
-export const reliefRamp = (
-  colors : readonly string[],
-  floors : readonly number[] = FLOORS
-): ExpressionSpecification => {
+export const reliefRamp = (colors: readonly string[], floors: readonly number[] = FLOORS): ExpressionSpecification => {
   const stops = floors.flatMap((floor, index) => {
     const next = floors[index + 1] ?? 9000
     return [floor, colors[index], next - EDGE, colors[index]]
@@ -30,77 +27,73 @@ export const styleOf = (contourTiles: string, demTiles: string, scheme: Scheme):
   layers: [
     { id: 'ground', paint: { 'background-color': scheme.page }, type: 'background' },
     {
-      id     : 'relief',
-      paint  : { 'color-relief-color': reliefRamp(scheme.bands) },
-      source : 'dem',
-      type   : 'color-relief'
+      id: 'relief',
+      paint: { 'color-relief-color': reliefRamp(scheme.bands) },
+      source: 'dem',
+      type: 'color-relief'
     },
     {
-      filter         : ['==', ['get', 'class'], 'lake'],
-      id             : 'lakes',
-      paint          : { 'fill-color': scheme.bands[SHALLOWS] },
-      source         : 'base',
-      'source-layer' : 'water',
-      type           : 'fill'
+      filter: ['==', ['get', 'class'], 'lake'],
+      id: 'lakes',
+      paint: { 'fill-color': scheme.bands[SHALLOWS] },
+      source: 'base',
+      'source-layer': 'water',
+      type: 'fill'
     },
     {
-      filter         : ['>', ['get', 'ele'], 0],
-      id             : 'contours',
-      source         : 'contours',
-      'source-layer' : 'contours',
-      type           : 'line',
-      paint          : {
-        'line-color'   : scheme.dim,
-        'line-opacity' : ['match', ['get', 'level'], 1, 0.4, 0.2],
-        'line-width'   : 0.6
+      filter: ['>', ['get', 'ele'], 0],
+      id: 'contours',
+      source: 'contours',
+      'source-layer': 'contours',
+      type: 'line',
+      paint: {
+        'line-color': scheme.dim,
+        'line-opacity': ['match', ['get', 'level'], 1, 0.4, 0.2],
+        'line-width': 0.6
       }
     },
     {
-      filter         : ['<', ['get', 'ele'], 0],
-      id             : 'soundings',
-      source         : 'contours',
-      'source-layer' : 'contours',
-      type           : 'line',
-      paint          : {
-        'line-color'   : scheme.coast,
-        'line-opacity' : ['match', ['get', 'level'], 1, 0.35, 0.18],
-        'line-width'   : 0.6
+      filter: ['<', ['get', 'ele'], 0],
+      id: 'soundings',
+      source: 'contours',
+      'source-layer': 'contours',
+      type: 'line',
+      paint: {
+        'line-color': scheme.coast,
+        'line-opacity': ['match', ['get', 'level'], 1, 0.35, 0.18],
+        'line-width': 0.6
       }
     },
     {
-      id             : 'borders',
-      source         : 'base',
-      'source-layer' : 'boundary',
-      type           : 'line',
+      id: 'borders',
+      source: 'base',
+      'source-layer': 'boundary',
+      type: 'line',
 
-      filter: [
-        'all',
-        ['<=', ['coalesce', ['get', 'admin_level'], 99], 4],
-        ['!=', ['get', 'maritime'], 1]
-      ],
+      filter: ['all', ['<=', ['coalesce', ['get', 'admin_level'], 99], 4], ['!=', ['get', 'maritime'], 1]],
 
       paint: {
-        'line-color'     : scheme.dim,
-        'line-dasharray' : [4, 3],
-        'line-opacity'   : 0.4,
-        'line-width'     : 0.8
+        'line-color': scheme.dim,
+        'line-dasharray': [4, 3],
+        'line-opacity': 0.4,
+        'line-width': 0.8
       }
     },
     {
-      id             : 'coast',
-      source         : 'base',
-      'source-layer' : 'water',
-      type           : 'line',
-      paint          : {
-        'line-color' : scheme.coast,
-        'line-width' : ['interpolate', ['linear'], ['zoom'], 3, 0.5, 8, 1.1]
+      id: 'coast',
+      source: 'base',
+      'source-layer': 'water',
+      type: 'line',
+      paint: {
+        'line-color': scheme.coast,
+        'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.5, 8, 1.1]
       }
     }
   ],
 
   sources: {
-    base     : { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
-    contours : { maxzoom: 15, tiles: [contourTiles], type: 'vector' },
-    dem      : { encoding: 'terrarium', maxzoom: 13, tileSize: 256, tiles: [demTiles], type: 'raster-dem' }
+    base: { type: 'vector', url: 'https://tiles.openfreemap.org/planet' },
+    contours: { maxzoom: 15, tiles: [contourTiles], type: 'vector' },
+    dem: { encoding: 'terrarium', maxzoom: 13, tileSize: 256, tiles: [demTiles], type: 'raster-dem' }
   }
 })

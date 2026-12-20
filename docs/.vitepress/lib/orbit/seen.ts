@@ -5,13 +5,17 @@
  */
 
 import { EARTH_KM, slantOf } from './compass.ts'
-import type { Spot }         from './scan.ts'
+import type { Spot } from './scan.ts'
 
 /**
  * Where a satellite stands, over the point at `latitude` and `longitude` and
  * `elevation` degrees over the spot's horizon.
  */
-interface Look { elevation: number, latitude: number, longitude: number }
+interface Look {
+  elevation: number
+  latitude: number
+  longitude: number
+}
 
 type Vector = [number, number, number]
 
@@ -20,7 +24,7 @@ type Vector = [number, number, number]
  * of its eccentricity.
  */
 const ELLIPSOID = { axis: 6378.137, eccentricity: 0.00669437999014 } as const
-const RADIANS   = Math.PI / 180
+const RADIANS = Math.PI / 180
 /**
  * How far in degrees the sun stands under the spot's horizon at the least, how
  * high in degrees the satellite stands at the least, and how far in kilometers
@@ -37,7 +41,7 @@ const dot = (a: Vector, b: Vector) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const fixedOf = (height: number, latitude: number, longitude: number): Vector => {
   const [sinLat, cosLat] = [Math.sin(latitude * RADIANS), Math.cos(latitude * RADIANS)]
   const [sinLon, cosLon] = [Math.sin(longitude * RADIANS), Math.cos(longitude * RADIANS)]
-  const normal           = ELLIPSOID.axis / Math.sqrt(1 - ELLIPSOID.eccentricity * sinLat * sinLat)
+  const normal = ELLIPSOID.axis / Math.sqrt(1 - ELLIPSOID.eccentricity * sinLat * sinLat)
   return [
     (normal + height) * cosLat * cosLon,
     (normal + height) * cosLat * sinLon,
@@ -54,18 +58,18 @@ const fixedOf = (height: number, latitude: number, longitude: number): Vector =>
  * kilometers.
  */
 export const seenAt = (
-  { elevation, latitude, longitude } : Look,
-  height                             : number,
-  spot                               : Spot,
-  time                               : number,
-  seen                               : Record<keyof typeof SEEN, number> = SEEN
+  { elevation, latitude, longitude }: Look,
+  height: number,
+  spot: Spot,
+  time: number,
+  seen: Record<keyof typeof SEEN, number> = SEEN
 ): boolean => {
   if (elevation < seen.low || slantOf(height, elevation) >= seen.far) return false
   const sun = sunAt(time)
-  const up  = fixedOf(0, spot.latitude, spot.longitude)
+  const up = fixedOf(0, spot.latitude, spot.longitude)
   if (dot(up, sun) / Math.hypot(...up) > -Math.sin(seen.dusk * RADIANS)) return false
   const satellite = fixedOf(height, latitude, longitude)
-  const toward    = dot(satellite, sun)
+  const toward = dot(satellite, sun)
   return toward > 0 || dot(satellite, satellite) - toward * toward > EARTH_KM * EARTH_KM
 }
 
@@ -76,12 +80,12 @@ export const seenAt = (
  * sidereal time at Greenwich.
  */
 export const sunAt = (time: number): Vector => {
-  const days      = time / 86_400_000 - 10_957.5
-  const anomaly   = (357.529 + 0.98560028 * days) * RADIANS
-  const mean      = 280.459 + 0.98564736 * days
-  const along     = (mean + 1.915 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly)) * RADIANS
-  const tilt      = (23.439 - 0.00000036 * days) * RADIANS
-  const turn      = (280.46061837 + 360.98564736629 * days) * RADIANS
+  const days = time / 86_400_000 - 10_957.5
+  const anomaly = (357.529 + 0.98560028 * days) * RADIANS
+  const mean = 280.459 + 0.98564736 * days
+  const along = (mean + 1.915 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly)) * RADIANS
+  const tilt = (23.439 - 0.00000036 * days) * RADIANS
+  const turn = (280.46061837 + 360.98564736629 * days) * RADIANS
   const [x, y, z] = [Math.cos(along), Math.cos(tilt) * Math.sin(along), Math.sin(tilt) * Math.sin(along)]
   return [x * Math.cos(turn) + y * Math.sin(turn), y * Math.cos(turn) - x * Math.sin(turn), z]
 }

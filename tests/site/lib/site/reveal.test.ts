@@ -8,8 +8,7 @@ describe('revealOf', () => {
     ['scrolls up to a row above the box', 48, 48, 96, 192, 48],
     ['scrolls down until a row below the box shows in full, on a row’s edge', 288, 48, 0, 200, 144],
     ['scrolls down to a row cut off at the box’s foot', 144, 48, 0, 160, 48]
-  ])('%s', (_, top, height, scrolled, view, expected) =>
-    expect(revealOf(top, height, scrolled, view)).toBe(expected))
+  ])('%s', (_, top, height, scrolled, view, expected) => expect(revealOf(top, height, scrolled, view)).toBe(expected))
 })
 
 describe('openingOf', () => {

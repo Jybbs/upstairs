@@ -14,7 +14,7 @@ describe('holding a value', () => {
 
 describe('a spring', () => {
   it('reaches its target without passing it and then reports it has stopped', () => {
-    const spring    = new Spring()
+    const spring = new Spring()
     const positions = Array.from({ length: 60 }, () => (spring.advance(1, 28, 1 / 60), spring.position))
     expect(Math.max(...positions)).toBeLessThanOrEqual(1)
     expect(positions.at(-1)).toBeCloseTo(1, 2)

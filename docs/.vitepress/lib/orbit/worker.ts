@@ -12,51 +12,51 @@
  */
 
 import init, * as orbit from '../../../../rust/pkg/orbit.js'
-import * as catalog     from './catalog.ts'
-import * as scan        from './scan.ts'
+import * as catalog from './catalog.ts'
+import * as scan from './scan.ts'
 
 export type Answer =
-  | { type: 'loaded', count: number, fetched: number, satellites: scan.Satellite[] }
-  | { type: 'failed', reason: string }
-  | { type: 'counts', id: number, counts: Uint16Array, step: number }
+  | { type: 'loaded'; count: number; fetched: number; satellites: scan.Satellite[] }
+  | { type: 'failed'; reason: string }
+  | { type: 'counts'; id: number; counts: Uint16Array; step: number }
   | {
-      done    : number
-      id      : number
-      offsets : Uint32Array
-      passes  : scan.Pass[]
-      samples : number
-      total   : number
-      track   : Float32Array
-      type    : 'passes'
+      done: number
+      id: number
+      offsets: Uint32Array
+      passes: scan.Pass[]
+      samples: number
+      total: number
+      track: Float32Array
+      type: 'passes'
     }
-  | { type: 'done', id: number }
-  | { type: 'untraced', id: number }
+  | { type: 'done'; id: number }
+  | { type: 'untraced'; id: number }
 
 export type Asked =
-  | { type: 'load', url: string, helpers: MessagePort[] }
-  | { type: 'follow', from: MessagePort }
-  | { type: 'scan', id: number, spot: scan.Spot, start: number, minutes: number }
+  | { type: 'load'; url: string; helpers: MessagePort[] }
+  | { type: 'follow'; from: MessagePort }
+  | { type: 'scan'; id: number; spot: scan.Spot; start: number; minutes: number }
 
 /**
  * The rows of one segment of the catalog that fall to a helper, beside the
  * count of every row loaded so far and the time the catalog was fetched.
  */
 export interface Share {
-  count   : number
-  fetched : number
-  records : catalog.Record[]
+  count: number
+  fetched: number
+  records: catalog.Record[]
 }
 
-const BATCH                   = 100
-const CHUNK                   = 400
-const channel                 = new MessageChannel()
+const BATCH = 100
+const CHUNK = 400
+const channel = new MessageChannel()
 const waiting: (() => void)[] = []
 
-let held: { grid: orbit.Grid, key: string } | null = null
-let latest                                         = 0
-let orbits: orbit.Orbits | null                    = null
-let satellites: scan.Satellite[]                   = []
-let source: MessagePort | null                     = null
+let held: { grid: orbit.Grid; key: string } | null = null
+let latest = 0
+let orbits: orbit.Orbits | null = null
+let satellites: scan.Satellite[] = []
+let source: MessagePort | null = null
 
 channel.port1.onmessage = () => waiting.shift()?.()
 
@@ -64,10 +64,11 @@ channel.port1.onmessage = () => waiting.shift()?.()
  * Yields to the worker's queue once, resolving each yield in the order it was
  * posted, so a scan a newer one replaced still resumes and frees what it holds.
  */
-const breathe = () => new Promise<void>(resolve => {
-  waiting.push(resolve)
-  channel.port2.postMessage(null)
-})
+const breathe = () =>
+  new Promise<void>(resolve => {
+    waiting.push(resolve)
+    channel.port2.postMessage(null)
+  })
 
 /**
  * Drops the catalog and the grid held, stopping any scan under way.
@@ -77,10 +78,10 @@ const drop = () => {
   held?.grid.free()
   orbits?.free()
   source?.close()
-  held       = null
-  orbits     = null
+  held = null
+  orbits = null
   satellites = []
-  source     = null
+  source = null
 }
 
 /**
@@ -90,13 +91,16 @@ const drop = () => {
  */
 const follow = (from: MessagePort) => {
   drop()
-  source         = from
-  const ready    = init().then(() => true, (error: unknown) => {
-    if (source === from) post({ reason: String(error), type: 'failed' })
-    return false
-  })
+  source = from
+  const ready = init().then(
+    () => true,
+    (error: unknown) => {
+      if (source === from) post({ reason: String(error), type: 'failed' })
+      return false
+    }
+  )
   from.onmessage = async ({ data: { count, fetched, records } }: MessageEvent<Share>) => {
-    if (!await ready || source !== from) return
+    if (!(await ready) || source !== from) return
     hold(records)
     post({ count, fetched, satellites: [], type: 'loaded' })
   }
@@ -130,7 +134,10 @@ const gridOf = async (orbits: orbit.Orbits, id: number, minutes: number, start: 
  */
 const hold = (records: readonly catalog.Record[]) => {
   orbits ??= new orbit.Orbits()
-  orbits.extend(records.map(record => record.EPOCH), catalog.elementsOf(records))
+  orbits.extend(
+    records.map(record => record.EPOCH),
+    catalog.elementsOf(records)
+  )
   satellites = [...satellites, ...scan.satellitesOf(records)]
 }
 
@@ -143,14 +150,14 @@ const load = async (url: string, helpers: MessagePort[]) => {
   drop()
   try {
     const [body] = await Promise.all([catalog.bodyOf(url), init()])
-    let count    = 0
-    const size   = helpers.length + 1
+    let count = 0
+    const size = helpers.length + 1
     for await (const { fetched, records } of catalog.segmentsOf(body)) {
       const first = count
-      count      += records.length
-      helpers.forEach((port, index) => port.postMessage(
-        { count, fetched, records: shareOf(records, first, index + 1, size) } satisfies Share
-      ))
+      count += records.length
+      helpers.forEach((port, index) =>
+        port.postMessage({ count, fetched, records: shareOf(records, first, index + 1, size) } satisfies Share)
+      )
       hold(shareOf(records, first, 0, size))
       post({ count, fetched, satellites: scan.satellitesOf(records), type: 'loaded' })
     }
@@ -174,27 +181,27 @@ const post = (answer: Answer, transfer: Transferable[] = []) => self.postMessage
 const run = async (orbits: orbit.Orbits, id: number, minutes: number, spot: scan.Spot, start: number) => {
   const grid = await gridOf(orbits, id, minutes, start)
   if (!grid) return
-  const sighting          = grid.sight(spot.latitude, spot.longitude)
+  const sighting = grid.sight(spot.latitude, spot.longitude)
   const { counts, risen } = sighting
   sighting.free()
   post({ counts, id, step: scan.GRID_STEP, type: 'counts' })
 
   const samples = scan.samplesFor(minutes, scan.TRACK_STEP)
-  const tracer  = new orbit.Tracer(spot.latitude, spot.longitude, start, samples, scan.TRACK_STEP)
+  const tracer = new orbit.Tracer(spot.latitude, spot.longitude, start, samples, scan.TRACK_STEP)
 
   try {
     // Rows run in catalog order, so every satellite but Starlink, whose segment comes last, is traced first.
     for (let first = 0; first < risen.length; first += BATCH) {
-      const batch                      = risen.subarray(first, first + BATCH)
-      const trace                      = tracer.trace(orbits, batch)
+      const batch = risen.subarray(first, first + BATCH)
+      const trace = tracer.trace(orbits, batch)
       const { offsets, passes, track } = trace
       trace.free()
-      const done  = first + batch.length
+      const done = first + batch.length
       const total = risen.length
-      post(
-        { done, id, offsets, passes: passes.map(passOf), samples, total, track, type: 'passes' },
-        [offsets.buffer, track.buffer]
-      )
+      post({ done, id, offsets, passes: passes.map(passOf), samples, total, track, type: 'passes' }, [
+        offsets.buffer,
+        track.buffer
+      ])
       await breathe()
       if (id !== latest) return
     }

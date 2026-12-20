@@ -1,8 +1,8 @@
-import manifest                     from '../../../../package.json' with { type: 'json' }
-import type { Faces }               from './faces.ts'
+import manifest from '../../../../package.json' with { type: 'json' }
+import type { Faces } from './faces.ts'
 import { SCHEMES, type SchemeName } from './palette.ts'
-import { linkOf }                   from './sections.ts'
-import EMBLEMS                      from './start.json' with { type: 'json' }
+import { linkOf } from './sections.ts'
+import EMBLEMS from './start.json' with { type: 'json' }
 
 /**
  * A page the README's start cards link, by the one word its card sets.
@@ -15,12 +15,12 @@ export type StartPage = keyof typeof EMBLEMS
  * baseline, and the page's emblem drawn in a 44 px square at `emblem`.
  */
 export const START_LAYOUT = {
-  emblem : { x: 196, y: 56 },
-  height : 132,
-  path   : { base: 34, size: 13, tracking: 0.1, x: 20 },
-  radius : 8,
-  width  : 260,
-  word   : { base: 108, size: 40, tracking: -0.01, x: 20 }
+  emblem: { x: 196, y: 56 },
+  height: 132,
+  path: { base: 34, size: 13, tracking: 0.1, x: 20 },
+  radius: 8,
+  width: 260,
+  word: { base: 108, size: 40, tracking: -0.01, x: 20 }
 }
 
 /**
@@ -39,25 +39,26 @@ export const startAddressOf = (page: StartPage) => {
  */
 export const startCardOf = (faces: Faces, page: StartPage, scheme: SchemeName, layout = START_LAYOUT) => {
   const { emblem, height, path, radius, width, word } = layout
-  const { ink, panel, rule, soft, u }                 = SCHEMES[scheme]
+  const { ink, panel, rule, soft, u } = SCHEMES[scheme]
 
   const address = faces.mono.outline({ ...path, text: startAddressOf(page) }, path.x, path.base)
-  const title   = faces.display.outline({ ...word, text: page }, word.x, word.base)
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" `
-       + `viewBox="0 0 ${width} ${height}" role="img" aria-label="${page}">`
-       + `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="${radius}" `
-       + `fill="${panel}" stroke="${rule}"/><path d="${address}" fill="${soft}"/>`
-       + `<g transform="translate(${emblem.x} ${emblem.y})" color="${u}" fill="none" stroke="currentColor" `
-       + `stroke-linecap="round" stroke-width="1.5">${EMBLEMS[page]}</g>`
-       + `<path d="${title}" fill="${ink}"/></svg>\n`
+  const title = faces.display.outline({ ...word, text: page }, word.x, word.base)
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
+    `viewBox="0 0 ${width} ${height}" role="img" aria-label="${page}">` +
+    `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="${radius}" ` +
+    `fill="${panel}" stroke="${rule}"/><path d="${address}" fill="${soft}"/>` +
+    `<g transform="translate(${emblem.x} ${emblem.y})" color="${u}" fill="none" stroke="currentColor" ` +
+    `stroke-linecap="round" stroke-width="1.5">${EMBLEMS[page]}</g>` +
+    `<path d="${title}" fill="${ink}"/></svg>\n`
+  )
 }
 
 /**
  * Returns the file under `docs/public/` a page's start card ships as in
  * `scheme`.
  */
-export const startFileOf = (page: StartPage, scheme: SchemeName) =>
-  `start/${page.toLowerCase()}-${scheme}.svg`
+export const startFileOf = (page: StartPage, scheme: SchemeName) => `start/${page.toLowerCase()}-${scheme}.svg`
 
 /**
  * Returns the page's link on the site, the overview of its section.

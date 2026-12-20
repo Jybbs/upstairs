@@ -1,23 +1,17 @@
-import {
-  useMediaQuery,
-  useMounted,
-  usePreferredReducedMotion,
-  useRafFn,
-  useResizeObserver
-} from '@vueuse/core'
-import * as toggle                        from '@zag-js/toggle'
-import { normalizeProps, useMachine }     from '@zag-js/vue'
+import { useMediaQuery, useMounted, usePreferredReducedMotion, useRafFn, useResizeObserver } from '@vueuse/core'
+import * as toggle from '@zag-js/toggle'
+import { normalizeProps, useMachine } from '@zag-js/vue'
 import { defineClientComponent, useData } from 'vitepress'
 import { type Ref, computed, defineComponent, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 
 import { VacantSky, roomOf } from '../lib/map/vacant.ts'
 import { SCHEMES, kindColor } from '../lib/site/palette.ts'
-import { usePhone }           from '../lib/site/phone.ts'
-import Readings               from './Readings.tsx'
+import { usePhone } from '../lib/site/phone.ts'
+import Readings from './Readings.tsx'
 
 const Credit = defineComponent(defineClientComponent(() => import('./Credit.tsx')).setup)
 
-const SkyMap = defineComponent<{ backdrop: boolean, live: boolean }>(
+const SkyMap = defineComponent<{ backdrop: boolean; live: boolean }>(
   defineClientComponent(() => import('./SkyMap.tsx')).setup
 )
 
@@ -54,8 +48,7 @@ const loadSky = () => import('../lib/state/sky.ts')
 /**
  * Returns the strip's readings holding `values` in order.
  */
-const readingsOf = (values: string[]) =>
-  READINGS.map((reading, index) => ({ ...reading, value: values[index] }))
+const readingsOf = (values: string[]) => READINGS.map((reading, index) => ({ ...reading, value: values[index] }))
 
 /**
  * Draws the hour at the address, its ground line under the quarter hours,
@@ -82,7 +75,9 @@ const Strip = defineComponent(
         <path d="M0 39H400" class="stroke-ink" stroke-width="1.5" vector-effect="non-scaling-stroke" />
       </svg>
       <ol class="caps flex list-none justify-between text-soft">
-        {HOUR.map(tick => <li key={tick}>{tick}</li>)}
+        {HOUR.map(tick => (
+          <li key={tick}>{tick}</li>
+        ))}
       </ol>
       <Readings readings={readingsOf(props.crossed ? ONE : NONE)} />
     </section>
@@ -100,30 +95,30 @@ const Strip = defineComponent(
  */
 export default defineComponent(
   () => {
-    const address  = ref('')
-    const called   = ref(false)
-    const canvas   = ref<HTMLCanvasElement>()
-    const crossed  = ref(false)
-    const foot     = ref<HTMLElement>()
+    const address = ref('')
+    const called = ref(false)
+    const canvas = ref<HTMLCanvasElement>()
+    const crossed = ref(false)
+    const foot = ref<HTMLElement>()
     const gathered = ref(false)
-    const lift     = ref(0)
-    const pane     = ref<HTMLElement>()
-    const panel    = ref<HTMLElement>()
-    const ring     = shallowRef({ radius: 0, x: 0, y: 0 })
-    const seat     = shallowRef({ height: 0, top: 0 })
-    const strip    = ref<HTMLElement>()
-    const words    = ref<HTMLElement>()
-    const credit   = shallowRef({ open: ref(false) })
+    const lift = ref(0)
+    const pane = ref<HTMLElement>()
+    const panel = ref<HTMLElement>()
+    const ring = shallowRef({ radius: 0, x: 0, y: 0 })
+    const seat = shallowRef({ height: 0, top: 0 })
+    const strip = ref<HTMLElement>()
+    const words = ref<HTMLElement>()
+    const credit = shallowRef({ open: ref(false) })
 
     const { isDark } = useData()
-    const mounted    = useMounted()
-    const phone      = usePhone()
-    const md         = useMediaQuery('(width >= 48rem)')
-    const lg         = useMediaQuery('(width >= 64rem)')
-    const motion     = usePreferredReducedMotion()
-    const reduced    = computed(() => motion.value === 'reduce')
-    const scheme     = computed(() => SCHEMES[isDark.value ? 'night' : 'day'])
-    const covered    = computed(() => phone.value && credit.value.open.value)
+    const mounted = useMounted()
+    const phone = usePhone()
+    const md = useMediaQuery('(width >= 48rem)')
+    const lg = useMediaQuery('(width >= 64rem)')
+    const motion = usePreferredReducedMotion()
+    const reduced = computed(() => motion.value === 'reduce')
+    const scheme = computed(() => SCHEMES[isDark.value ? 'night' : 'day'])
+    const covered = computed(() => phone.value && credit.value.open.value)
 
     let vacant: VacantSky | undefined
 
@@ -142,21 +137,28 @@ export default defineComponent(
      * Returns the room of the map neither the panel, the strip, nor the credit's
      * box covers.
      */
-    const roomOpen = () => roomOf(
-      pane.value!.getBoundingClientRect(),
-      panel.value!.getBoundingClientRect(),
-      strip.value!.getBoundingClientRect(),
-      ...foot.value ? [foot.value.getBoundingClientRect()] : []
-    )
+    const roomOpen = () =>
+      roomOf(
+        pane.value!.getBoundingClientRect(),
+        panel.value!.getBoundingClientRect(),
+        strip.value!.getBoundingClientRect(),
+        ...(foot.value ? [foot.value.getBoundingClientRect()] : [])
+      )
 
     /**
      * Returns the height in pixels that covers the map's foot below 1024 px,
      * the strip's from 768 px and the sheet's lip under it, and 0 from 1024 px.
      */
-    const footCover = () => lg.value ? 0 : Math.max(0, Math.round(
-      pane.value!.getBoundingClientRect().bottom
-      - (md.value ? strip.value! : panel.value!).getBoundingClientRect().top
-    ))
+    const footCover = () =>
+      lg.value
+        ? 0
+        : Math.max(
+            0,
+            Math.round(
+              pane.value!.getBoundingClientRect().bottom -
+                (md.value ? strip.value! : panel.value!).getBoundingClientRect().top
+            )
+          )
 
     /**
      * Sizes the drawing to the map, sets its ring in the open room, seats a
@@ -166,8 +168,8 @@ export default defineComponent(
     const layout = () => {
       if (!vacant) return
       const { clientHeight, clientWidth } = pane.value!
-      const { offsetHeight, offsetTop }   = strip.value!
-      lift.value                          = footCover()
+      const { offsetHeight, offsetTop } = strip.value!
+      lift.value = footCover()
       vacant.resize(clientWidth, clientHeight, devicePixelRatio, roomOpen())
       ring.value = { ...vacant.ring }
       seat.value = { height: offsetHeight, top: offsetTop }
@@ -179,14 +181,14 @@ export default defineComponent(
      * numeral stands pressed.
      */
     const gather = async () => {
-      const { sky }           = await loadSky()
+      const { sky } = await loadSky()
       if (!gathered.value) return
       const { height, width } = roomOpen()
-      sky.gather.value        = {
-        height : height - 2 * CLEAR,
-        left   : CLEAR,
-        top    : CLEAR,
-        width  : width - 2 * CLEAR
+      sky.gather.value = {
+        height: height - 2 * CLEAR,
+        left: CLEAR,
+        top: CLEAR,
+        width: width - 2 * CLEAR
       }
     }
 
@@ -194,7 +196,7 @@ export default defineComponent(
      * Lets the numeral go and returns the clock to the present.
      */
     const scatter = async () => {
-      const { sky }    = await loadSky()
+      const { sky } = await loadSky()
       sky.gather.value = null
       sky.back()
     }
@@ -227,14 +229,17 @@ export default defineComponent(
      * `onPressedChange`.
      */
     const toggleOf = (pressed: Ref<boolean>, onPressedChange: (on: boolean) => unknown) => {
-      const service = useMachine(toggle.machine, computed(() => ({
-        onPressedChange : onPressedChange,
-        pressed         : pressed.value
-      })))
+      const service = useMachine(
+        toggle.machine,
+        computed(() => ({
+          onPressedChange: onPressedChange,
+          pressed: pressed.value
+        }))
+      )
       return computed(() => toggle.connect(service, normalizeProps))
     }
 
-    const numeral    = toggleOf(gathered, press)
+    const numeral = toggleOf(gathered, press)
     const ringToggle = toggleOf(called, call)
 
     /**
@@ -244,7 +249,7 @@ export default defineComponent(
     const restyle = () => {
       if (!vacant) return
       vacant.reduced = reduced.value
-      vacant.scheme  = scheme.value
+      vacant.scheme = scheme.value
       if (reduced.value) frames.pause()
       else frames.resume()
       paint(0)
@@ -252,8 +257,10 @@ export default defineComponent(
 
     onMounted(() => {
       address.value = location.host + location.pathname
-      void loadSky().then(({ sky }) => { credit.value = sky.credit })
-      vacant        = new VacantSky(canvas.value!)
+      void loadSky().then(({ sky }) => {
+        credit.value = sky.credit
+      })
+      vacant = new VacantSky(canvas.value!)
       restyle()
       layout()
     })
@@ -271,7 +278,9 @@ export default defineComponent(
     watch([foot, lift], refit, { flush: 'post' })
 
     useResizeObserver([pane, strip, words, foot], refit)
-    onBeforeUnmount(() => { if (gathered.value) scatter() })
+    onBeforeUnmount(() => {
+      if (gathered.value) scatter()
+    })
 
     return () => (
       <main
@@ -289,8 +298,8 @@ export default defineComponent(
           {mounted.value && phone.value && (
             <Credit
               style={{
-                '--credit-height' : `${seat.value.height}px`,
-                '--credit-top'    : `${seat.value.top}px`
+                '--credit-height': `${seat.value.height}px`,
+                '--credit-top': `${seat.value.top}px`
               }}
             />
           )}
@@ -307,8 +316,7 @@ export default defineComponent(
               Not found · {crossed.value ? 'One pass' : 'No pass'}
             </p>
             <p class="text-lg leading-snug text-ink md:col-start-2 md:row-start-2 lg:col-auto lg:row-auto">
-              There is no page at{' '}
-              <span class="font-mono text-base [overflow-wrap:anywhere]">{address.value}</span>.
+              There is no page at <span class="font-mono text-base [overflow-wrap:anywhere]">{address.value}</span>.
             </p>
             <a
               class="text-lg text-ink underline decoration-soft underline-offset-4 hover:decoration-current
@@ -325,7 +333,9 @@ export default defineComponent(
                 {...numeral.value.getRootProps()}
                 class="cursor-pointer text-ink hover:text-u aria-pressed:text-u"
                 aria-label="Gather the sky into 404"
-              >404</button>
+              >
+                404
+              </button>
             </h1>
           </div>
           <div
@@ -349,10 +359,10 @@ export default defineComponent(
               class="absolute z-10 cursor-pointer rounded-full outline-offset-2 focus-visible:outline-2
                      focus-visible:outline-u"
               style={{
-                height : `${ring.value.radius * 2}px`,
-                left   : `${ring.value.x - ring.value.radius}px`,
-                top    : `${ring.value.y - ring.value.radius}px`,
-                width  : `${ring.value.radius * 2}px`
+                height: `${ring.value.radius * 2}px`,
+                left: `${ring.value.x - ring.value.radius}px`,
+                top: `${ring.value.y - ring.value.radius}px`,
+                width: `${ring.value.radius * 2}px`
               }}
               aria-label="Wait at the spot for a pass"
             />

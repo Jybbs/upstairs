@@ -2,13 +2,13 @@
  * Records the README's preview of the home map in each scheme from the site
  * served locally, writing one GIF per scheme under `.github/`.
  */
-import { writeFile }     from 'node:fs/promises'
+import { writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 import { GIFEncoder, applyPalette, quantize } from 'gifenc'
-import { chromium, type Page }                from 'playwright'
-import sharp                                  from 'sharp'
-import { createServer }                       from 'vitepress'
+import { chromium, type Page } from 'playwright'
+import sharp from 'sharp'
+import { createServer } from 'vitepress'
 
 import type { SchemeName } from '../lib/site/palette.ts'
 
@@ -45,22 +45,22 @@ const GITHUB = new URL('../../../.github/', import.meta.url)
  * the spot's local time wherever it is recorded.
  */
 export const REEL = {
-  band     : { height: 496, width: 1280, x: 0, y: 64 },
-  density  : 2,
-  frames   : 340,
-  hold     : 8,
-  lead     : 60_000,
-  locale   : 'en-US',
-  palette  : { colors: 255, every: 10 },
-  pan      : { by: -48, steps: 24 },
-  refresh  : 4,
-  spot     : '42.36,-71.06',
-  start    : Date.parse('2026-11-07T02:50:00Z'),
-  step     : 20,
-  viewport : { height: 720, width: 1280 },
-  waits    : { tracing: 90_000 },
-  width    : 880,
-  zone     : 'America/New_York'
+  band: { height: 496, width: 1280, x: 0, y: 64 },
+  density: 2,
+  frames: 340,
+  hold: 8,
+  lead: 60_000,
+  locale: 'en-US',
+  palette: { colors: 255, every: 10 },
+  pan: { by: -48, steps: 24 },
+  refresh: 4,
+  spot: '42.36,-71.06',
+  start: Date.parse('2026-11-07T02:50:00Z'),
+  step: 20,
+  viewport: { height: 720, width: 1280 },
+  waits: { tracing: 90_000 },
+  width: 880,
+  zone: 'America/New_York'
 }
 /**
  * The bytes of one pixel in a raw frame, its red, green, blue, and alpha.
@@ -77,8 +77,7 @@ const SCHEMES_SHOWN = { day: 'light', night: 'dark' } as const satisfies Record<
  * under the faked page clock.
  */
 const idle = (page: Pick<Page, 'waitForFunction'>) =>
-  page.waitForFunction(() => document.querySelector('[data-map]')?.getAttribute('data-idle') === 'true',
-    null)
+  page.waitForFunction(() => document.querySelector('[data-map]')?.getAttribute('data-idle') === 'true', null)
 
 /**
  * Milliseconds of page clock past the last move, more than the 160 of
@@ -103,8 +102,7 @@ type Mapped = Element & { drawn?: number }
 /**
  * Returns the count of frames the map has drawn.
  */
-const drawnOf = (page: Page) =>
-  page.evaluate(() => (document.querySelector('[data-map]') as Mapped | null)?.drawn ?? 0)
+const drawnOf = (page: Page) => page.evaluate(() => (document.querySelector('[data-map]') as Mapped | null)?.drawn ?? 0)
 
 const record = async (page: Page, reel: typeof REEL) => {
   const frames: Buffer[] = []
@@ -130,11 +128,11 @@ const record = async (page: Page, reel: typeof REEL) => {
 const recordReel = async (scheme: SchemeName, site: string, reel = REEL) => {
   const browser = await chromium.launch({ args: ['--mute-audio'], channel: 'chromium' })
   const context = await browser.newContext({
-    colorScheme       : SCHEMES_SHOWN[scheme],
-    deviceScaleFactor : reel.density,
-    locale            : reel.locale,
-    timezoneId        : reel.zone,
-    viewport          : reel.viewport
+    colorScheme: SCHEMES_SHOWN[scheme],
+    deviceScaleFactor: reel.density,
+    locale: reel.locale,
+    timezoneId: reel.zone,
+    viewport: reel.viewport
   })
   await context.route('**/catalog.bin', route => route.fulfill({ path: FIXTURE }))
   const page = await context.newPage()
@@ -159,17 +157,13 @@ const recordReel = async (scheme: SchemeName, site: string, reel = REEL) => {
  * the encoder writes only the pixels that move. Each held frame is a copy on a
  * buffer of its own.
  */
-export const heldFramesOf = (
-  frames : readonly Uint8Array[],
-  reel   : Pick<typeof REEL, 'hold' | 'refresh'> = REEL
-) => {
-  const held   = frames.map(frame => new Uint8Array(frame))
+export const heldFramesOf = (frames: readonly Uint8Array[], reel: Pick<typeof REEL, 'hold' | 'refresh'> = REEL) => {
+  const held = frames.map(frame => new Uint8Array(frame))
   const pixels = held.map(frame => new Uint32Array(frame.buffer))
-  const near   = (a: Uint8Array, b: Uint8Array, at: number, within: number) =>
-    Math.abs(a[at]! - b[at]!) <= within
+  const near = (a: Uint8Array, b: Uint8Array, at: number, within: number) => Math.abs(a[at]! - b[at]!) <= within
   for (let i = 1; i < held.length; i++) {
     const [before, next] = [held[i - 1]!, held[i]!]
-    const within         = i % reel.refresh ? reel.hold : 1
+    const within = i % reel.refresh ? reel.hold : 1
     for (let pixel = 0; pixel < next.length / RGBA; pixel++)
       if (CHANNELS.every(channel => near(next, before, pixel * RGBA + channel, within)))
         pixels[i]![pixel] = pixels[i - 1]![pixel]!
@@ -192,28 +186,30 @@ export const reelFileOf = (scheme: SchemeName) => `reel-${scheme}.gif`
  * own.
  */
 export const reelGifOf = (
-  frames : readonly Uint8Array[],
-  size   : { height: number, width: number },
-  reel   : Pick<typeof REEL, 'palette' | 'step'> = REEL
+  frames: readonly Uint8Array[],
+  size: { height: number; width: number },
+  reel: Pick<typeof REEL, 'palette' | 'step'> = REEL
 ) => {
-  const gif     = GIFEncoder()
-  const sample  = new Uint8Array(Buffer.concat(frames.filter((_, at) => at % reel.palette.every === 0)))
-  const colors  = quantize(sample, reel.palette.colors)
+  const gif = GIFEncoder()
+  const sample = new Uint8Array(Buffer.concat(frames.filter((_, at) => at % reel.palette.every === 0)))
+  const colors = quantize(sample, reel.palette.colors)
   const indexes = frames.map(frame => applyPalette(frame, colors))
-  const clear   = colors.length
+  const clear = colors.length
   const palette = [...colors, CLEAR]
-  indexes.forEach((index, at) => gif.writeFrame(
-    at ? index.map((value, pixel) => value === indexes[at - 1]![pixel] ? clear : value) : index,
-    size.width,
-    size.height,
-    {
-      delay            : reel.step,
-      dispose          : 1,
-      palette          : at ? undefined : palette,
-      transparent      : at > 0,
-      transparentIndex : clear
-    }
-  ))
+  indexes.forEach((index, at) =>
+    gif.writeFrame(
+      at ? index.map((value, pixel) => (value === indexes[at - 1]![pixel] ? clear : value)) : index,
+      size.width,
+      size.height,
+      {
+        delay: reel.step,
+        dispose: 1,
+        palette: at ? undefined : palette,
+        transparent: at > 0,
+        transparentIndex: clear
+      }
+    )
+  )
   gif.finish()
   return gif.bytes()
 }
@@ -222,7 +218,7 @@ export const reelGifOf = (
  * Returns the reel's height in pixels, the band scaled to the reel's width.
  */
 export const reelHeightOf = (reel: Pick<typeof REEL, 'band' | 'width'> = REEL) =>
-  Math.round(reel.width * reel.band.height / reel.band.width)
+  Math.round((reel.width * reel.band.height) / reel.band.width)
 
 if (import.meta.main) {
   const server = await createServer('.')

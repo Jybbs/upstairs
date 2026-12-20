@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { DETENT, Detents } from '../../../../docs/.vitepress/lib/map/detents.ts'
 
-const FAR  = { latitude: 40, longitude: -70, zoom: 4 }
+const FAR = { latitude: 40, longitude: -70, zoom: 4 }
 const NEAR = { latitude: 42, longitude: -71, zoom: 6 }
 
 /**
@@ -41,7 +41,10 @@ it('lets go of the held step once Minus or Plus moves the camera', () => {
 
 it('draws the map toward the nearer of two steps within reach', () => {
   const detents = new Detents()
-  detents.set([{ latitude: 0, longitude: 0, zoom: 6 }, { latitude: 0, longitude: 0, zoom: 7 }])
+  detents.set([
+    { latitude: 0, longitude: 0, zoom: 6 },
+    { latitude: 0, longitude: 0, zoom: 7 }
+  ])
   expect(detents.pullAt(6.6)?.step.zoom).toBe(7)
 })
 
@@ -70,7 +73,10 @@ describe('the zoom pair', () => {
     ['finds no step for Plus past the near step', 9.5, 1, null]
   ] as const)('%s', (_, zoom, sign, step) => {
     const detents = new Detents()
-    detents.set([{ latitude: 0, longitude: 0, zoom: 6 }, { latitude: 0, longitude: 0, zoom: 9 }])
+    detents.set([
+      { latitude: 0, longitude: 0, zoom: 6 },
+      { latitude: 0, longitude: 0, zoom: 9 }
+    ])
     expect(detents.next(zoom, sign)?.zoom ?? null).toBe(step)
   })
 })

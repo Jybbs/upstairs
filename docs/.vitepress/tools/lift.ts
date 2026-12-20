@@ -1,7 +1,7 @@
 import { glob, mkdtemp, mkdtempDisposable } from 'node:fs/promises'
-import { tmpdir }                           from 'node:os'
-import { join }                             from 'node:path'
-import { parseArgs }                        from 'node:util'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
 
 import { $, TOML, semver } from 'bun'
 
@@ -13,9 +13,9 @@ type CargoManifest = Record<'dependencies' | 'dev-dependencies', Record<string, 
  * One line of a crate's file in the sparse index, trimmed to the fields read.
  */
 interface CrateRelease {
-  pubtime : string
-  vers    : string
-  yanked  : boolean
+  pubtime: string
+  vers: string
+  yanked: boolean
 }
 
 type Edit = (tree: string, pin: Pin, run: Run, env: Record<string, string>) => Promise<void>
@@ -24,13 +24,13 @@ type Edit = (tree: string, pin: Pin, run: Run, env: Record<string, string>) => P
  * A pin's version beside the newest release the tool that owns it reports.
  */
 export interface Lag {
-  current : string
-  newest  : string
+  current: string
+  newest: string
 }
 
 interface Ran {
-  exitCode : number
-  output   : string
+  exitCode: number
+  output: string
 }
 
 type Read = (root: string, registries: Registries) => Promise<Pin[]>
@@ -40,8 +40,8 @@ type Read = (root: string, registries: Registries) => Promise<Pin[]>
  * the window still holds back.
  */
 export interface Released {
-  newest  : string
-  waiting : Waiting[]
+  newest: string
+  waiting: Waiting[]
 }
 
 /**
@@ -49,8 +49,8 @@ export interface Released {
  * and whether a later release stands outside it.
  */
 export interface Outdated {
-  held   : boolean
-  newest : string
+  held: boolean
+  newest: string
 }
 
 /**
@@ -81,8 +81,8 @@ type Source = keyof typeof MANIFESTS
  * A release inside the window, with the time it leaves it.
  */
 export interface Waiting {
-  clears  : string
-  version : string
+  clears: string
+  version: string
 }
 
 /**
@@ -106,7 +106,7 @@ const EDITS = {
   },
 
   bun: async (tree, { current, lowered, name, newest }, run, env) => {
-    const path   = join(tree, MANIFESTS.bun)
+    const path = join(tree, MANIFESTS.bun)
     const before = await Bun.file(path).json()
     if (!lowered && DEPENDENCY_KEYS.some(key => before[key]?.[name] !== undefined)) {
       await must(['bun', 'update', '--latest', '--exact', '--lockfile-only', name], tree, run, env)
@@ -118,8 +118,7 @@ const EDITS = {
     await Bun.write(path, `${JSON.stringify(manifest, null, 2)}\n`)
   },
 
-  cargo: (tree, { current, name, newest }) =>
-    editLine(join(tree, MANIFESTS.cargo), name, `=${current}`, `=${newest}`),
+  cargo: (tree, { current, name, newest }) => editLine(join(tree, MANIFESTS.cargo), name, `=${current}`, `=${newest}`),
 
   mise: async (tree, { current, lowered, name, newest }, run, env) => {
     if (lowered) await editLine(join(tree, MANIFESTS.mise), name, current, newest)
@@ -136,16 +135,22 @@ export const HOLDS = '.mise/holds.toml'
  * `@zag-js` packages `Pins.read` finds in `package.json`.
  */
 const LINKS = [
-  ['github:wasm-bindgen/wasm-bindgen', 'wasm-bindgen'], ['bun', '@types/bun'], ['vitest', '@vitest/coverage-istanbul']
+  ['github:wasm-bindgen/wasm-bindgen', 'wasm-bindgen'],
+  ['bun', '@types/bun'],
+  ['vitest', '@vitest/coverage-istanbul']
 ]
 const MANIFESTS = {
-  actions : ['.github/workflows/*.yml', '.github/actions/*/action.yml'],
-  bun     : 'package.json',
-  cargo   : 'rust/Cargo.toml',
-  mise    : '.mise/config.toml'
+  actions: ['.github/workflows/*.yml', '.github/actions/*/action.yml'],
+  bun: 'package.json',
+  cargo: 'rust/Cargo.toml',
+  mise: '.mise/config.toml'
 }
 const PACKAGE_KEYS = ['dependencies', 'devDependencies', 'overrides'] as const
-const PREPARE      = [['mise', 'lock'], ['mise', 'install'], ['mise', 'run', 'lock:sync']]
+const PREPARE = [
+  ['mise', 'lock'],
+  ['mise', 'install'],
+  ['mise', 'run', 'lock:sync']
+]
 /**
  * The seconds a crate or package release must stand before a lockfile takes
  * it, which `bunfig.toml` and `CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE` in
@@ -178,32 +183,36 @@ const READERS = {
 
   bun: async (root, registries) => {
     const manifest = await Bun.file(join(root, MANIFESTS.bun)).json()
-    const pins     = new Map(PACKAGE_KEYS.flatMap(key => Object.entries<string>(manifest[key] ?? {})))
+    const pins = new Map(PACKAGE_KEYS.flatMap(key => Object.entries<string>(manifest[key] ?? {})))
     const outdated = await registries.packs()
-    const managed  = new Set(DEPENDENCY_KEYS.flatMap(key => Object.keys(manifest[key] ?? {})))
-    return Promise.all([...pins].map(async ([name, current]) => {
-      const row = outdated.get(name)
-      if (!managed.has(name)) {
-        const { newest, waiting } = await registries.pack(name, current)
-        return new Pin('bun', name, current, newest, waiting)
-      }
-      const waiting = row?.held ? (await registries.pack(name, current)).waiting : []
-      return new Pin('bun', name, current, row?.newest ?? current, waiting)
-    }))
+    const managed = new Set(DEPENDENCY_KEYS.flatMap(key => Object.keys(manifest[key] ?? {})))
+    return Promise.all(
+      [...pins].map(async ([name, current]) => {
+        const row = outdated.get(name)
+        if (!managed.has(name)) {
+          const { newest, waiting } = await registries.pack(name, current)
+          return new Pin('bun', name, current, newest, waiting)
+        }
+        const waiting = row?.held ? (await registries.pack(name, current)).waiting : []
+        return new Pin('bun', name, current, row?.newest ?? current, waiting)
+      })
+    )
   },
 
   cargo: async (root, registries) => {
     const manifest = await tomlOf<CargoManifest>(root, MANIFESTS.cargo)
-    const pins     = Object.entries({ ...manifest.dependencies, ...manifest['dev-dependencies'] })
-    return Promise.all(pins.map(async ([name, requirement]) => {
-      const { newest, waiting } = await registries.crate(name)
-      return new Pin('cargo', name, versionOf(requirement).replace(/^=/, ''), newest, waiting)
-    }))
+    const pins = Object.entries({ ...manifest.dependencies, ...manifest['dev-dependencies'] })
+    return Promise.all(
+      pins.map(async ([name, requirement]) => {
+        const { newest, waiting } = await registries.crate(name)
+        return new Pin('cargo', name, versionOf(requirement).replace(/^=/, ''), newest, waiting)
+      })
+    )
   },
 
   mise: async (root, registries) => {
     const { tools } = await tomlOf<{ tools: Record<string, Requirement> }>(root, MANIFESTS.mise)
-    const lags      = await registries.tools()
+    const lags = await registries.tools()
     return Object.entries(tools).map(([name, requirement]) => {
       const current = versionOf(requirement)
       return new Pin('mise', name, current, lags.get(name)?.newest ?? current)
@@ -248,7 +257,7 @@ const fetched = async (url: string) => {
  * is missing.
  */
 const holdsOf = async (root: string): Promise<Record<string, string>> =>
-  await Bun.file(join(root, HOLDS)).exists() ? tomlOf(root, HOLDS) : {}
+  (await Bun.file(join(root, HOLDS)).exists()) ? tomlOf(root, HOLDS) : {}
 
 /**
  * Runs `command` in `cwd`, returning its output, or throwing with that output
@@ -269,7 +278,12 @@ const pathsOf = async (root: string, patterns: string[]) =>
 const gridOf = (rows: string[][]) => {
   const widths = rows[0].map((_, column) => Math.max(...rows.map(row => row[column].length)))
   return rows
-    .map(row => row.map((cell, column) => cell.padEnd(widths[column])).join('  ').trimEnd())
+    .map(row =>
+      row
+        .map((cell, column) => cell.padEnd(widths[column]))
+        .join('  ')
+        .trimEnd()
+    )
     .join('\n')
 }
 
@@ -290,14 +304,20 @@ const pendingOf = (table: string, pins: Pin[]) => {
  * where `results` is given.
  */
 const tableOf = (lifts: Lift[], results?: Map<Lift, string[]>) => {
-  const trial = (lift: Lift, failures = results?.get(lift) ?? []) => lift.held
-    ? 'held'
-    : failures.length ? `fails ${failures.join(', ')}` : 'passes'
+  const trial = (lift: Lift, failures = results?.get(lift) ?? []) =>
+    lift.held ? 'held' : failures.length ? `fails ${failures.join(', ')}` : 'passes'
   return gridOf([
-    ['SOURCE', 'PIN', 'CURRENT', 'NEWEST', 'HOLD', ...results ? ['TRIAL'] : []],
-    ...lifts.flatMap(lift => lift.pins.map(pin => [
-      pin.source, pin.name, pin.current, pin.newest, lift.hold ?? '', ...results ? [trial(lift)] : []
-    ]))
+    ['SOURCE', 'PIN', 'CURRENT', 'NEWEST', 'HOLD', ...(results ? ['TRIAL'] : [])],
+    ...lifts.flatMap(lift =>
+      lift.pins.map(pin => [
+        pin.source,
+        pin.name,
+        pin.current,
+        pin.newest,
+        lift.hold ?? '',
+        ...(results ? [trial(lift)] : [])
+      ])
+    )
   ])
 }
 
@@ -308,20 +328,19 @@ const tableOf = (lifts: Lift[], results?: Map<Lift, string[]>) => {
  */
 const released = (name: string, versions: string[][]): Released => {
   const cleared = (published: string) => new Date(Date.parse(published) + WINDOW * 1000)
-  const sorted  = versions
-    .toSorted(([one], [other]) => semver.order(one, other))
-  const open    = sorted.filter(([, published]) => cleared(published) <= new Date())
-  const newest  = open.at(-1)?.[0]
+  const sorted = versions.toSorted(([one], [other]) => semver.order(one, other))
+  const open = sorted.filter(([, published]) => cleared(published) <= new Date())
+  const newest = open.at(-1)?.[0]
   if (newest === undefined) throw new Error(`${name} has no release older than the window`)
   return {
     newest,
-    waiting: sorted.filter(([version]) => semver.order(version, newest) > 0)
+    waiting: sorted
+      .filter(([version]) => semver.order(version, newest) > 0)
       .map(([version, published]) => ({ clears: cleared(published).toISOString(), version }))
   }
 }
 
-const tomlOf = async <T>(root: string, path: string) =>
-  TOML.parse(await Bun.file(join(root, path)).text()) as T
+const tomlOf = async <T>(root: string, path: string) => TOML.parse(await Bun.file(join(root, path)).text()) as T
 
 /**
  * Lists each tracked file in the tree at `root` that differs from its last
@@ -329,12 +348,14 @@ const tomlOf = async <T>(root: string, path: string) =>
  */
 const uncommitted = async (root: string, run: Run) => {
   const command = ['git', 'status', '--porcelain', '--untracked-files=no', '--', '.', `:!${HOLDS}`]
-  const status  = await must(command, root, run)
-  return status.split('\n').filter(Boolean).map(line => line.slice(3))
+  const status = await must(command, root, run)
+  return status
+    .split('\n')
+    .filter(Boolean)
+    .map(line => line.slice(3))
 }
 
-const versionOf = (requirement: Requirement) =>
-  typeof requirement === 'string' ? requirement : requirement.version
+const versionOf = (requirement: Requirement) => (typeof requirement === 'string' ? requirement : requirement.version)
 
 /**
  * Runs the task for `args`, recording the hold `--hold <pin> <reason>` names,
@@ -344,23 +365,23 @@ const versionOf = (requirement: Requirement) =>
  * its last commit.
  */
 export const lift = async (
-  args       : string[],
-  root       : string,
-  registries : Registries = new LiveRegistries(root),
-  run        : Run        = shell
+  args: string[],
+  root: string,
+  registries: Registries = new LiveRegistries(root),
+  run: Run = shell
 ): Promise<string> => {
   const { positionals, values } = parseArgs({
-    allowPositionals : true,
-    args             : args,
-    options          : { hold: { type: 'string' }, try: { type: 'boolean' }, write: { type: 'boolean' } }
+    allowPositionals: true,
+    args: args,
+    options: { hold: { type: 'string' }, try: { type: 'boolean' }, write: { type: 'boolean' } }
   })
-  const trying  = values.try || values.write
+  const trying = values.try || values.write
   const changed = trying ? await uncommitted(root, run) : []
   if (changed.length) {
     throw new Error(`--try and --write lift the last commit, refusing a change to ${changed.join(', ')}`)
   }
-  const read  = await Pins.read(root, registries)
-  const pins  = values.hold === undefined ? read : await read.hold(root, values.hold, positionals.join(' '))
+  const read = await Pins.read(root, registries)
+  const pins = values.hold === undefined ? read : await read.hold(root, values.hold, positionals.join(' '))
   const lifts = pins.lifts
   const tried = lifts.filter(lift => !lift.held)
   if (!trying || !tried.length) return pendingOf(tableOf(lifts), pins.pins)
@@ -373,7 +394,11 @@ export const lift = async (
  * argument.
  */
 export const shell: Run = async (command, cwd, env) => {
-  const result = await $`${command}`.cwd(cwd).env(env ?? process.env).nothrow().quiet()
+  const result = await $`${command}`
+    .cwd(cwd)
+    .env(env ?? process.env)
+    .nothrow()
+    .quiet()
   return { exitCode: result.exitCode, output: `${result.stdout}${result.stderr}` }
 }
 
@@ -383,7 +408,11 @@ export const shell: Run = async (command, cwd, env) => {
  * there, with every tool mise and rustup install landing in that folder.
  */
 export class Bench {
-  constructor(readonly root: string, readonly scratch: string, readonly run: Run = shell) {}
+  constructor(
+    readonly root: string,
+    readonly scratch: string,
+    readonly run: Run = shell
+  ) {}
 
   /**
    * The environment each command of a trial runs under, which drops every
@@ -391,18 +420,19 @@ export class Bench {
    * at folders under `scratch`.
    */
   get env(): Record<string, string> {
-    const kept = Object.entries(process.env)
-      .filter((entry): entry is [string, string] => entry[1] !== undefined && !/^_*MISE_/.test(entry[0]))
+    const kept = Object.entries(process.env).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined && !/^_*MISE_/.test(entry[0])
+    )
     const home = (name: string) => join(this.scratch, 'homes', name)
     return {
       ...Object.fromEntries(kept),
-      CARGO_HOME                : home('cargo'),
-      MISE_CACHE_DIR            : home('mise-cache'),
-      MISE_CONFIG_DIR           : home('mise-config'),
-      MISE_DATA_DIR             : home('mise-data'),
-      MISE_STATE_DIR            : home('mise-state'),
-      MISE_TRUSTED_CONFIG_PATHS : this.scratch,
-      RUSTUP_HOME               : home('rustup')
+      CARGO_HOME: home('cargo'),
+      MISE_CACHE_DIR: home('mise-cache'),
+      MISE_CONFIG_DIR: home('mise-config'),
+      MISE_DATA_DIR: home('mise-data'),
+      MISE_STATE_DIR: home('mise-state'),
+      MISE_TRUSTED_CONFIG_PATHS: this.scratch,
+      RUSTUP_HOME: home('rustup')
     }
   }
 
@@ -420,7 +450,12 @@ export class Bench {
     const passing = lifts.filter(lift => !results.get(lift)?.length)
     if (write && passing.length) {
       const failures = await this.trial(passing, true)
-      passing.forEach(lift => results.set(lift, failures.map(name => `${name} together`)))
+      passing.forEach(lift =>
+        results.set(
+          lift,
+          failures.map(name => `${name} together`)
+        )
+      )
     }
     return results
   }
@@ -494,7 +529,10 @@ export class Bench {
  * the reason a hold keeps them in place.
  */
 class Lift {
-  constructor(readonly pins: Pin[], readonly hold?: string) {}
+  constructor(
+    readonly pins: Pin[],
+    readonly hold?: string
+  ) {}
 
   get held(): boolean {
     return this.hold !== undefined
@@ -507,7 +545,10 @@ class Lift {
  * npm's registry for the crates and the packages those leave out.
  */
 export class LiveRegistries implements Registries {
-  constructor(readonly root: string, readonly run: Run = shell) {}
+  constructor(
+    readonly root: string,
+    readonly run: Run = shell
+  ) {}
 
   /**
    * The newest release inside the window of each action pinact would move,
@@ -527,15 +568,24 @@ export class LiveRegistries implements Registries {
    * https://doc.rust-lang.org/cargo/reference/registry-index.html#index-files.
    */
   async crate(name: string) {
-    const lower    = name.toLowerCase()
-    const prefix   = lower.length < 3 ? `${lower.length}` : lower.length === 3
-      ? `3/${lower[0]}`
-      : `${lower.slice(0, 2)}/${lower.slice(2, 4)}`
-    const text     = await fetched(`https://index.crates.io/${prefix}/${lower}`)
-    const releases = text.split('\n').filter(Boolean).map(line => JSON.parse(line) as CrateRelease)
-    const stable   = releases.filter(release => !release.yanked && !release.vers.includes('-'))
+    const lower = name.toLowerCase()
+    const prefix =
+      lower.length < 3
+        ? `${lower.length}`
+        : lower.length === 3
+          ? `3/${lower[0]}`
+          : `${lower.slice(0, 2)}/${lower.slice(2, 4)}`
+    const text = await fetched(`https://index.crates.io/${prefix}/${lower}`)
+    const releases = text
+      .split('\n')
+      .filter(Boolean)
+      .map(line => JSON.parse(line) as CrateRelease)
+    const stable = releases.filter(release => !release.yanked && !release.vers.includes('-'))
     if (!stable.length) throw new Error(`${name} has no stable release`)
-    return released(name, stable.map(release => [release.vers, release.pubtime]))
+    return released(
+      name,
+      stable.map(release => [release.vers, release.pubtime])
+    )
   }
 
   /**
@@ -547,13 +597,18 @@ export class LiveRegistries implements Registries {
    * release, so each comes from here.
    */
   async pack(name: string, current: string) {
-    const tags    = JSON.parse(await fetched(`https://registry.npmjs.org/-/package/${name}/dist-tags`))
+    const tags = JSON.parse(await fetched(`https://registry.npmjs.org/-/package/${name}/dist-tags`))
     const highest = Object.values<string>(tags).toSorted(semver.order).at(-1)
-    const target  = current.includes('-') && highest ? highest : tags.latest
+    const target = current.includes('-') && highest ? highest : tags.latest
     if (semver.order(target, current) <= 0) return { newest: target, waiting: [] }
     const { time, versions } = JSON.parse(await fetched(`https://registry.npmjs.org/${name}`))
-    return released(name, Object.entries<string>(time).filter(([version]) =>
-      version in versions && semver.order(version, target) <= 0 && (current.includes('-') || !version.includes('-'))))
+    return released(
+      name,
+      Object.entries<string>(time).filter(
+        ([version]) =>
+          version in versions && semver.order(version, target) <= 0 && (current.includes('-') || !version.includes('-'))
+      )
+    )
   }
 
   /**
@@ -562,14 +617,22 @@ export class LiveRegistries implements Registries {
    * back, read from the table it prints.
    */
   async packs() {
-    const rows = (await must(['bun', 'outdated'], this.root, this.run)).split('\n')
+    const rows = (await must(['bun', 'outdated'], this.root, this.run))
+      .split('\n')
       .filter(line => line.startsWith('|') && !/^[|-]+$/.test(line))
-      .map(line => line.split('|').slice(1, -1).map(cell => cell.trim()))
+      .map(line =>
+        line
+          .split('|')
+          .slice(1, -1)
+          .map(cell => cell.trim())
+      )
       .filter(([name]) => name !== 'Package')
-    return new Map(rows.map(([name, , , latest]) => [
-      name.replace(/ \((?:dev|optional|peer)\)$/, ''),
-      { held: latest.endsWith('*'), newest: latest.replace(/ \*$/, '') }
-    ]))
+    return new Map(
+      rows.map(([name, , , latest]) => [
+        name.replace(/ \((?:dev|optional|peer)\)$/, ''),
+        { held: latest.endsWith('*'), newest: latest.replace(/ \*$/, '') }
+      ])
+    )
   }
 
   /**
@@ -579,10 +642,15 @@ export class LiveRegistries implements Registries {
    * it, which is the request again where it has none.
    */
   async tools() {
-    const outdated: Record<string, { bump: string | null, requested: string }> =
-      JSON.parse(await must(['mise', 'outdated', '--bump', '--no-global', '--json'], this.root, this.run))
-    return new Map(Object.entries(outdated).map(([name, { bump, requested }]) =>
-      [name, { current: requested, newest: bump ?? requested }]))
+    const outdated: Record<string, { bump: string | null; requested: string }> = JSON.parse(
+      await must(['mise', 'outdated', '--bump', '--no-global', '--json'], this.root, this.run)
+    )
+    return new Map(
+      Object.entries(outdated).map(([name, { bump, requested }]) => [
+        name,
+        { current: requested, newest: bump ?? requested }
+      ])
+    )
   }
 }
 
@@ -594,12 +662,12 @@ export class LiveRegistries implements Registries {
  */
 class Pin {
   constructor(
-    readonly source   : Source,
-    readonly name     : string,
-    readonly current  : string,
-    readonly newest   : string,
-    readonly waiting  : Waiting[] = [],
-    readonly lowered  = false
+    readonly source: Source,
+    readonly name: string,
+    readonly current: string,
+    readonly newest: string,
+    readonly waiting: Waiting[] = [],
+    readonly lowered = false
   ) {}
 
   /**
@@ -608,9 +676,7 @@ class Pin {
    * other source.
    */
   get behind(): boolean {
-    return this.source === 'actions'
-      ? this.newest !== this.current
-      : semver.order(this.newest, this.current) > 0
+    return this.source === 'actions' ? this.newest !== this.current : semver.order(this.newest, this.current) > 0
   }
 
   /**
@@ -635,9 +701,9 @@ class Pin {
  */
 class Pins {
   constructor(
-    readonly pins  : Pin[],
-    readonly holds : Record<string, string>,
-    readonly links : string[][] = LINKS
+    readonly pins: Pin[],
+    readonly holds: Record<string, string>,
+    readonly links: string[][] = LINKS
   ) {}
 
   /**
@@ -646,8 +712,8 @@ class Pins {
    */
   static async read(root: string, registries: Registries): Promise<Pins> {
     const pins = await Promise.all(Object.values(READERS).map(read => read(root, registries)))
-    const all  = pins.flat()
-    const zag  = all.filter(pin => pin.source === 'bun' && pin.name.startsWith('@zag-js/'))
+    const all = pins.flat()
+    const zag = all.filter(pin => pin.source === 'bun' && pin.name.startsWith('@zag-js/'))
     return new Pins(all, await holdsOf(root), [...LINKS, zag.map(pin => pin.name)])
   }
 
@@ -658,16 +724,16 @@ class Pins {
    */
   get lifts(): Lift[] {
     const linked = (pin: Pin) => this.links.find(names => names.includes(pin.name)) ?? [pin.name]
-    const seen   = new Set<string>()
+    const seen = new Set<string>()
     return this.pins
       .toSorted((one, other) => `${one.source} ${one.name}`.localeCompare(`${other.source} ${other.name}`))
       .flatMap(pin => {
         if (seen.has(pin.name)) return []
-        const names   = linked(pin)
+        const names = linked(pin)
         const members = this.pins.filter(other => names.includes(other.name))
         members.forEach(member => seen.add(member.name))
         const version = members.map(member => member.newest).toSorted(semver.order)[0]
-        const moved   = members.map(member => member.at(version)).filter(member => member.behind)
+        const moved = members.map(member => member.at(version)).filter(member => member.behind)
         if (!moved.length) return []
         return [new Lift(moved, members.map(member => this.holds[member.name]).find(Boolean))]
       })

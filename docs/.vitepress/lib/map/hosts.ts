@@ -4,9 +4,9 @@ import { ref } from 'vue'
  * The host serving each source of the map's style, by source id.
  */
 export const HOSTS: Readonly<Record<string, string>> = {
-  base     : 'OpenFreeMap',
-  contours : 'Terrain Tiles',
-  dem      : 'Terrain Tiles'
+  base: 'OpenFreeMap',
+  contours: 'Terrain Tiles',
+  dem: 'Terrain Tiles'
 }
 const listFormat = new Intl.ListFormat('en', { type: 'conjunction' })
 
@@ -21,7 +21,7 @@ export class Hosts {
    */
   readonly message = ref('')
 
-  private readonly down   = new Set<string>()
+  private readonly down = new Set<string>()
   private readonly loaded = new Set<string>()
 
   fail(source: string | undefined) {
@@ -36,7 +36,7 @@ export class Hosts {
   }
 
   private write() {
-    const hosts        = new Set([...this.down].map(source => HOSTS[source]))
+    const hosts = new Set([...this.down].map(source => HOSTS[source]))
     this.message.value = hosts.size ? `Could not reach ${listFormat.format(hosts)}` : ''
   }
 }

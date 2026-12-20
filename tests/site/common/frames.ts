@@ -1,5 +1,5 @@
 import { flushPromises, type VueWrapper } from '@vue/test-utils'
-import { expect, onTestFinished, vi }     from 'vitest'
+import { expect, onTestFinished, vi } from 'vitest'
 
 /**
  * Moves the case's clock onto Vitest's fake timers until it finishes, faking

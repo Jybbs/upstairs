@@ -1,4 +1,4 @@
-import * as dialog                    from '@zag-js/dialog'
+import * as dialog from '@zag-js/dialog'
 import { normalizeProps, useMachine } from '@zag-js/vue'
 import { computed, inject, provide, useId, type ComputedRef, type InjectionKey } from 'vue'
 
@@ -17,26 +17,34 @@ const CHOOSER: InjectionKey<Chooser> = Symbol('chooser')
  * component's dialog, so the readout's spot button and the chooser it opens
  * share one machine.
  */
-export const useChooser = (): Chooser => inject(CHOOSER, () => {
-  const id      = useId()
-  const service = useMachine(dialog.machine, computed(() => ({
-    closeOnInteractOutside : true,
-    id                     : id,
-    modal                  : false,
-    onFocusOutside         : (event: dialog.FocusOutsideEvent) => event.preventDefault(),
-    open                   : sky.choosing.value === 'open',
+export const useChooser = (): Chooser =>
+  inject(
+    CHOOSER,
+    () => {
+      const id = useId()
+      const service = useMachine(
+        dialog.machine,
+        computed(() => ({
+          closeOnInteractOutside: true,
+          id: id,
+          modal: false,
+          onFocusOutside: (event: dialog.FocusOutsideEvent) => event.preventDefault(),
+          open: sky.choosing.value === 'open',
 
-    onInteractOutside: (event: dialog.InteractOutsideEvent) => {
-      if ((event.detail.originalEvent.target as Element | null)?.closest('[data-map]')) event.preventDefault()
+          onInteractOutside: (event: dialog.InteractOutsideEvent) => {
+            if ((event.detail.originalEvent.target as Element | null)?.closest('[data-map]')) event.preventDefault()
+          },
+
+          onOpenChange: ({ open }: dialog.OpenChangeDetails) => {
+            if (open) sky.choose()
+            else sky.shut()
+          }
+        }))
+      )
+      return computed(() => dialog.connect(service, normalizeProps))
     },
-
-    onOpenChange: ({ open }: dialog.OpenChangeDetails) => {
-      if (open) sky.choose()
-      else sky.shut()
-    }
-  })))
-  return computed(() => dialog.connect(service, normalizeProps))
-}, true)
+    true
+  )
 
 /**
  * Runs the spot chooser's dialog for every component under the caller.

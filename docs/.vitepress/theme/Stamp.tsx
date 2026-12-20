@@ -1,15 +1,15 @@
 import { computed, defineComponent } from 'vue'
 
 import { ageOf } from '../lib/orbit/catalog.ts'
-import { sky }   from '../lib/state/sky.ts'
-import Shield    from './Shield.tsx'
+import { sky } from '../lib/state/sky.ts'
+import Shield from './Shield.tsx'
 
-const ago   = new Intl.RelativeTimeFormat()
+const ago = new Intl.RelativeTimeFormat()
 const dated = new Intl.DateTimeFormat([], {
-  day    : 'numeric',
-  hour   : 'numeric',
-  minute : '2-digit',
-  month  : 'short'
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  month: 'short'
 })
 
 /**

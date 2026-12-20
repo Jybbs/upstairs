@@ -1,8 +1,8 @@
-import { useElementSize }   from '@vueuse/core'
+import { useElementSize } from '@vueuse/core'
 import { defineComponent, ref } from 'vue'
 
 import type { Pass } from '../lib/orbit/scan.ts'
-import { clamp }     from '../lib/site/motion.ts'
+import { clamp } from '../lib/site/motion.ts'
 import SatelliteName from './SatelliteName.tsx'
 
 /**
@@ -11,7 +11,7 @@ import SatelliteName from './SatelliteName.tsx'
  */
 const Ray = defineComponent(
   (props: { peak: number }) => () => {
-    const turn = props.peak * Math.PI / 180
+    const turn = (props.peak * Math.PI) / 180
     return (
       <svg viewBox="0 0 14 14" width="14" height="14" class="shrink-0 text-ink" aria-hidden="true">
         <path d="M1 13H13M13 13A12 12 0 0 0 1 1" fill="none" stroke="currentColor" stroke-opacity=".45" />
@@ -33,8 +33,8 @@ const Ray = defineComponent(
  * down to the peak, held inside the strip's `width`.
  */
 export default defineComponent(
-  (props: { pass: Pass | null, width: number, x: number }) => {
-    const tip       = ref<HTMLElement>()
+  (props: { pass: Pass | null; width: number; x: number }) => {
+    const tip = ref<HTMLElement>()
     const { width } = useElementSize(tip, { height: 0, width: 0 }, { box: 'border-box' })
 
     return () => {
@@ -49,10 +49,14 @@ export default defineComponent(
           {props.pass && (
             <div class="relative rounded-sm border border-rule bg-lift px-2 py-1 shadow-lift">
               <span class="flex flex-col items-start gap-x-2 sm:flex-row sm:items-center">
-                <span class="caps whitespace-nowrap text-ink"><SatelliteName name={props.pass.name} /></span>
+                <span class="caps whitespace-nowrap text-ink">
+                  <SatelliteName name={props.pass.name} />
+                </span>
                 <span class="sr-only">, </span>
                 <span class="flex items-center gap-1.5">
-                  <span class="hidden lg:inline"><Ray peak={props.pass.peak} /></span>
+                  <span class="hidden lg:inline">
+                    <Ray peak={props.pass.peak} />
+                  </span>
                   <span class="caps whitespace-nowrap text-ink">Highest {Math.round(props.pass.peak)}°</span>
                 </span>
               </span>

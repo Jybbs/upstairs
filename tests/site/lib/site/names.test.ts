@@ -9,5 +9,4 @@ it.each([
   ['COSMOS 2251 DEB [PLATFORM]', 'COSMOS', ' 2251 DEB [PLATFORM]'],
   ['HUBBLE', 'HUBBLE', ''],
   ['2024-001A', '2024-001A', '']
-])('weighs %s as its base and what follows it', (name, base, rest) =>
-  expect(weighedOf(name)).toEqual({ base, rest }))
+])('weighs %s as its base and what follows it', (name, base, rest) => expect(weighedOf(name)).toEqual({ base, rest }))

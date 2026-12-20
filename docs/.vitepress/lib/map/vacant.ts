@@ -1,9 +1,9 @@
-import type { Kind }            from '../orbit/kinds.ts'
-import { morseOf }              from '../site/footnotes.ts'
-import { GRID, iconOf }         from '../site/icons.ts'
-import { clamp }                from '../site/motion.ts'
+import type { Kind } from '../orbit/kinds.ts'
+import { morseOf } from '../site/footnotes.ts'
+import { GRID, iconOf } from '../site/icons.ts'
+import { clamp } from '../site/motion.ts'
 import { SCHEMES, type Scheme } from '../site/palette.ts'
-import type { Room }            from './numeral.ts'
+import type { Room } from './numeral.ts'
 
 /**
  * The edges of a box in pixels, as `getBoundingClientRect` returns them.
@@ -17,12 +17,12 @@ type Edges = Pick<DOMRectReadOnly, 'bottom' | 'left' | 'right' | 'top'>
  * second.
  */
 interface Track {
-  at    : number
-  kind  : Kind
-  phase : number
-  speed : number
-  swing : number
-  waves : number
+  at: number
+  kind: Kind
+  phase: number
+  speed: number
+  swing: number
+  waves: number
 }
 
 /**
@@ -65,11 +65,11 @@ const STROKE = { dashed: 1.5, hair: 0.75, halo: 0.55, mark: 28, solid: 2.5, trac
  * in Morse.
  */
 export const TRACKS: readonly Track[] = [
-  { at: 0.30, kind: 'crewed', phase: 0.10, speed: 0.020, swing: 0.24, waves: 1.0 },
+  { at: 0.3, kind: 'crewed', phase: 0.1, speed: 0.02, swing: 0.24, waves: 1.0 },
   { at: 0.55, kind: 'earth', phase: 0.62, speed: 0.016, swing: 0.34, waves: 1.3 },
-  { at: 0.50, kind: 'navigation', phase: 0.35, speed: 0.011, swing: 0.12, waves: 0.6 },
-  { at: 0.72, kind: 'comms', phase: 0.85, speed: 0.024, swing: 0.20, waves: 1.6 },
-  { at: 0.42, kind: 'weather', phase: 0.20, speed: 0.014, swing: 0.30, waves: 0.9 }
+  { at: 0.5, kind: 'navigation', phase: 0.35, speed: 0.011, swing: 0.12, waves: 0.6 },
+  { at: 0.72, kind: 'comms', phase: 0.85, speed: 0.024, swing: 0.2, waves: 1.6 },
+  { at: 0.42, kind: 'weather', phase: 0.2, speed: 0.014, swing: 0.3, waves: 0.9 }
 ]
 /**
  * The pixels one Morse unit takes along the navigation track. A dot takes one
@@ -88,11 +88,11 @@ const spelled = morseOf('404')
  */
 const clearestIn = (room: Room, width: number, height: number) => {
   const samples = Math.ceil(width / SAMPLE) + 1
-  const xs      = new Float32Array(samples * TRACKS.length)
-  const ys      = new Float32Array(samples * TRACKS.length)
+  const xs = new Float32Array(samples * TRACKS.length)
+  const ys = new Float32Array(samples * TRACKS.length)
   TRACKS.forEach((track, index) => {
     for (let sample = 0; sample < samples; sample++) {
-      const x                      = Math.min(sample * SAMPLE, width)
+      const x = Math.min(sample * SAMPLE, width)
       xs[index * samples + sample] = x
       ys[index * samples + sample] = heightOf(track, x / width, height)
     }
@@ -137,13 +137,13 @@ export const heightOf = (track: Track, share: number, height: number) =>
  */
 export const keyedOf = (track: Track, width: number, height: number) => {
   const lengths = new Float32Array(width + 1)
-  const ys      = new Float32Array(width + 1)
-  ys[0]         = heightOf(track, 0, height)
+  const ys = new Float32Array(width + 1)
+  ys[0] = heightOf(track, 0, height)
   for (let x = 1; x <= width; x++) {
-    ys[x]      = heightOf(track, x / width, height)
+    ys[x] = heightOf(track, x / width, height)
     lengths[x] = lengths[x - 1] + Math.hypot(1, ys[x] - ys[x - 1])
   }
-  let x         = 0
+  let x = 0
   const pointAt = (distance: number) => {
     while (x < width - 1 && lengths[x + 1] < distance) x++
     const share = (distance - lengths[x]) / (lengths[x + 1] - lengths[x])
@@ -152,7 +152,7 @@ export const keyedOf = (track: Track, width: number, height: number) => {
   const half = UNIT / 2
   const disc = `a${half} ${half} 0 1 0 ${UNIT} 0a${half} ${half} 0 1 0 ${-UNIT} 0`
   let dashes = ''
-  let dots   = ''
+  let dots = ''
   for (const [from, to] of keysAlong(lengths[width])) {
     if (to - from > UNIT) dashes += `M${pointAt(from + half)}L${pointAt(to - half)}`
     else dots += `M${pointAt(from + half)}m${-half} 0${disc}`
@@ -203,31 +203,35 @@ export class VacantSky {
   /**
    * The ring's center and radius in pixels, all zero until the first resize.
    */
-  readonly ring    = { radius: 0, x: 0, y: 0 }
+  readonly ring = { radius: 0, x: 0, y: 0 }
   /**
    * Whether the device asks for reduced motion, under which every satellite
    * holds still and the called pass stands at the spot at once.
    */
-  reduced          = false
-  scheme: Scheme   = SCHEMES.day
+  reduced = false
+  scheme: Scheme = SCHEMES.day
 
   private context: CanvasRenderingContext2D
-  private called   = -1
-  private elapsed  = 0
-  private height   = 0
-  private keyed    = { dashes: new Path2D(), dots: new Path2D() }
-  private pass     = new Path2D()
-  private place    = new Path2D(iconOf('place', STROKE.mark))
-  private ratio    = 1
-  private tracks   = TRACKS.map(() => new Path2D())
-  private width    = 0
+  private called = -1
+  private elapsed = 0
+  private height = 0
+  private keyed = { dashes: new Path2D(), dots: new Path2D() }
+  private pass = new Path2D()
+  private place = new Path2D(iconOf('place', STROKE.mark))
+  private ratio = 1
+  private tracks = TRACKS.map(() => new Path2D())
+  private width = 0
 
-  constructor(canvas: HTMLCanvasElement) { this.context = canvas.getContext('2d')! }
+  constructor(canvas: HTMLCanvasElement) {
+    this.context = canvas.getContext('2d')!
+  }
 
   /**
    * Whether the called pass has reached the spot.
    */
-  get crossed(): boolean { return this.called >= 0 && this.passX >= this.ring.x }
+  get crossed(): boolean {
+    return this.called >= 0 && this.passX >= this.ring.x
+  }
 
   /**
    * The column the called pass's satellite stands at.
@@ -244,7 +248,7 @@ export class VacantSky {
    */
   private passHeightAt(x: number) {
     const { height, ring, width } = this
-    const off                     = (x - ring.x) / width
+    const off = (x - ring.x) / width
     return ring.y - off * height * PASS.climb - off * off * height * PASS.bow
   }
 
@@ -253,25 +257,29 @@ export class VacantSky {
    * track and setting the ring where it stands farthest from them in `room`.
    */
   resize(width: number, height: number, ratio: number, room: Room) {
-    this.width                  = width
-    this.height                 = height
-    this.ratio                  = ratio
-    this.context.canvas.width   = Math.round(width * ratio)
-    this.context.canvas.height  = Math.round(height * ratio)
-    this.tracks                 = TRACKS.map(track =>
-      new Path2D(pathOf(x => heightOf(track, x / width, height), 0, width)))
-    const keyed                 = keyedOf(TRACKS.find(({ kind }) => kind === 'navigation')!, width, height)
-    this.keyed                  = { dashes: new Path2D(keyed.dashes), dots: new Path2D(keyed.dots) }
-    const { gap, x, y }         = clearestIn(room, width, height)
+    this.width = width
+    this.height = height
+    this.ratio = ratio
+    this.context.canvas.width = Math.round(width * ratio)
+    this.context.canvas.height = Math.round(height * ratio)
+    this.tracks = TRACKS.map(track => new Path2D(pathOf(x => heightOf(track, x / width, height), 0, width)))
+    const keyed = keyedOf(
+      TRACKS.find(({ kind }) => kind === 'navigation')!,
+      width,
+      height
+    )
+    this.keyed = { dashes: new Path2D(keyed.dashes), dots: new Path2D(keyed.dots) }
+    const { gap, x, y } = clearestIn(room, width, height)
     Object.assign(this.ring, { radius: clamp(gap - RING.clear, 0, RING.most), x, y })
-    this.pass                   = new Path2D(
-      pathOf(along => this.passHeightAt(along), -PASS.edge, width + PASS.edge))
+    this.pass = new Path2D(pathOf(along => this.passHeightAt(along), -PASS.edge, width + PASS.edge))
   }
 
   /**
    * Calls the pass from the map's left edge, or lets it go again.
    */
-  call(on: boolean) { this.called = on ? this.elapsed : -1 }
+  call(on: boolean) {
+    this.called = on ? this.elapsed : -1
+  }
 
   /**
    * Moves the clock `seconds` on, holding it under reduced motion, and draws
@@ -288,9 +296,9 @@ export class VacantSky {
     if (this.called >= 0) this.drawPass()
     context.strokeStyle = scheme.halo
     for (let index = 0; index < TRACKS.length; index++) {
-      const track         = TRACKS[index]
-      const share         = (track.phase + this.elapsed * track.speed) % 1
-      context.fillStyle   = scheme.kinds[track.kind]
+      const track = TRACKS[index]
+      const share = (track.phase + this.elapsed * track.speed) % 1
+      context.fillStyle = scheme.kinds[track.kind]
       this.discAt(share * this.width, heightOf(track, share, this.height), DOT)
     }
   }
@@ -300,9 +308,9 @@ export class VacantSky {
    */
   private readonly drawTrack = (track: Track, index: number) => {
     const { context } = this
-    const keyed       = track.kind === 'navigation'
+    const keyed = track.kind === 'navigation'
     context.strokeStyle = this.scheme.kinds[track.kind]
-    context.lineWidth   = keyed ? STROKE.hair : STROKE.track
+    context.lineWidth = keyed ? STROKE.hair : STROKE.track
     context.stroke(this.tracks[index])
     if (!keyed) return
     context.fillStyle = this.scheme.kinds[track.kind]
@@ -318,21 +326,21 @@ export class VacantSky {
   private drawRing() {
     const { context, ratio, ring, scheme } = this
     if (!ring.radius) return
-    const crossed       = this.crossed
+    const crossed = this.crossed
     context.beginPath()
     context.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2)
     context.globalAlpha = STROKE.halo
-    context.fillStyle   = scheme.halo
+    context.fillStyle = scheme.halo
     context.fill()
     context.globalAlpha = 1
     context.strokeStyle = scheme.spot
-    context.lineWidth   = crossed ? STROKE.solid : STROKE.dashed
+    context.lineWidth = crossed ? STROKE.solid : STROKE.dashed
     context.setLineDash(crossed ? LINE : DASH)
     context.stroke()
     context.setLineDash(LINE)
-    const scale         = STROKE.mark / GRID
-    const half          = STROKE.mark / 2
-    context.fillStyle   = scheme.spot
+    const scale = STROKE.mark / GRID
+    const half = STROKE.mark / 2
+    context.fillStyle = scheme.spot
     context.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * (ring.x - half), ratio * (ring.y - half))
     context.fill(this.place)
     context.setTransform(ratio, 0, 0, ratio, 0, 0)
@@ -343,16 +351,16 @@ export class VacantSky {
    */
   private drawPass() {
     const { context, scheme } = this
-    const x                   = this.passX
-    context.strokeStyle       = scheme.kinds.science
-    context.lineWidth         = STROKE.track
+    const x = this.passX
+    context.strokeStyle = scheme.kinds.science
+    context.lineWidth = STROKE.track
     context.save()
     context.beginPath()
     context.rect(-PASS.edge, 0, x + PASS.edge, this.height)
     context.clip()
     context.stroke(this.pass)
     context.restore()
-    context.fillStyle   = scheme.kinds.science
+    context.fillStyle = scheme.kinds.science
     context.strokeStyle = scheme.halo
     this.discAt(x, this.passHeightAt(x), PASS.radius)
   }

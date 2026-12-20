@@ -1,23 +1,23 @@
-import { useIntersectionObserver }                    from '@vueuse/core'
-import * as listbox                                     from '@zag-js/listbox'
-import { normalizeProps, useMachine }                   from '@zag-js/vue'
+import { useIntersectionObserver } from '@vueuse/core'
+import * as listbox from '@zag-js/listbox'
+import { normalizeProps, useMachine } from '@zag-js/vue'
 import { computed, defineComponent, ref, useId, watch } from 'vue'
 
 import { BOUNDS, boundOf, crossingOf } from '../lib/orbit/compass.ts'
-import type { Pass }                   from '../lib/orbit/scan.ts'
-import { kindColor }                   from '../lib/site/palette.ts'
-import { openingOf, revealOf }         from '../lib/site/reveal.ts'
-import { sky }                         from '../lib/state/sky.ts'
-import Icon                            from './Icon.tsx'
-import SatelliteName                   from './SatelliteName.tsx'
+import type { Pass } from '../lib/orbit/scan.ts'
+import { kindColor } from '../lib/site/palette.ts'
+import { openingOf, revealOf } from '../lib/site/reveal.ts'
+import { sky } from '../lib/state/sky.ts'
+import Icon from './Icon.tsx'
+import SatelliteName from './SatelliteName.tsx'
 
 /**
  * Marks a chosen row with a bar in its kind's color down its left edge, over
  * a tint of that color.
  */
 const chosenOf = ({ kind }: Pass) => ({
-  background : `color-mix(in oklab, ${kindColor(kind)} var(--chosen-tint), var(--panel))`,
-  boxShadow  : `inset 5px 0 0 ${kindColor(kind)}`
+  background: `color-mix(in oklab, ${kindColor(kind)} var(--chosen-tint), var(--panel))`,
+  boxShadow: `inset 5px 0 0 ${kindColor(kind)}`
 })
 
 /**
@@ -32,21 +32,28 @@ const chosenOf = ({ kind }: Pass) => ({
 export default defineComponent(
   (props: { boxed?: boolean }) => {
     const list = ref<HTMLElement>()
-    const end  = ref<HTMLElement | null>(null)
+    const end = ref<HTMLElement | null>(null)
     const seen = ref(true)
-    useIntersectionObserver(end, ([entry]) => {
-      seen.value = Boolean(entry && entry.intersectionRatio > 0.98)
-    }, { root: list, threshold: [0, 1] })
+    useIntersectionObserver(
+      end,
+      ([entry]) => {
+        seen.value = Boolean(entry && entry.intersectionRatio > 0.98)
+      },
+      { root: list, threshold: [0, 1] }
+    )
 
-    const id      = useId()
-    const service = useMachine(listbox.machine, computed(() => ({
-      collection    : listbox.collection<Pass>({ itemToValue: pass => pass.key, items: sky.rows.value.list }),
-      id            : id,
-      value         : sky.selected.value ? [sky.selected.value.key] : [],
-      onValueChange : ({ items }: listbox.ValueChangeDetails<Pass>) => {
-        if (items[0]) sky.focusOn(items[0])
-      }
-    })))
+    const id = useId()
+    const service = useMachine(
+      listbox.machine,
+      computed(() => ({
+        collection: listbox.collection<Pass>({ itemToValue: pass => pass.key, items: sky.rows.value.list }),
+        id: id,
+        value: sky.selected.value ? [sky.selected.value.key] : [],
+        onValueChange: ({ items }: listbox.ValueChangeDetails<Pass>) => {
+          if (items[0]) sky.focusOn(items[0])
+        }
+      }))
+    )
     const passes = computed(() => listbox.connect(service, normalizeProps))
 
     /**
@@ -78,32 +85,40 @@ export default defineComponent(
      * passes, and marks its last row for the line beneath to watch.
      */
     let opened = false
-    watch([list, () => sky.rows.value.list, sky.done], () => {
-      const box = list.value
-      if (!props.boxed || !box) return
-      end.value = box.lastElementChild as HTMLElement | null
-      if (!sky.done.value) {
-        opened = false
-        return
-      }
-      if (opened) return
-      const row = rowOf(sky.rows.value.list.find(pass => pass.peakAt >= sky.at.value) ?? null)
-      if (!row) return
-      opened        = true
-      box.scrollTop = openingOf(row.offsetTop, row.offsetHeight, box.scrollHeight - box.clientHeight)
-    }, { flush: 'post' })
+    watch(
+      [list, () => sky.rows.value.list, sky.done],
+      () => {
+        const box = list.value
+        if (!props.boxed || !box) return
+        end.value = box.lastElementChild as HTMLElement | null
+        if (!sky.done.value) {
+          opened = false
+          return
+        }
+        if (opened) return
+        const row = rowOf(sky.rows.value.list.find(pass => pass.peakAt >= sky.at.value) ?? null)
+        if (!row) return
+        opened = true
+        box.scrollTop = openingOf(row.offsetTop, row.offsetHeight, box.scrollHeight - box.clientHeight)
+      },
+      { flush: 'post' }
+    )
 
     /**
      * Scrolls the pinned pass's row into the box as it is pinned and as the
      * rows change around it, leaving the page where it stands.
      */
-    watch([sky.pinned, () => sky.rows.value.list], ([pass]) => {
-      const box = list.value
-      const row = rowOf(pass)
-      if (!props.boxed || !box || !row) return
-      const top = revealOf(row.offsetTop, row.offsetHeight, box.scrollTop, box.clientHeight)
-      if (top !== null) box.scrollTo({ behavior: sky.reduced ? 'auto' : 'smooth', top: top })
-    }, { flush: 'post' })
+    watch(
+      [sky.pinned, () => sky.rows.value.list],
+      ([pass]) => {
+        const box = list.value
+        const row = rowOf(pass)
+        if (!props.boxed || !box || !row) return
+        const top = revealOf(row.offsetTop, row.offsetHeight, box.scrollTop, box.clientHeight)
+        if (top !== null) box.scrollTo({ behavior: sky.reduced ? 'auto' : 'smooth', top: top })
+      },
+      { flush: 'post' }
+    )
 
     return () => (
       <section aria-label="Passes" class={props.boxed && 'flex min-h-0 flex-1 flex-col bg-panel'}>
@@ -113,9 +128,7 @@ export default defineComponent(
             props.boxed ? 'shrink-0' : 'sticky top-0 min-[60rem]:top-(--vp-nav-height)'
           ]}
         >
-          <span {...passes.value.getLabelProps()}>
-            {sky.rows.value.total} passes
-          </span>
+          <span {...passes.value.getLabelProps()}>{sky.rows.value.total} passes</span>
           <span>Highest</span>
         </p>
         <ul
@@ -158,17 +171,16 @@ export default defineComponent(
             )
           })}
         </ul>
-        {sky.rows.value.more
-          ? (
-            <p class="px-4 py-3 text-sm text-soft">
-              And {sky.rows.value.more.toLocaleString()} more. Raise the height or zoom in to narrow the list.
-            </p>
+        {sky.rows.value.more ? (
+          <p class="px-4 py-3 text-sm text-soft">
+            And {sky.rows.value.more.toLocaleString()} more. Raise the height or zoom in to narrow the list.
+          </p>
+        ) : (
+          sky.done.value &&
+          !sky.rows.value.list.length && (
+            <p class="px-4 py-3 text-sm text-soft">No passes match. Lower the height or trace another kind.</p>
           )
-          : sky.done.value && !sky.rows.value.list.length && (
-            <p class="px-4 py-3 text-sm text-soft">
-              No passes match. Lower the height or trace another kind.
-            </p>
-          )}
+        )}
         {props.boxed && !seen.value && (
           <p class="caps flex shrink-0 border-t border-rule bg-panel px-4 py-2 text-ink" aria-hidden="true">
             ↓ The list runs on below

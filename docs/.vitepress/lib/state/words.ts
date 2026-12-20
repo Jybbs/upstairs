@@ -1,7 +1,7 @@
 import { UNLOADED } from '../orbit/catalog.ts'
 
 type Failure = 'blank' | 'partial' | 'unloaded' | 'untraced'
-type Key     = (typeof STEPS)[number]
+type Key = (typeof STEPS)[number]
 
 /**
  * How a step the map waits on stands: finished, failed, under way, or not yet
@@ -16,15 +16,15 @@ export type Mark = 'done' | 'fail' | 'now' | 'wait'
  * way.
  */
 export interface Moment {
-  catalog : Step
-  failure : Failure | null
-  lead    : Key
-  line    : string
-  map     : Step
-  next    : string
-  note    : string
-  passes  : Step
-  retry   : boolean
+  catalog: Step
+  failure: Failure | null
+  lead: Key
+  line: string
+  map: Step
+  next: string
+  note: string
+  passes: Step
+  retry: boolean
 }
 
 /**
@@ -40,12 +40,12 @@ export type Stage = 'expired' | 'fetching' | 'partial' | 'traced' | 'tracing' | 
  * whether the scan finished, the share it traced, and the stage.
  */
 export interface Standing {
-  above : number
-  blank : boolean
-  count : number
-  done  : boolean
-  share : number
-  stage : Stage
+  above: number
+  blank: boolean
+  count: number
+  done: boolean
+  share: number
+  stage: Stage
 }
 
 /**
@@ -53,19 +53,19 @@ export interface Standing {
  * that is known.
  */
 export interface Step {
-  mark    : Mark
-  reading : string
-  share?  : number
+  mark: Mark
+  reading: string
+  share?: number
 }
 
 /**
  * The way back from each failure.
  */
 const NEXT: Record<Failure, string> = {
-  blank    : 'Turning on hardware acceleration, or opening the page in a browser with WebGL2, draws it.',
-  partial  : 'Try again loads the whole catalog from the start.',
-  unloaded : 'Try again loads the catalog from the start.',
-  untraced : 'Choosing another spot or hour traces the passes again.'
+  blank: 'Turning on hardware acceleration, or opening the page in a browser with WebGL2, draws it.',
+  partial: 'Try again loads the whole catalog from the start.',
+  unloaded: 'Try again loads the catalog from the start.',
+  untraced: 'Choosing another spot or hour traces the passes again.'
 }
 export const NAMES = { catalog: 'Catalog', map: 'Map', passes: 'Passes' } as const
 /**
@@ -77,12 +77,12 @@ export const STEPS = ['catalog', 'passes', 'map'] as const
  * download, and the label of the button loading the catalog again.
  */
 export const WORDS = {
-  blank    : 'This browser cannot draw the map',
-  fetching : 'Fetching the catalog',
-  partial  : 'The rest of the catalog did not load',
-  retry    : 'Try again',
-  unloaded : UNLOADED,
-  untraced : 'The passes could not be traced'
+  blank: 'This browser cannot draw the map',
+  fetching: 'Fetching the catalog',
+  partial: 'The rest of the catalog did not load',
+  retry: 'Try again',
+  unloaded: UNLOADED,
+  untraced: 'The passes could not be traced'
 } as const
 
 const catalogOf = ({ count, stage }: Standing): Step => {
@@ -91,9 +91,8 @@ const catalogOf = ({ count, stage }: Standing): Step => {
   return { mark: stage === 'partial' ? 'fail' : 'done', reading: `${count.toLocaleString()} read` }
 }
 
-const mapOf = (blank: boolean): Step => blank
-  ? { mark: 'fail', reading: 'No WebGL2', share: 0 }
-  : { mark: 'done', reading: 'Drawn' }
+const mapOf = (blank: boolean): Step =>
+  blank ? { mark: 'fail', reading: 'No WebGL2', share: 0 } : { mark: 'done', reading: 'Drawn' }
 
 const passesOf = ({ above, done, share, stage }: Standing): Step => {
   if (stage === 'untraced') return { mark: 'fail', reading: `Stopped ${percent(share)}`, share }
@@ -109,15 +108,16 @@ const percent = (share: number) => `${Math.round(share * 100)}%`
  * Writes what each moment says under its line, as a sentence with no closing
  * period.
  */
-const noteOf = (key: Failure | 'fetching' | 'tracing', { count, share }: Standing) => ({
-  blank    : 'This browser offers no WebGL2, which the map is drawn with',
-  fetching : 'The passes over this spot are traced once the orbits arrive',
-  partial  : `The download stopped after ${count.toLocaleString()} orbits arrived`,
-  tracing  : 'Each satellite joins the map as its pass is traced, and the pass to follow opens here once '
-           + 'the trace ends',
-  unloaded : 'No orbits arrived, so no pass over this spot can be traced',
-  untraced : `The trace over this spot stopped at ${percent(share)}`
-})[key]
+const noteOf = (key: Failure | 'fetching' | 'tracing', { count, share }: Standing) =>
+  ({
+    blank: 'This browser offers no WebGL2, which the map is drawn with',
+    fetching: 'The passes over this spot are traced once the orbits arrive',
+    partial: `The download stopped after ${count.toLocaleString()} orbits arrived`,
+    tracing:
+      'Each satellite joins the map as its pass is traced, and the pass to follow opens here once ' + 'the trace ends',
+    unloaded: 'No orbits arrived, so no pass over this spot can be traced',
+    untraced: `The trace over this spot stopped at ${percent(share)}`
+  })[key]
 
 /**
  * Reads where each step stands, the failure leading where the catalog failed,
@@ -126,19 +126,17 @@ const noteOf = (key: Failure | 'fetching' | 'tracing', { count, share }: Standin
 export const momentOf = (standing: Standing): Moment => {
   const { blank, share, stage } = standing
 
-  const failure = stage === 'unloaded' || stage === 'partial' || stage === 'untraced'
-    ? stage
-    : blank ? 'blank' : null
-  const steps  = { catalog: catalogOf(standing), map: mapOf(blank), passes: passesOf(standing) }
+  const failure = stage === 'unloaded' || stage === 'partial' || stage === 'untraced' ? stage : blank ? 'blank' : null
+  const steps = { catalog: catalogOf(standing), map: mapOf(blank), passes: passesOf(standing) }
   const marked = (mark: Mark) => STEPS.find(key => steps[key].mark === mark)
-  const line   = stage === 'fetching' ? WORDS.fetching : `Tracing passes ${percent(share)}`
+  const line = stage === 'fetching' ? WORDS.fetching : `Tracing passes ${percent(share)}`
   return {
     ...steps,
-    failure : failure,
-    lead    : marked('fail') ?? marked('now') ?? 'passes',
-    line    : failure ? WORDS[failure] : line,
-    next    : failure ? NEXT[failure] : '',
-    note    : noteOf(failure ?? (stage === 'fetching' ? 'fetching' : 'tracing'), standing),
-    retry   : stage === 'unloaded' || stage === 'partial'
+    failure: failure,
+    lead: marked('fail') ?? marked('now') ?? 'passes',
+    line: failure ? WORDS[failure] : line,
+    next: failure ? NEXT[failure] : '',
+    note: noteOf(failure ?? (stage === 'fetching' ? 'fetching' : 'tracing'), standing),
+    retry: stage === 'unloaded' || stage === 'partial'
   }
 }

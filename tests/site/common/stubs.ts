@@ -1,4 +1,4 @@
-import { vi }              from 'vitest'
+import { vi } from 'vitest'
 import { defineComponent } from 'vue'
 
 /**
@@ -8,15 +8,17 @@ import { defineComponent } from 'vue'
  * 8 above its baseline and 2 below.
  */
 export const canvasWith = (calls: Record<string, unknown>) => {
-  const base    = {
-    canvas               : { height: 0, width: 0 },
-    createRadialGradient : () => ({ addColorStop: () => {} }),
-    measureText          : (text: string) =>
-      ({ actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2, width: 7 * text.length })
+  const base = {
+    canvas: { height: 0, width: 0 },
+    createRadialGradient: () => ({ addColorStop: () => {} }),
+    measureText: (text: string) => ({ actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2, width: 7 * text.length })
   }
-  const context = new Proxy<Record<string | symbol, unknown>>({ ...base, ...calls }, {
-    get: (target, key) => target[key] ?? (() => {})
-  })
+  const context = new Proxy<Record<string | symbol, unknown>>(
+    { ...base, ...calls },
+    {
+      get: (target, key) => target[key] ?? (() => {})
+    }
+  )
   return { canvas: { getContext: () => context } as unknown as HTMLCanvasElement, context }
 }
 
@@ -37,9 +39,9 @@ export const stubCanvas = () => {
 export const stubMatchMedia = (matching: (query: string) => boolean) => {
   const heard: ((event: { matches: boolean }) => void)[] = []
   vi.stubGlobal('matchMedia', (query: string) => ({
-    addEventListener    : (_type: string, hear: (event: { matches: boolean }) => void) => heard.push(hear),
-    matches             : matching(query),
-    removeEventListener : () => {}
+    addEventListener: (_type: string, hear: (event: { matches: boolean }) => void) => heard.push(hear),
+    matches: matching(query),
+    removeEventListener: () => {}
   }))
   return (matches: boolean) => heard.forEach(hear => hear({ matches }))
 }
@@ -57,10 +59,15 @@ export const stubOf = (name: string) => ({ default: defineComponent({ name, rend
  */
 export const stubIntersection = () => {
   const seen: ((entries: { isIntersecting: boolean }[]) => void)[] = []
-  vi.stubGlobal('IntersectionObserver', class {
-    constructor(back: (entries: { isIntersecting: boolean }[]) => void) { seen.push(back) }
-    disconnect() {}
-    observe() {}
-  })
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      constructor(back: (entries: { isIntersecting: boolean }[]) => void) {
+        seen.push(back)
+      }
+      disconnect() {}
+      observe() {}
+    }
+  )
   return (isIntersecting = true) => seen.at(-1)!([{ isIntersecting }])
 }

@@ -1,5 +1,5 @@
 import { kindOrder, type Kind } from '../orbit/kinds.ts'
-import type { Spot }            from '../orbit/scan.ts'
+import type { Spot } from '../orbit/scan.ts'
 
 /**
  * The decimals each coordinate of a spot keeps in the page's address.
@@ -21,7 +21,7 @@ const KINDS_KEY = 'kinds'
  * null and returning nothing where both are.
  */
 export const fragmentOf = (spot: Spot | null, kinds: readonly Kind[] | null): string => {
-  const at     = spot ? `${spot.latitude.toFixed(DECIMALS)},${spot.longitude.toFixed(DECIMALS)}` : ''
+  const at = spot ? `${spot.latitude.toFixed(DECIMALS)},${spot.longitude.toFixed(DECIMALS)}` : ''
   const listed = kinds ? `?${KINDS_KEY}=${kinds.join(',')}` : ''
   return at || listed ? `#${at}${listed}` : ''
 }

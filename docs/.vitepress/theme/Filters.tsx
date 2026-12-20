@@ -1,9 +1,9 @@
 import { defineComponent, ref } from 'vue'
 
-import { KINDS, kindOrder }                from '../lib/orbit/kinds.ts'
+import { KINDS, kindOrder } from '../lib/orbit/kinds.ts'
 import { pressedOf, useKinds, useToggles } from '../lib/site/toggles.ts'
-import { HEIGHTS, sky }                    from '../lib/state/sky.ts'
-import Chip                                from './Chip.tsx'
+import { HEIGHTS, sky } from '../lib/state/sky.ts'
+import Chip from './Chip.tsx'
 
 /**
  * Sets which kinds the page shows and which passes the list holds, through a
@@ -13,16 +13,22 @@ import Chip                                from './Chip.tsx'
  */
 export default defineComponent(
   () => {
-    const open    = ref(true)
-    const traced  = useKinds()
-    const heights = useToggles(() => [`${sky.lowest.value}`], value => {
-      const height = pressedOf(value, `${sky.lowest.value}`)
-      if (height) sky.lowest.value = Number(height)
-    })
-    const scopes = useToggles(() => [sky.scope.value], value => {
-      const scope = pressedOf(value, sky.scope.value)
-      if (scope) sky.scope.value = scope as typeof sky.scope.value
-    })
+    const open = ref(true)
+    const traced = useKinds()
+    const heights = useToggles(
+      () => [`${sky.lowest.value}`],
+      value => {
+        const height = pressedOf(value, `${sky.lowest.value}`)
+        if (height) sky.lowest.value = Number(height)
+      }
+    )
+    const scopes = useToggles(
+      () => [sky.scope.value],
+      value => {
+        const scope = pressedOf(value, sky.scope.value)
+        if (scope) sky.scope.value = scope as typeof sky.scope.value
+      }
+    )
 
     return () => (
       <section class="flex shrink-0 flex-col border-t border-rule bg-lift">
@@ -32,7 +38,9 @@ export default defineComponent(
             class="flex w-full cursor-pointer items-baseline justify-between gap-3 px-4 pt-3.5 pb-3 text-left
                    focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-u"
             aria-expanded={open.value}
-            onClick={() => { open.value = !open.value }}
+            onClick={() => {
+              open.value = !open.value
+            }}
           >
             <span class="font-display text-lg leading-tight font-bold text-ink">Show me</span>{' '}
             <span class="caps flex items-center gap-2 text-soft">
@@ -42,10 +50,7 @@ export default defineComponent(
                 width="12"
                 height="12"
                 aria-hidden="true"
-                class={[
-                  'transition-transform duration-300 motion-reduce:transition-none',
-                  open.value && 'rotate-180'
-                ]}
+                class={['transition-transform duration-300 motion-reduce:transition-none', open.value && 'rotate-180']}
               >
                 <path d="M3 10L8 5L13 10" fill="none" stroke="currentColor" stroke-width="1.75" />
               </svg>
@@ -60,13 +65,7 @@ export default defineComponent(
           <div class="flex min-h-0 flex-col gap-2.5 overflow-hidden px-4 [&>:last-child]:mb-4">
             <div class="flex flex-wrap gap-1 pt-7" {...traced.value.getRootProps()}>
               {kindOrder.map(kind => (
-                <Chip
-                  key={kind}
-                  on={sky.traced[kind]}
-                  kind={kind}
-                  tip
-                  {...traced.value.getItemProps({ value: kind })}
-                >
+                <Chip key={kind} on={sky.traced[kind]} kind={kind} tip {...traced.value.getItemProps({ value: kind })}>
                   {KINDS[kind].label}
                 </Chip>
               ))}

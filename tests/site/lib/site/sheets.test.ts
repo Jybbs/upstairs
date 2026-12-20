@@ -1,4 +1,4 @@
-import { Glob }          from 'bun'
+import { Glob } from 'bun'
 import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
@@ -9,11 +9,20 @@ const ROOT = fileURLToPath(new URL('../../../../docs', import.meta.url))
 
 describe('Sheet', () => {
   it.each(Object.entries(SHEETS))('copies a file that exists for each source of the %s sheet', (_, sheet) =>
-    expect(sheet.copy.src.filter(pattern => !new Glob(pattern).scanSync(ROOT).next().value)).toEqual([]))
+    expect(sheet.copy.src.filter(pattern => !new Glob(pattern).scanSync(ROOT).next().value)).toEqual([])
+  )
 
   it.each(Object.entries(SHEETS))('serves the %s sheet from the copy of its first file', (_, sheet) => {
-    const { copy: { dest, rename, src }, href } = sheet
-    expect(`/${dest}/${src[0].split('/').slice(1 + rename.stripBase).join('/')}`).toBe(href)
+    const {
+      copy: { dest, rename, src },
+      href
+    } = sheet
+    expect(
+      `/${dest}/${src[0]
+        .split('/')
+        .slice(1 + rename.stripBase)
+        .join('/')}`
+    ).toBe(href)
   })
 
   it('serves each release of a sheet at an address of its own', () =>

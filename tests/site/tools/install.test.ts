@@ -1,16 +1,16 @@
 import { cp, mkdir, rm, utimes, writeFile } from 'node:fs/promises'
-import { join }                              from 'node:path'
+import { join } from 'node:path'
 
-import { $ }        from 'bun'
+import { $ } from 'bun'
 import { describe } from 'vitest'
 
-import { ROOT }                   from '../common/reads.ts'
-import { it as scratched }        from '../common/scratch.ts'
+import { ROOT } from '../common/reads.ts'
+import { it as scratched } from '../common/scratch.ts'
 import { STAND_IN_PATH, callsIn } from '../common/tasks.ts'
 
 const INSTALL = ['install', '--frozen-lockfile']
-const MISE    = Bun.which('mise')!
-const TASK    = '.mise/tasks/site/install'
+const MISE = Bun.which('mise')!
+const TASK = '.mise/tasks/site/install'
 
 /**
  * A project in a scratch folder holding the `site:install` task file, an empty
@@ -56,11 +56,11 @@ class Project {
     const result = await $`${MISE} run site:install`
       .cwd(this.root)
       .env({
-        HOME                      : this.root,
-        MISE_TRUSTED_CONFIG_PATHS : this.root,
-        PATH                      : STAND_IN_PATH,
-        STAND_IN_CALLS            : join(this.root, 'calls'),
-        STAND_IN_EXIT             : String(exit)
+        HOME: this.root,
+        MISE_TRUSTED_CONFIG_PATHS: this.root,
+        PATH: STAND_IN_PATH,
+        STAND_IN_CALLS: join(this.root, 'calls'),
+        STAND_IN_EXIT: String(exit)
       })
       .nothrow()
       .quiet()
@@ -85,14 +85,12 @@ describe.concurrent('site:install', () => {
     expect(await project.calls()).toEqual([INSTALL])
   })
 
-  it.for(['bun.lock', 'package.json'])(
-    'installs again once %s changes',
-    async (file, { expect, project }) => {
-      await project.install()
-      await project.change(file, 'edited\n')
-      expect(await project.install()).toBe(0)
-      expect(await project.calls()).toEqual([INSTALL, INSTALL])
-    })
+  it.for(['bun.lock', 'package.json'])('installs again once %s changes', async (file, { expect, project }) => {
+    await project.install()
+    await project.change(file, 'edited\n')
+    expect(await project.install()).toBe(0)
+    expect(await project.calls()).toEqual([INSTALL, INSTALL])
+  })
 
   it.for(['bun.lock', 'package.json'])(
     'skips the run once %s is rewritten with the contents it had',
@@ -101,7 +99,8 @@ describe.concurrent('site:install', () => {
       await project.change(file)
       expect(await project.install()).toBe(0)
       expect(await project.calls()).toEqual([INSTALL])
-    })
+    }
+  )
 
   it('installs again once the packages are removed', async ({ expect, project }) => {
     await project.install()

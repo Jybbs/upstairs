@@ -1,7 +1,7 @@
 import type { HeadConfig, TransformContext } from 'vitepress'
 
 import { CARD, fileOf } from './cards.ts'
-import { sectionOf }    from './sections.ts'
+import { sectionOf } from './sections.ts'
 
 /**
  * Returns the address a page is served at from its source file, its `index.md`
@@ -18,13 +18,11 @@ const addressOf = (homepage: string, page: string) =>
  */
 export const headOf = (context: TransformContext, homepage: string): HeadConfig[] => {
   const { description, page, pageData, siteData, title } = context
-  const address            = addressOf(homepage, page)
-  const section            = sectionOf(page)
-  const card               = addressOf(homepage, fileOf(section))
-  const home               = pageData.frontmatter.isHome === true
-  const alt                = pageData.isNotFound
-    ? siteData.title
-    : `${section ?? siteData.title}, ${description}`
+  const address = addressOf(homepage, page)
+  const section = sectionOf(page)
+  const card = addressOf(homepage, fileOf(section))
+  const home = pageData.frontmatter.isHome === true
+  const alt = pageData.isNotFound ? siteData.title : `${section ?? siteData.title}, ${description}`
   const tags: HeadConfig[] = [
     ['meta', { content: title, property: 'og:title' }],
     ['meta', { content: description, property: 'og:description' }],
@@ -47,7 +45,6 @@ export const headOf = (context: TransformContext, homepage: string): HeadConfig[
     ...tags,
     ['meta', { content: address, property: 'og:url' }],
     ['link', { href: address, rel: 'canonical' }],
-    ['script', { type: 'application/ld+json' },
-     JSON.stringify({ '@context': 'https://schema.org', ...about })]
+    ['script', { type: 'application/ld+json' }, JSON.stringify({ '@context': 'https://schema.org', ...about })]
   ]
 }

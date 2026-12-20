@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, mount } from '@vue/test-utils'
-import { afterEach, expect, it }    from 'vitest'
+import { afterEach, expect, it } from 'vitest'
 
 import { KINDS, kindOrder, type Kind } from '../../../docs/.vitepress/lib/orbit/kinds.ts'
-import { fakeClock, framesOf }         from '../common/frames.ts'
-import { passOf }                      from '../common/passes.ts'
-import { addScanned, freshSky }        from '../common/sky.ts'
+import { fakeClock, framesOf } from '../common/frames.ts'
+import { passOf } from '../common/passes.ts'
+import { addScanned, freshSky } from '../common/sky.ts'
 
 enableAutoUnmount(afterEach)
 
@@ -27,33 +27,40 @@ const PASSES = [
  * reads the passes the list shows and whether each dot draws at full strength.
  */
 const mounted = async () => {
-  const { component: Filters, sky } = await freshSky(() =>
-    import('../../../docs/.vitepress/theme/Filters.tsx'))
+  const { component: Filters, sky } = await freshSky(() => import('../../../docs/.vitepress/theme/Filters.tsx'))
   addScanned(sky, PASSES)
   sky.inFrame.value = Uint8Array.of(1, 0, 1, 1)
-  const wrapper     = mount(Filters)
-  const chipOf      = (text: string) => wrapper.findAll('button').find(button => button.text() === text)!
-  const press       = async (text: string) => {
+  const wrapper = mount(Filters)
+  const chipOf = (text: string) => wrapper.findAll('button').find(button => button.text() === text)!
+  const press = async (text: string) => {
     await chipOf(text).trigger('click')
     return chipOf(text).attributes('aria-pressed')
   }
-  const shown       = () => ({
-    listed : sky.rows.value.list.map(pass => pass.id),
-    strong : PASSES.map((_, index) => sky.traces(index))
+  const shown = () => ({
+    listed: sky.rows.value.list.map(pass => pass.id),
+    strong: PASSES.map((_, index) => sky.traces(index))
   })
   return { press, shown, sky }
 }
 
 it.each([
-  ['lets the passes of a kind traced from the start go from the list and the address', 'crewed', 'false',
-    { listed: [3], strong: [false, true, true, false] }, '#?kinds=science,earth,weather,navigation'],
-  ['traces the passes of a kind left out from the start into the list and the address', 'comms', 'true',
+  [
+    'lets the passes of a kind traced from the start go from the list and the address',
+    'crewed',
+    'false',
+    { listed: [3], strong: [false, true, true, false] },
+    '#?kinds=science,earth,weather,navigation'
+  ],
+  [
+    'traces the passes of a kind left out from the start into the list and the address',
+    'comms',
+    'true',
     { listed: [1, 3, 4], strong: [true, true, true, true] },
-    '#?kinds=crewed,science,earth,weather,navigation,comms']
+    '#?kinds=crewed,science,earth,weather,navigation,comms'
+  ]
 ] as const)('%s', async (_, kind: Kind, pressed, shown, written) => {
   const filters = await mounted()
-  expect([await filters.press(KINDS[kind].label), filters.shown(), location.hash])
-    .toEqual([pressed, shown, written])
+  expect([await filters.press(KINDS[kind].label), filters.shown(), location.hash]).toEqual([pressed, shown, written])
 })
 
 it.each([
@@ -78,16 +85,17 @@ it.each([
 })
 
 it('folds the filters away under their heading and opens them again', async () => {
-  const { component: Filters, sky } = await freshSky(() =>
-    import('../../../docs/.vitepress/theme/Filters.tsx'))
-  const wrapper                     = mount(Filters)
-  const heading                     = wrapper.get('h2 button')
-  const read                        = () => [heading.attributes('aria-expanded'),
-    wrapper.get('[inert], h2 + div').attributes('inert') !== undefined]
+  const { component: Filters, sky } = await freshSky(() => import('../../../docs/.vitepress/theme/Filters.tsx'))
+  const wrapper = mount(Filters)
+  const heading = wrapper.get('h2 button')
+  const read = () => [
+    heading.attributes('aria-expanded'),
+    wrapper.get('[inert], h2 + div').attributes('inert') !== undefined
+  ]
   const opened = read()
   await heading.trigger('click')
   const folded = read()
-  const named  = `Show me ${sky.showing.value.length} of ${kindOrder.length} kinds`
+  const named = `Show me ${sky.showing.value.length} of ${kindOrder.length} kinds`
   expect([heading.text(), opened, folded]).toEqual([named, ['true', false], ['false', true]])
 })
 
@@ -98,12 +106,14 @@ it.each([
   ['moves to the first kind on Home', kindOrder.length - 1, 'Home', 0]
 ] as const)('%s, the kinds one tab stop between them', async (_, from, key, to) => {
   const { component: Filters } = await freshSky(() => import('../../../docs/.vitepress/theme/Filters.tsx'))
-  const wrapper                = mount(Filters, { attachTo: document.body })
-  const chips                  = wrapper.get('[role="group"]').findAll<HTMLButtonElement>('button')
+  const wrapper = mount(Filters, { attachTo: document.body })
+  const chips = wrapper.get('[role="group"]').findAll<HTMLButtonElement>('button')
   fakeClock()
   chips[from].element.focus()
   await chips[from].trigger('keydown', { key })
   await framesOf(1)
-  expect([document.activeElement, chips.filter(chip => chip.attributes('tabindex') === '0').length])
-    .toEqual([chips[to].element, 1])
+  expect([document.activeElement, chips.filter(chip => chip.attributes('tabindex') === '0').length]).toEqual([
+    chips[to].element,
+    1
+  ])
 })

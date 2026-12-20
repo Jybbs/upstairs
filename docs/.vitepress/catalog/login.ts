@@ -4,14 +4,14 @@
  * it as the catalog service's secrets through `wrangler` under `--worker`.
  */
 import { type SpawnSyncOptions, spawnSync } from 'node:child_process'
-import { writeFile }                        from 'node:fs/promises'
-import { homedir }                          from 'node:os'
-import { join }                             from 'node:path'
-import { createInterface }                  from 'node:readline/promises'
-import { Writable }                         from 'node:stream'
-import { parseArgs }                        from 'node:util'
+import { writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline/promises'
+import { Writable } from 'node:stream'
+import { parseArgs } from 'node:util'
 
-import { Netrc }       from './netrc.ts'
+import { Netrc } from './netrc.ts'
 import * as spacetrack from './spacetrack.ts'
 
 /**
@@ -20,12 +20,12 @@ import * as spacetrack from './spacetrack.ts'
  * command setting the secrets.
  */
 interface Io {
-  error      : (line: string) => void
-  home       : string
-  print      : (line: string) => void
-  set        : (secrets: spacetrack.Secrets) => number
-  spaceTrack : Pick<spacetrack.SpaceTrack, 'accepts'>
-  prompt?    : Pick<Prompt, 'ask' | 'conceal'>
+  error: (line: string) => void
+  home: string
+  print: (line: string) => void
+  set: (secrets: spacetrack.Secrets) => number
+  spaceTrack: Pick<spacetrack.SpaceTrack, 'accepts'>
+  prompt?: Pick<Prompt, 'ask' | 'conceal'>
 }
 
 /**
@@ -40,10 +40,13 @@ const OPTIONS = { check: { type: 'boolean' }, worker: { type: 'boolean' } } as c
  * nothing of what is typed to the output.
  */
 export class Prompt {
-  private muted          = false
-  private readonly shown : Writable
+  private muted = false
+  private readonly shown: Writable
 
-  constructor(private readonly input: NodeJS.ReadableStream, private readonly output: NodeJS.WritableStream) {
+  constructor(
+    private readonly input: NodeJS.ReadableStream,
+    private readonly output: NodeJS.WritableStream
+  ) {
     this.shown = new Writable({
       write: (chunk, encoding, done) => {
         if (!this.muted) output.write(chunk, encoding)
@@ -95,9 +98,9 @@ export class Prompt {
  */
 export const wrangler = (secrets: { [name: string]: string }, spawn: Spawn = spawnSync) =>
   spawn('bun', ['x', '--no-install', 'wrangler', 'secret', 'bulk', '--config', 'wrangler.json'], {
-    cwd   : import.meta.dirname,
-    input : JSON.stringify(secrets),
-    stdio : ['pipe', 'inherit', 'inherit']
+    cwd: import.meta.dirname,
+    input: JSON.stringify(secrets),
+    stdio: ['pipe', 'inherit', 'inherit']
   }).status ?? 1
 
 /**
@@ -111,20 +114,23 @@ export const run = async (argv: string[], io: Io) => {
     io.error(line)
     return 1
   }
-  const path  = join(io.home, '.netrc')
+  const path = join(io.home, '.netrc')
   const netrc = await Netrc.read(path)
   const saved = netrc.savedFor(spacetrack.HOST)
   try {
     const flags = parseArgs({ args: argv, options: OPTIONS }).values
     if (!flags.check && !flags.worker) {
       if (!io.prompt)
-        return fail('No terminal is attached, so run mise run catalog:login in a terminal to '
-                  + 'type the Space-Track login.')
+        return fail(
+          'No terminal is attached, so run mise run catalog:login in a terminal to ' + 'type the Space-Track login.'
+        )
       const identity = await io.prompt.ask('Space-Track username: ', saved.identity)
-      const login    = { identity, password: await io.prompt.conceal('Space-Track password: ') }
-      if (!await io.spaceTrack.accepts(login))
-        return fail(`Space-Track rejected the login for ${identity}, so check the username and password `
-                  + `at ${spacetrack.ORIGIN} and run mise run catalog:login again.`)
+      const login = { identity, password: await io.prompt.conceal('Space-Track password: ') }
+      if (!(await io.spaceTrack.accepts(login)))
+        return fail(
+          `Space-Track rejected the login for ${identity}, so check the username and password ` +
+            `at ${spacetrack.ORIGIN} and run mise run catalog:login again.`
+        )
       await writeFile(path, netrc.withLogin(spacetrack.HOST, login), { mode: 0o600 })
       io.print(`Logged in to Space-Track as ${identity} and saved the login in ${path}.`)
       return 0
@@ -133,15 +139,19 @@ export const run = async (argv: string[], io: Io) => {
     if (identity === undefined || password === undefined)
       return fail(`No Space-Track login is saved in ${path}, so save one through mise run catalog:login.`)
     if (flags.check) {
-      if (!await io.spaceTrack.accepts({ identity, password }))
-        return fail(`Space-Track rejected the login saved for ${identity}, so renew the account at `
-                  + `${spacetrack.ORIGIN} or save a new password through mise run catalog:login.`)
+      if (!(await io.spaceTrack.accepts({ identity, password })))
+        return fail(
+          `Space-Track rejected the login saved for ${identity}, so renew the account at ` +
+            `${spacetrack.ORIGIN} or save a new password through mise run catalog:login.`
+        )
       io.print(`Space-Track accepted the login saved for ${identity}.`)
     }
     if (flags.worker) {
       if (io.set({ [spacetrack.SECRETS.identity]: identity, [spacetrack.SECRETS.password]: password }) !== 0)
-        return fail('Wrangler could not set the catalog service’s secrets, so check its Cloudflare login '
-                  + 'through bun x wrangler whoami from docs/ and run the task again.')
+        return fail(
+          'Wrangler could not set the catalog service’s secrets, so check its Cloudflare login ' +
+            'through bun x wrangler whoami from docs/ and run the task again.'
+        )
       io.print(`Set the Space-Track login for ${identity} as the catalog service’s secrets.`)
     }
     return 0
@@ -149,8 +159,10 @@ export const run = async (argv: string[], io: Io) => {
     if (error instanceof spacetrack.Unavailable)
       return fail(`${error.message}, so check ${spacetrack.ORIGIN} and run the task again once it answers.`)
     if ((error as NodeJS.ErrnoException).code?.startsWith('ERR_PARSE_ARGS'))
-      return fail(`The task takes no ${argv.join(' ')}, so run mise run catalog:login with --check, `
-                + '--worker, both, or neither.')
+      return fail(
+        `The task takes no ${argv.join(' ')}, so run mise run catalog:login with --check, ` +
+          '--worker, both, or neither.'
+      )
     throw error
   }
 }
@@ -159,12 +171,12 @@ if (import.meta.main) {
   const prompt = process.stdin.isTTY ? new Prompt(process.stdin, process.stdout) : undefined
   try {
     process.exitCode = await run(process.argv.slice(2), {
-      error      : line => console.error(line),
-      home       : homedir(),
-      print      : line => console.log(line),
-      set        : wrangler,
-      spaceTrack : new spacetrack.SpaceTrack(),
-      ...prompt ? { prompt } : {}
+      error: line => console.error(line),
+      home: homedir(),
+      print: line => console.log(line),
+      set: wrangler,
+      spaceTrack: new spacetrack.SpaceTrack(),
+      ...(prompt ? { prompt } : {})
     })
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ABORT_ERR') throw error

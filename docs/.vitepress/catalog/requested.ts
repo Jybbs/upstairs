@@ -15,7 +15,7 @@ export const RUN_PATH = '/catalog/run'
 /**
  * The name the catalog service reads the token of the run path under.
  */
-export const SECRET   = 'RUN_TOKEN'
+export const SECRET = 'RUN_TOKEN'
 
 /**
  * Returns whether `request` carries `token` as its bearer token, comparing the
@@ -25,8 +25,10 @@ export const SECRET   = 'RUN_TOKEN'
  */
 const authorized = async (request: Request, token?: string) => {
   if (!token) return false
-  const [sent, held] = await Promise.all([digestOf(request.headers.get('authorization') ?? ''),
-    digestOf(`Bearer ${token}`)])
+  const [sent, held] = await Promise.all([
+    digestOf(request.headers.get('authorization') ?? ''),
+    digestOf(`Bearer ${token}`)
+  ])
   return crypto.subtle.timingSafeEqual(sent, held)
 }
 
@@ -37,7 +39,6 @@ const digestOf = (text: string) => crypto.subtle.digest('SHA-256', new TextEncod
  * outcome of `run` as JSON, returning `undefined` for every other request.
  */
 export const requested = async (env: Requested, request: Request, run: () => Promise<unknown>) =>
-     new URL(request.url).pathname === RUN_PATH && request.method === 'POST'
-  && await authorized(request, env[SECRET])
+  new URL(request.url).pathname === RUN_PATH && request.method === 'POST' && (await authorized(request, env[SECRET]))
     ? Response.json(await run())
     : undefined

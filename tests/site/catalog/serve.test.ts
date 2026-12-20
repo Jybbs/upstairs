@@ -1,22 +1,27 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { HEADERS, serve } from '../../../docs/.vitepress/catalog/serve.ts'
-import { FILE }           from '../../../docs/.vitepress/lib/orbit/catalog.ts'
+import { FILE } from '../../../docs/.vitepress/lib/orbit/catalog.ts'
 
 const file = new Uint8Array([1, 2, 3])
 
-const MISROUTED = [['POST', `/${FILE}`], ['GET', '/'], ['POST', '/catalog/resume']] as const
+const MISROUTED = [
+  ['POST', `/${FILE}`],
+  ['GET', '/'],
+  ['POST', '/catalog/resume']
+] as const
 
 const serving = (stored: Uint8Array | null, cached?: Response) => {
-  const put    = vi.fn(async () => {})
-  const later  = vi.fn()
-  const get    = vi.fn(async () => stored?.buffer ?? null)
-  const answer = (path: string, init?: RequestInit) => serve(
-    { match: async () => cached, put },
-    { CATALOG: { get } as unknown as Pick<KVNamespace, 'get'> },
-    new Request(`https://upstairs.fyi${path}`, init),
-    later
-  )
+  const put = vi.fn(async () => {})
+  const later = vi.fn()
+  const get = vi.fn(async () => stored?.buffer ?? null)
+  const answer = (path: string, init?: RequestInit) =>
+    serve(
+      { match: async () => cached, put },
+      { CATALOG: { get } as unknown as Pick<KVNamespace, 'get'> },
+      new Request(`https://upstairs.fyi${path}`, init),
+      later
+    )
   return { answer, get, later, put }
 }
 

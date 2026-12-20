@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
-import { resolve }      from 'node:path'
+import { resolve } from 'node:path'
 
-import type { Map }                                        from 'maplibre-gl'
+import type { Map } from 'maplibre-gl'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import * as credit               from '../../../../docs/.vitepress/lib/map/credit.ts'
+import * as credit from '../../../../docs/.vitepress/lib/map/credit.ts'
 import { SOURCES, sealAnchorOf } from '../../../../docs/.vitepress/lib/site/seals.ts'
-import { TILES }                 from '../../common/credits.ts'
+import { TILES } from '../../common/credits.ts'
 
 const DATA = readFileSync(resolve(import.meta.dirname, '../../../../docs/data/index.md'), 'utf8')
 
@@ -17,11 +17,11 @@ const DATA = readFileSync(resolve(import.meta.dirname, '../../../../docs/data/in
  */
 const mapOf = (carrying = ['base']) => {
   const fired = new globalThis.Map<string, () => void>()
-  const base  = { attribution: '' }
-  const map   = {
-    getSource : (id: string) => carrying.includes(id) ? base : undefined,
-    getStyle  : () => ({ sources: Object.fromEntries([...carrying, 'dem'].map(id => [id, {}])) }),
-    on        : (type: string, listener: () => void) => fired.set(type, listener)
+  const base = { attribution: '' }
+  const map = {
+    getSource: (id: string) => (carrying.includes(id) ? base : undefined),
+    getStyle: () => ({ sources: Object.fromEntries([...carrying, 'dem'].map(id => [id, {}])) }),
+    on: (type: string, listener: () => void) => fired.set(type, listener)
   }
   const arrive = () => {
     base.attribution = TILES
@@ -32,18 +32,17 @@ const mapOf = (carrying = ['base']) => {
 
 it.each(credit.CREDITS)('links %s to a section or a seal the Data page carries', line => {
   const anchor = line.match(/#([\w-]+)"/)![1]!
-  expect(new RegExp(`^## ${anchor}$`, 'im').test(DATA) || SOURCES.map(sealAnchorOf).includes(anchor))
-    .toBe(true)
+  expect(new RegExp(`^## ${anchor}$`, 'im').test(DATA) || SOURCES.map(sealAnchorOf).includes(anchor)).toBe(true)
 })
 
 describe('the groups of the credit', () => {
   it('sorts each link into the tracks of its group in the order the group sets', () =>
-    expect(credit.groupsOf([...credit.CREDITS, TILES]).map(group =>
-      [group.heading, group.tracks.map(track => track.name)]))
-      .toEqual([
-        ['Sources', ['Space-Track', 'Terrain Tiles', 'OpenStreetMap']],
-        ['Tiles', ['OpenFreeMap', 'OpenMapTiles']]
-      ]))
+    expect(
+      credit.groupsOf([...credit.CREDITS, TILES]).map(group => [group.heading, group.tracks.map(track => track.name)])
+    ).toEqual([
+      ['Sources', ['Space-Track', 'Terrain Tiles', 'OpenStreetMap']],
+      ['Tiles', ['OpenFreeMap', 'OpenMapTiles']]
+    ]))
 
   it('leaves out a group with no link shown', () =>
     expect(credit.groupsOf(credit.CREDITS).map(group => group.heading)).toEqual(['Sources']))
@@ -118,18 +117,20 @@ describe('the width every track takes', () => {
   beforeEach(() => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       const html = this as HTMLElement
-      const per  = html.style.width === 'min-content' ? 4 : 10
+      const per = html.style.width === 'min-content' ? 4 : 10
       return { width: html.textContent!.length * per } as DOMRect
     })
-    vi.spyOn(globalThis, 'getComputedStyle').mockImplementation(() =>
-      ({ getPropertyValue: (name: keyof typeof WIDE) => WIDE[name] }) as unknown as CSSStyleDeclaration)
+    vi.spyOn(globalThis, 'getComputedStyle').mockImplementation(
+      () => ({ getPropertyValue: (name: keyof typeof WIDE) => WIDE[name] }) as unknown as CSSStyleDeclaration
+    )
   })
   afterEach(() => vi.restoreAllMocks())
 
   const panelOf = (...lines: [string, string, string][]) => {
-    const panel     = document.createElement('div')
-    panel.innerHTML = lines.map(spans =>
-      `<a class="credit-track">${spans.map(text => `<span>${text}</span>`).join('')}</a>`).join('')
+    const panel = document.createElement('div')
+    panel.innerHTML = lines
+      .map(spans => `<a class="credit-track">${spans.map(text => `<span>${text}</span>`).join('')}</a>`)
+      .join('')
     return panel
   }
 
@@ -138,6 +139,6 @@ describe('the width every track takes', () => {
     ['tablet', 64 + 12 + 56 + 12],
     ['phone', 70 + 12]
   ] as const)('measures the widest track %s at %d pixels', (mode, width) =>
-    expect(credit.pitchOf(panelOf(['ONE', 'A credit line.', 'LICENSE'], ['TWO', 'Short', '']), mode))
-      .toBe(width))
+    expect(credit.pitchOf(panelOf(['ONE', 'A credit line.', 'LICENSE'], ['TWO', 'Short', '']), mode)).toBe(width)
+  )
 })

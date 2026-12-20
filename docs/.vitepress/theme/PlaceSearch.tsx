@@ -1,11 +1,11 @@
-import { watchDebounced }                               from '@vueuse/core'
-import * as combobox                                    from '@zag-js/combobox'
-import { normalizeProps, useMachine }                   from '@zag-js/vue'
+import { watchDebounced } from '@vueuse/core'
+import * as combobox from '@zag-js/combobox'
+import { normalizeProps, useMachine } from '@zag-js/vue'
 import { computed, defineComponent, ref, useId, watch } from 'vue'
 
-import * as search   from '../lib/state/search.ts'
-import { sky }       from '../lib/state/sky.ts'
-import Icon          from './Icon.tsx'
+import * as search from '../lib/state/search.ts'
+import { sky } from '../lib/state/sky.ts'
+import Icon from './Icon.tsx'
 import SatelliteName from './SatelliteName.tsx'
 
 /**
@@ -16,7 +16,7 @@ type Result = { craft: search.Match } | { place: search.Place }
 /**
  * The fewest letters a search reads.
  */
-const LEAST  = 3
+const LEAST = 3
 /**
  * Holds the list to the space on the side it opens to, and to no less than
  * three rows of 44 pixels with its padding and border, so a list outgrowing
@@ -30,8 +30,8 @@ const LISTED = 'max-h-[max(var(--available-height),9rem)]'
  */
 const LOCATE = 10_000
 const SEARCH = 'https://photon.komoot.io/api/'
-const SHOWN  = 5
-const WAIT   = 350
+const SHOWN = 5
+const WAIT = 350
 
 /**
  * Reads the places Photon finds for `query`, rejecting where Photon cannot be
@@ -41,7 +41,7 @@ const WAIT   = 350
 const placesFor = async (query: string): Promise<search.Place[]> => {
   const response = await fetch(`${SEARCH}?limit=${SHOWN}&lang=en&q=${encodeURIComponent(query)}`)
   if (!response.ok) throw new Error()
-  const { features } = await response.json() as { features: search.Feature[] }
+  const { features } = (await response.json()) as { features: search.Feature[] }
   return features.map(search.placeOf)
 }
 
@@ -58,14 +58,14 @@ const valueOf = (result: Result) =>
  */
 export default defineComponent(
   () => {
-    const found   = ref<search.Place[]>([])
-    const notice  = ref('')
+    const found = ref<search.Place[]>([])
+    const notice = ref('')
     const trouble = ref<string | null>(null)
-    const words   = ref('')
-    const typed   = computed(() => words.value.trim())
-    let asks      = 0
-    let latest    = 0
-    let shared    = 0
+    const words = ref('')
+    const typed = computed(() => words.value.trim())
+    let asks = 0
+    let latest = 0
+    let shared = 0
 
     /**
      * Seconds into the window of the present's whole minute.
@@ -104,42 +104,46 @@ export default defineComponent(
      * out the failure of a request older than one that found the spot.
      */
     const nearMe = () => {
-      const asked  = ++asks
+      const asked = ++asks
       notice.value = ''
       navigator.geolocation.getCurrentPosition(
         ({ coords }) => {
-          shared       = asked
+          shared = asked
           notice.value = ''
           sky.locate({ latitude: coords.latitude, longitude: coords.longitude })
         },
         ({ code, TIMEOUT }) => {
           if (shared > asked) return
-          notice.value = code === TIMEOUT
-            ? `The browser found no location within ${LOCATE / 1000} seconds.`
-            : 'The browser did not share a location.'
+          notice.value =
+            code === TIMEOUT
+              ? `The browser found no location within ${LOCATE / 1000} seconds.`
+              : 'The browser did not share a location.'
         },
         { timeout: LOCATE }
       )
     }
 
     const look = async (query: string) => {
-      const asked  = ++latest
+      const asked = ++latest
       const places = await placesFor(query).catch(() => null)
       if (asked !== latest) return
-      found.value   = places ?? []
-      trouble.value = places?.length ? null
-        : places ? 'No place by that name.' : 'The place search is not answering.'
+      found.value = places ?? []
+      trouble.value = places?.length ? null : places ? 'No place by that name.' : 'The place search is not answering.'
     }
 
     watch(typed, value => {
       if (value.length >= LEAST) return
       latest++
-      found.value   = []
+      found.value = []
       trouble.value = null
     })
-    watchDebounced(typed, value => {
-      if (value.length >= LEAST) look(value)
-    }, { debounce: WAIT })
+    watchDebounced(
+      typed,
+      value => {
+        if (value.length >= LEAST) look(value)
+      },
+      { debounce: WAIT }
+    )
 
     const results = computed<Result[]>(() => [
       ...crafts.value.map(craft => ({ craft })),
@@ -163,35 +167,40 @@ export default defineComponent(
       }
       words.value = ''
     }
-    const collection = computed(() => combobox.collection<Result>({
-      isItemDisabled : result => 'craft' in result && !result.craft.pass,
-      itemToValue    : valueOf,
-      items          : results.value
-    }))
-    const shown   = computed(() => results.value.length > 0 || trouble.value !== null)
-    const id      = useId()
-    const service = useMachine(combobox.machine, computed(() => ({
-      allowCustomValue  : true,
-      collection        : collection.value,
-      id                : id,
-      inputValue        : words.value,
-      open              : shown.value,
-      positioning       : { gutter: 4 },
-      selectionBehavior : 'clear' as const,
-      value             : [],
+    const collection = computed(() =>
+      combobox.collection<Result>({
+        isItemDisabled: result => 'craft' in result && !result.craft.pass,
+        itemToValue: valueOf,
+        items: results.value
+      })
+    )
+    const shown = computed(() => results.value.length > 0 || trouble.value !== null)
+    const id = useId()
+    const service = useMachine(
+      combobox.machine,
+      computed(() => ({
+        allowCustomValue: true,
+        collection: collection.value,
+        id: id,
+        inputValue: words.value,
+        open: shown.value,
+        positioning: { gutter: 4 },
+        selectionBehavior: 'clear' as const,
+        value: [],
 
-      onInputValueChange: ({ inputValue }: combobox.InputValueChangeDetails) => {
-        words.value = inputValue
-      },
+        onInputValueChange: ({ inputValue }: combobox.InputValueChangeDetails) => {
+          words.value = inputValue
+        },
 
-      onOpenChange: ({ open, reason }: combobox.OpenChangeDetails) => {
-        if (!open && reason === 'escape-key') words.value = ''
-      },
+        onOpenChange: ({ open, reason }: combobox.OpenChangeDetails) => {
+          if (!open && reason === 'escape-key') words.value = ''
+        },
 
-      onValueChange: ({ items }: combobox.ValueChangeDetails<Result>) => {
-        if (items[0]) pick(items[0])
-      }
-    })))
+        onValueChange: ({ items }: combobox.ValueChangeDetails<Result>) => {
+          if (items[0]) pick(items[0])
+        }
+      }))
+    )
     const box = computed(() => combobox.connect(service, normalizeProps))
 
     return () => [
@@ -204,9 +213,13 @@ export default defineComponent(
           const first = collection.value.find(collection.value.firstValue)
           if (first) pick(first)
         }}
-        onKeydown={(event: KeyboardEvent) => { if (event.key === 'Escape') words.value = '' }}
+        onKeydown={(event: KeyboardEvent) => {
+          if (event.key === 'Escape') words.value = ''
+        }}
       >
-        <label {...box.value.getLabelProps()} class="sr-only">Search for a place or a satellite</label>
+        <label {...box.value.getLabelProps()} class="sr-only">
+          Search for a place or a satellite
+        </label>
         <input
           {...box.value.getInputProps()}
           type="search"
@@ -226,10 +239,7 @@ export default defineComponent(
           <div {...box.value.getPositionerProps()} class="z-20">
             <ul
               {...box.value.getContentProps()}
-              class={[
-                LISTED,
-                'overflow-y-auto rounded-sm border border-rule bg-lift py-1 text-sm shadow-md'
-              ]}
+              class={[LISTED, 'overflow-y-auto rounded-sm border border-rule bg-lift py-1 text-sm shadow-md']}
             >
               {crafts.value.map(craft => (
                 <li key={craft.satellite.id} role="presentation">
@@ -246,7 +256,9 @@ export default defineComponent(
                 </li>
               ))}
               {trouble.value && !results.value.length && (
-                <li role="presentation" class="px-2.5 py-1.5 text-soft">{trouble.value}</li>
+                <li role="presentation" class="px-2.5 py-1.5 text-soft">
+                  {trouble.value}
+                </li>
               )}
               {found.value.map(place => (
                 <li key={place.key} role="presentation">
@@ -266,7 +278,9 @@ export default defineComponent(
           </div>
         )}
       </form>,
-      <p class="text-[15px] leading-snug text-soft empty:sr-only" role="status">{notice.value}</p>
+      <p class="text-[15px] leading-snug text-soft empty:sr-only" role="status">
+        {notice.value}
+      </p>
     ]
   },
   { name: 'PlaceSearch' }

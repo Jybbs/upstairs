@@ -1,23 +1,23 @@
 import { computed, defineComponent } from 'vue'
 
-import { bearingOf, pointOf }    from '../lib/orbit/compass.ts'
+import { bearingOf, pointOf } from '../lib/orbit/compass.ts'
 import { TRACK_STEP, type Pass } from '../lib/orbit/scan.ts'
-import { clamp }                 from '../lib/site/motion.ts'
-import { kindColor }             from '../lib/site/palette.ts'
-import { sky }                   from '../lib/state/sky.ts'
+import { clamp } from '../lib/site/motion.ts'
+import { kindColor } from '../lib/site/palette.ts'
+import { sky } from '../lib/state/sky.ts'
 
 /**
  * The sky's size and the radius of its rim in pixels, the length of the rise
  * tick in from the rim and out past it, and the length of the arrowhead.
  */
-const SKY    = { head: 8, in: 9, out: 3, rim: 39, size: 108 } as const
+const SKY = { head: 8, in: 9, out: 3, rim: 39, size: 108 } as const
 const CENTER = SKY.size / 2
 
 /**
  * Finds the point `offset` pixels out from the rim at `azimuth` degrees.
  */
 const rimAt = (azimuth: number, offset: number): [number, number] => {
-  const turn = azimuth * Math.PI / 180
+  const turn = (azimuth * Math.PI) / 180
   return [CENTER + (SKY.rim + offset) * Math.sin(turn), CENTER - (SKY.rim + offset) * Math.cos(turn)]
 }
 
@@ -26,8 +26,8 @@ const rimAt = (azimuth: number, offset: number): [number, number] => {
  * `elevation` degrees up, with the rim the horizon and the center straight
  * overhead.
  */
-const plotOf = ({ bearing, elevation }: { bearing: number, elevation: number }) =>
-  rimAt(bearing, -clamp(elevation, 0, 90) / 90 * SKY.rim)
+const plotOf = ({ bearing, elevation }: { bearing: number; elevation: number }) =>
+  rimAt(bearing, (-clamp(elevation, 0, 90) / 90) * SKY.rim)
 
 const LETTERS = (['N', 'E', 'S', 'W'] as const).map((letter, turn) => {
   const [x, y] = rimAt(turn * 90, 9)
@@ -40,7 +40,7 @@ const LETTERS = (['N', 'E', 'S', 'W'] as const).map((letter, turn) => {
  * bearing beside it.
  */
 export default defineComponent(
-  (props: { ends: readonly [number, number], index: number, pass: Pass }) => {
+  (props: { ends: readonly [number, number]; index: number; pass: Pass }) => {
     const color = computed(() => kindColor(props.pass.kind))
     /**
      * The moment the needle points at, meaning the time read while the pass is
@@ -51,11 +51,11 @@ export default defineComponent(
      * The bearing the needle shows in degrees, beside how high the satellite
      * stands there.
      */
-    const look   = computed(() => lookAt(aimed.value))
+    const look = computed(() => lookAt(aimed.value))
     const needle = computed(() => plotOf(look.value))
-    const point  = computed(() => pointOf(look.value.bearing))
-    const rises  = computed(() => sky.at.value < props.pass.riseAt)
-    const up     = computed(() => !rises.value && sky.at.value <= props.pass.setAt)
+    const point = computed(() => pointOf(look.value.bearing))
+    const rises = computed(() => sky.at.value < props.pass.riseAt)
+    const up = computed(() => !rises.value && sky.at.value <= props.pass.setAt)
     /**
      * What the bearing's second line reads: how high the satellite stands while
      * up, or that it rises or has set.
@@ -84,12 +84,14 @@ export default defineComponent(
     const set = computed(() => {
       if (props.pass.later) return null
       const [fromX, fromY] = planAt(props.pass.setAt - 20)
-      const [x, y]         = rimAt(props.pass.setAz, 0)
-      const length         = Math.hypot(x - fromX, y - fromY) || 1
-      const [u, v]         = [(x - fromX) / length, (y - fromY) / length]
-      const [back, side]   = [SKY.head, SKY.head * 0.62]
-      return `M${x + u * 1.5} ${y + v * 1.5}L${x - u * back - v * side} ${y - v * back + u * side}`
-           + `L${x - u * back + v * side} ${y - v * back - u * side}Z`
+      const [x, y] = rimAt(props.pass.setAz, 0)
+      const length = Math.hypot(x - fromX, y - fromY) || 1
+      const [u, v] = [(x - fromX) / length, (y - fromY) / length]
+      const [back, side] = [SKY.head, SKY.head * 0.62]
+      return (
+        `M${x + u * 1.5} ${y + v * 1.5}L${x - u * back - v * side} ${y - v * back + u * side}` +
+        `L${x - u * back + v * side} ${y - v * back - u * side}Z`
+      )
     })
 
     /**
@@ -100,8 +102,8 @@ export default defineComponent(
       const { tracks } = sky
       tracks.at(props.index, seconds)
       return {
-        bearing   : bearingOf(sky.spot.value, tracks.latitude, tracks.longitude),
-        elevation : tracks.elevation
+        bearing: bearingOf(sky.spot.value, tracks.latitude, tracks.longitude),
+        elevation: tracks.elevation
       }
     }
 
@@ -144,7 +146,9 @@ export default defineComponent(
               dy="0.35em"
               text-anchor="middle"
               class={['caps', letter === 'N' ? 'fill-ink' : 'fill-soft']}
-            >{letter}</text>
+            >
+              {letter}
+            </text>
           ))}
           <line
             x1={CENTER}
@@ -161,17 +165,16 @@ export default defineComponent(
             {rise.value && <path d={rise.value} />}
           </g>
           {set.value && <path d={set.value} fill={color.value} />}
-          {up.value
-            ? (
-              <circle
-                cx={needle.value[0]}
-                cy={needle.value[1]}
-                r="4"
-                fill={color.value}
-                class="stroke-panel stroke-[1.75]"
-              />
-            )
-            : rises.value && (
+          {up.value ? (
+            <circle
+              cx={needle.value[0]}
+              cy={needle.value[1]}
+              r="4"
+              fill={color.value}
+              class="stroke-panel stroke-[1.75]"
+            />
+          ) : (
+            rises.value && (
               <circle
                 cx={needle.value[0]}
                 cy={needle.value[1]}
@@ -180,13 +183,12 @@ export default defineComponent(
                 stroke={color.value}
                 stroke-width="1.5"
               />
-            )}
+            )
+          )}
         </svg>
         <p class="grid gap-1">
           <span class="font-mono text-[30px] leading-none font-medium tracking-wide">{point.value}</span>
-          <span class="caps text-soft">
-            {String(Math.round(look.value.bearing) % 360).padStart(3, '0')}°
-          </span>
+          <span class="caps text-soft">{String(Math.round(look.value.bearing) % 360).padStart(3, '0')}°</span>
           <span class="caps text-soft">{standing.value}</span>
         </p>
       </div>

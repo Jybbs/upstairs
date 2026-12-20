@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { expect, it, vi }         from 'vitest'
-import { type Ref, ref }          from 'vue'
+import { expect, it, vi } from 'vitest'
+import { type Ref, ref } from 'vue'
 
-import { passOf }               from '../common/passes.ts'
+import { passOf } from '../common/passes.ts'
 import { addScanned, freshSky } from '../common/sky.ts'
-import { stubMatchMedia }       from '../common/stubs.ts'
+import { stubMatchMedia } from '../common/stubs.ts'
 
 /**
  * The heights the sheet measures, in the order it measures them: its peek, the
@@ -16,20 +16,24 @@ import { stubMatchMedia }       from '../common/stubs.ts'
 const HEIGHTS = vi.hoisted(() => ({ measured: [] as Ref<number>[], of: [100, 60, 420, 600, 104] }))
 
 vi.mock('../../../docs/.vitepress/lib/site/provenance.data.ts', () => import('../common/provenance.ts'))
-vi.mock('../../../docs/.vitepress/theme/Credit.tsx', async () =>
-  (await import('../common/stubs.ts')).stubOf('Credit'))
+vi.mock('../../../docs/.vitepress/theme/Credit.tsx', async () => (await import('../common/stubs.ts')).stubOf('Credit'))
 vi.mock('../../../docs/.vitepress/theme/Filters.tsx', async () =>
-  (await import('../common/stubs.ts')).stubOf('Filters'))
+  (await import('../common/stubs.ts')).stubOf('Filters')
+)
 vi.mock('../../../docs/.vitepress/theme/PassList.tsx', async () =>
-  (await import('../common/stubs.ts')).stubOf('PassList'))
+  (await import('../common/stubs.ts')).stubOf('PassList')
+)
 vi.mock('../../../docs/.vitepress/theme/PassReadout.tsx', async () =>
-  (await import('../common/stubs.ts')).stubOf('PassReadout'))
+  (await import('../common/stubs.ts')).stubOf('PassReadout')
+)
 vi.mock('../../../docs/.vitepress/theme/Readout.tsx', async () =>
-  (await import('../common/stubs.ts')).stubOf('Readout'))
+  (await import('../common/stubs.ts')).stubOf('Readout')
+)
 vi.mock('../../../docs/.vitepress/theme/TimeStrip.tsx', async () =>
-  (await import('../common/stubs.ts')).stubOf('TimeStrip'))
+  (await import('../common/stubs.ts')).stubOf('TimeStrip')
+)
 vi.mock('@vueuse/core', async original => ({
-  ...await original<typeof import('@vueuse/core')>(),
+  ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: () => {
     const height = ref(HEIGHTS.of[HEIGHTS.measured.length % HEIGHTS.of.length]!)
     HEIGHTS.measured.push(height)
@@ -62,10 +66,15 @@ const dragged = async (wrapper: VueWrapper, path: number[][]) => {
  */
 const mounted = async (pinned: boolean, pass = passOf(1)) => {
   stubMatchMedia(() => false)
-  HEIGHTS.measured                = []
+  HEIGHTS.measured = []
   const { component: Sheet, sky } = await freshSky(() => import('../../../docs/.vitepress/theme/Sheet.tsx'))
-  const stubs                     = {
-    Credit: true, Filters: true, PassList: true, PassReadout: true, Readout: true, TimeStrip: true
+  const stubs = {
+    Credit: true,
+    Filters: true,
+    PassList: true,
+    PassReadout: true,
+    Readout: true,
+    TimeStrip: true
   }
   addScanned(sky, [pass])
   const wrapper = mount(Sheet, { global: { stubs } })
@@ -75,14 +84,20 @@ const mounted = async (pinned: boolean, pass = passOf(1)) => {
 }
 
 it.each([
-  ['rises from peek to full and back down to peek with no pass pinned', false,
-    ['Raise the sheet', 'Lower the sheet', 'Raise the sheet']],
-  ['rests at half once a pass is pinned, and rises to full and back down to half', true,
-    ['Raise the sheet to the hour’s list', 'Lower the sheet', 'Raise the sheet to the hour’s list']]
+  [
+    'rises from peek to full and back down to peek with no pass pinned',
+    false,
+    ['Raise the sheet', 'Lower the sheet', 'Raise the sheet']
+  ],
+  [
+    'rests at half once a pass is pinned, and rises to full and back down to half',
+    true,
+    ['Raise the sheet to the hour’s list', 'Lower the sheet', 'Raise the sheet to the hour’s list']
+  ]
 ] as const)('%s', async (_, pinned, labels) => {
   const { wrapper } = await mounted(pinned)
-  const handle      = wrapper.get('button')
-  const read        = [handle.attributes('aria-label')]
+  const handle = wrapper.get('button')
+  const read = [handle.attributes('aria-label')]
   for (const _press of [1, 2]) {
     await handle.trigger('click')
     read.push(handle.attributes('aria-label'))
@@ -99,17 +114,20 @@ it('falls back to peek once the pinned pass is let go', async () => {
 
 it('closes the hour’s list on the shield beside the active count and the orbits time', async () => {
   const { wrapper } = await mounted(false)
-  const scroller    = wrapper.get('.overflow-y-auto')
-  const footer      = scroller.get(':scope > footer')
-  expect([...scroller.element.children].map(child => child.localName))
-    .toEqual(['filters-stub', 'pass-list-stub', 'footer'])
+  const scroller = wrapper.get('.overflow-y-auto')
+  const footer = scroller.get(':scope > footer')
+  expect([...scroller.element.children].map(child => child.localName)).toEqual([
+    'filters-stub',
+    'pass-list-stub',
+    'footer'
+  ])
   expect(footer.find('svg.shield').exists()).toBe(true)
   expect(footer.findAll('dt').map(dt => dt.text())).toEqual(['Active', 'Orbits fetched'])
 })
 
 it('uncovers the map once it unmounts', async () => {
   const { sky, wrapper } = await mounted(false)
-  sky.covered.value      = 120
+  sky.covered.value = 120
   wrapper.unmount()
   expect(sky.covered.value).toBe(0)
 })
@@ -119,23 +137,26 @@ it.each([
   ['covers the handle, the readout, and the pass block once a pass is pinned', true, 600, 480],
   ['stands half no higher than full where the pass block runs past the sheet', true, 450, 450]
 ] as const)('%s', async (_, pinned, sheet, covered) => {
-  const { sky, wrapper }     = await mounted(pinned)
+  const { sky, wrapper } = await mounted(pinned)
   HEIGHTS.measured[3]!.value = sheet
   await wrapper.vm.$nextTick()
   expect(sky.covered.value).toBe(covered)
 })
 
 it('holds a drag down from half at the peek the strip sets, while the strip is set aside', async () => {
-  const { wrapper }          = await mounted(true)
+  const { wrapper } = await mounted(true)
   HEIGHTS.measured[0]!.value = 60
   await wrapper.vm.$nextTick()
-  const sheet = await dragged(wrapper, [[100, 420, 0], [100, 900, 1000]])
+  const sheet = await dragged(wrapper, [
+    [100, 420, 0],
+    [100, 900, 1000]
+  ])
   expect(sheet.attributes('style')).toContain('translateY(500px)')
 })
 
 it('takes up a peek measured at full once the sheet falls back to its peek', async () => {
-  const { sky, wrapper }     = await mounted(false)
-  const handle               = wrapper.get('button')
+  const { sky, wrapper } = await mounted(false)
+  const handle = wrapper.get('button')
   await handle.trigger('click')
   HEIGHTS.measured[0]!.value = 60
   await wrapper.vm.$nextTick()
@@ -145,8 +166,8 @@ it('takes up a peek measured at full once the sheet falls back to its peek', asy
 
 it('shows the pinned pass’s kind, name, 104 px climb, times, Previous, and Next at half', async () => {
   const { wrapper } = await mounted(true)
-  const climb       = wrapper.get('svg[role="img"]').element
-  const block       = climb.parentElement!
+  const climb = wrapper.get('svg[role="img"]').element
+  const block = climb.parentElement!
   expect([
     [...block.children].map(child => child.localName),
     block.querySelector('.caps')!.textContent!.trim(),
@@ -169,26 +190,35 @@ it.each([
 
 it('lets the pinned pass go once a drag drops the sheet to its peek', async () => {
   const { sky, wrapper } = await mounted(true)
-  await dragged(wrapper, [[100, 420, 0], [100, 600, 1000]])
+  await dragged(wrapper, [
+    [100, 420, 0],
+    [100, 600, 1000]
+  ])
   expect(sky.pinned.value).toBeNull()
 })
 
 it('throws the sheet up to full on a quick short drag', async () => {
   const { wrapper } = await mounted(false)
-  await dragged(wrapper, [[100, 390, 0], [100, 360, 10]])
+  await dragged(wrapper, [
+    [100, 390, 0],
+    [100, 360, 10]
+  ])
   expect(wrapper.get('button').attributes('aria-label')).toBe('Lower the sheet')
 })
 
 it('leaves the sheet where it stands once a drag turns across the page', async () => {
   const { wrapper } = await mounted(false)
-  const sheet       = await dragged(wrapper, [[130, 402, 0], [130, 200, 10]])
+  const sheet = await dragged(wrapper, [
+    [130, 402, 0],
+    [130, 200, 10]
+  ])
   expect(sheet.attributes('style')).toContain('translateY(500px)')
 })
 
 it('draws the pinned pass’s climb over its rise, peak, and set, its full readout in the list', async () => {
   const { sky, wrapper } = await mounted(true)
-  const climb            = wrapper.get('svg[role="img"]')
-  const times            = [...climb.element.nextElementSibling!.children].map(time => time.textContent!)
+  const climb = wrapper.get('svg[role="img"]')
+  const times = [...climb.element.nextElementSibling!.children].map(time => time.textContent!)
   expect([
     climb.get('path').attributes('d')!.startsWith('M'),
     climb.get('path[stroke-dasharray]').attributes('d')!.startsWith('M'),
@@ -199,8 +229,8 @@ it('draws the pinned pass’s climb over its rise, peak, and set, its full reado
 })
 
 it('colors the pinned ridge by kind, with a 2 px crest dotted where unseen and an inked peak', async () => {
-  const { wrapper }   = await mounted(true, passOf(1, { kind: 'weather' }))
-  const climb         = wrapper.get('svg[role="img"]')
+  const { wrapper } = await mounted(true, passOf(1, { kind: 'weather' }))
+  const climb = wrapper.get('svg[role="img"]')
   const [crest, peak] = [climb.get('g'), climb.get('circle')]
   expect([
     climb.get('path').attributes('fill'),
@@ -211,8 +241,13 @@ it('colors the pinned ridge by kind, with a 2 px crest dotted where unseen and a
     peak.attributes('r'),
     peak.attributes('class')
   ]).toEqual([
-    'color-mix(in oklab, var(--kind-weather) 18%, var(--panel))', 'none', 'var(--kind-weather)', '2',
-    '1 3.5', '3.5', 'fill-ink stroke-panel'
+    'color-mix(in oklab, var(--kind-weather) 18%, var(--panel))',
+    'none',
+    'var(--kind-weather)',
+    '2',
+    '1 3.5',
+    '3.5',
+    'fill-ink stroke-panel'
   ])
 })
 
@@ -222,7 +257,7 @@ it.each([
   ['leaves the sheet at half over a pinned pass', true, 0, 'Raise the sheet to the hour’s list']
 ] as const)('%s as the credit opens from its ring', async (_, pinned, presses, label) => {
   const { wrapper } = await mounted(pinned)
-  const handle      = wrapper.get('button')
+  const handle = wrapper.get('button')
   for (const _press of Array.from({ length: presses })) await handle.trigger('click')
   wrapper.findComponent({ name: 'Credit' }).vm.$emit('open')
   await wrapper.vm.$nextTick()

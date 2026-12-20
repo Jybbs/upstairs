@@ -6,7 +6,7 @@
  * setting the session's cookie on an accepted one.
  */
 import { AGES, FIELDS, type Record } from '../lib/orbit/catalog.ts'
-import type { Login }                from './netrc.ts'
+import type { Login } from './netrc.ts'
 
 /**
  * The login under the names the catalog service reads it as its secrets.
@@ -22,11 +22,11 @@ export const SECRETS = { identity: 'SPACE_TRACK_IDENTITY', password: 'SPACE_TRAC
  * The fewest records an answer to the query holds before it counts as a
  * catalog.
  */
-const AT_LEAST      = 5000
+const AT_LEAST = 5000
 /**
  * The longest wait for an answer from Space-Track, in milliseconds.
  */
-const WAIT          = 30_000
+const WAIT = 30_000
 export const ORIGIN = `https://${HOST}`
 /**
  * The query of the `gp` class for the payloads with no decay date and an epoch
@@ -35,8 +35,8 @@ export const ORIGIN = `https://${HOST}`
  * elements that propagate, narrowed to payloads and widened from its 10 days to
  * the age the map draws.
  */
-export const QUERY  = 'basicspacedata/query/class/gp/OBJECT_TYPE/PAYLOAD/decay_date/null-val/'
-                    + `epoch/%3Enow-${AGES.limit}/format/json`
+export const QUERY =
+  'basicspacedata/query/class/gp/OBJECT_TYPE/PAYLOAD/decay_date/null-val/' + `epoch/%3Enow-${AGES.limit}/format/json`
 
 /**
  * Marks a login, a request, or an answer that keeps the query from returning a
@@ -69,16 +69,18 @@ export class Unchecked extends Failure {
 /**
  * Cancels the body of an answer nothing reads, whether or not it still arrives.
  */
-const discard = async (answer: Response) => { await answer.body?.cancel().catch(() => {}) }
+const discard = async (answer: Response) => {
+  await answer.body?.cancel().catch(() => {})
+}
 
 /**
  * Reads the JSON of an answer, or `undefined` where its body is not JSON,
  * failing with `Unavailable` where the body stops arriving.
  */
-const jsonOf = (answer: Response): Promise<unknown> => answer.json().catch((cause: unknown) => {
-  if (!(cause instanceof SyntaxError))
-    throw new Unavailable('Space-Track’s answer stopped arriving', { cause })
-})
+const jsonOf = (answer: Response): Promise<unknown> =>
+  answer.json().catch((cause: unknown) => {
+    if (!(cause instanceof SyntaxError)) throw new Unavailable('Space-Track’s answer stopped arriving', { cause })
+  })
 
 /**
  * Returns the record the query answered with as `entry`, each number read from
@@ -87,11 +89,14 @@ const jsonOf = (answer: Response): Promise<unknown> => answer.json().catch((caus
  */
 const recordOf = (entry: unknown) => {
   const fields = Object(entry) as { [field: string]: unknown }
-  const record = Object.fromEntries(FIELDS.map(field => [
-    field, field === 'OBJECT_NAME' || field === 'EPOCH' ? fields[field] : Number(fields[field] ?? NaN)
-  ]))
+  const record = Object.fromEntries(
+    FIELDS.map(field => [
+      field,
+      field === 'OBJECT_NAME' || field === 'EPOCH' ? fields[field] : Number(fields[field] ?? NaN)
+    ])
+  )
   return Object.values(record).every(value => typeof value === 'string' || Number.isFinite(value))
-    ? record as Record
+    ? (record as Record)
     : undefined
 }
 
@@ -101,12 +106,17 @@ const recordOf = (entry: unknown) => {
  * with a reason that holds none of the answer's text.
  */
 export const queriedOf = (answer: unknown) => {
-  const entries = Array.isArray(answer) ? answer as unknown[] : []
+  const entries = Array.isArray(answer) ? (answer as unknown[]) : []
   const records = entries.map(recordOf).filter(record => record !== undefined)
   if (records.length >= AT_LEAST && records.length === entries.length) return records
-  throw new Unchecked(`Expected a list of ${AT_LEAST} or more records holding every field, got `
-                    + (Array.isArray(answer) ? `${records.length} of ${entries.length}`
-                       : answer === undefined ? 'a body that is not JSON' : typeof answer))
+  throw new Unchecked(
+    `Expected a list of ${AT_LEAST} or more records holding every field, got ` +
+      (Array.isArray(answer)
+        ? `${records.length} of ${entries.length}`
+        : answer === undefined
+          ? 'a body that is not JSON'
+          : typeof answer)
+  )
 }
 
 /**
@@ -114,7 +124,10 @@ export const queriedOf = (answer: unknown) => {
  * once no whole answer arrives within `wait` milliseconds.
  */
 export class SpaceTrack {
-  constructor(private readonly fetcher: typeof fetch = fetch, private readonly wait = WAIT) {}
+  constructor(
+    private readonly fetcher: typeof fetch = fetch,
+    private readonly wait = WAIT
+  ) {}
 
   /**
    * Logs in with `login`, returning whether Space-Track accepted it, and logs
@@ -122,7 +135,15 @@ export class SpaceTrack {
    * the logout does.
    */
   async accepts(login: Login) {
-    return await this.session(login, async () => true, error => { throw error }) ?? false
+    return (
+      (await this.session(
+        login,
+        async () => true,
+        error => {
+          throw error
+        }
+      )) ?? false
+    )
   }
 
   /**
@@ -133,8 +154,11 @@ export class SpaceTrack {
    * and an answer that is not a catalog with `Unchecked`.
    */
   async elements(login: Login, unclosed: (error: Error) => void) {
-    const records = await this.session(login, async cookie =>
-      queriedOf(await jsonOf(await this.send(QUERY, { headers: { cookie } }))), unclosed)
+    const records = await this.session(
+      login,
+      async cookie => queriedOf(await jsonOf(await this.send(QUERY, { headers: { cookie } }))),
+      unclosed
+    )
     if (records === undefined) throw new Rejected('Space-Track rejected the login')
     return records
   }
@@ -146,8 +170,11 @@ export class SpaceTrack {
    */
   private async send(path: string, init: RequestInit) {
     const { fetcher, wait } = this
-    const answer = await fetcher(`${ORIGIN}/${path}`, { ...init, signal: AbortSignal.timeout(wait) })
-      .catch((cause: unknown) => { throw new Unavailable('Space-Track could not be reached', { cause }) })
+    const answer = await fetcher(`${ORIGIN}/${path}`, { ...init, signal: AbortSignal.timeout(wait) }).catch(
+      (cause: unknown) => {
+        throw new Unavailable('Space-Track could not be reached', { cause })
+      }
+    )
     if (answer.status === 200) return answer
     await discard(answer)
     throw new Unavailable(`Space-Track answered ${answer.status}`)
@@ -159,18 +186,16 @@ export class SpaceTrack {
    * and returns what `use` returns, or `undefined` where Space-Track rejected
    * the login and opened no session.
    */
-  private async session<T>(
-    login    : Login,
-    use      : (cookie: string) => Promise<T>,
-    unclosed : (error: Error) => void
-  ) {
-    const body   = new URLSearchParams({ identity: login.identity, password: login.password })
+  private async session<T>(login: Login, use: (cookie: string) => Promise<T>, unclosed: (error: Error) => void) {
+    const body = new URLSearchParams({ identity: login.identity, password: login.password })
     const answer = await this.send('ajaxauth/login', { body, method: 'POST' })
-    const reply  = await jsonOf(answer)
+    const reply = await jsonOf(answer)
     if (Object(reply).Login === 'Failed') return undefined
-    if (reply !== '')
-      throw new Unavailable('Space-Track answered the login with neither an acceptance nor a rejection')
-    const cookie = answer.headers.getSetCookie().map(header => header.split(';', 1)[0]).join('; ')
+    if (reply !== '') throw new Unavailable('Space-Track answered the login with neither an acceptance nor a rejection')
+    const cookie = answer.headers
+      .getSetCookie()
+      .map(header => header.split(';', 1)[0])
+      .join('; ')
     try {
       return await use(cookie)
     } finally {

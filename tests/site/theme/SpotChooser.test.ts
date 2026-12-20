@@ -1,14 +1,14 @@
 // @vitest-environment happy-dom
 import { mount, type VueWrapper } from '@vue/test-utils'
-import { expect, it, vi }         from 'vitest'
-import { ref }                    from 'vue'
+import { expect, it, vi } from 'vitest'
+import { ref } from 'vue'
 
 import { dialogListens, fakeClock, framesOf, unmountOnFinish } from '../common/frames.ts'
-import { freshSky }       from '../common/sky.ts'
+import { freshSky } from '../common/sky.ts'
 import { stubMatchMedia } from '../common/stubs.ts'
 
 vi.mock('@vueuse/core', async original => ({
-  ...await original<typeof import('@vueuse/core')>(),
+  ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: () => ({ height: ref(240) })
 }))
 
@@ -20,8 +20,7 @@ vi.mock('@vueuse/core', async original => ({
  */
 const mounted = async (phone = false) => {
   stubMatchMedia(query => phone && query.includes('40rem'))
-  const { component: SpotChooser, sky } = await freshSky(() =>
-    import('../../../docs/.vitepress/theme/SpotChooser.tsx'))
+  const { component: SpotChooser, sky } = await freshSky(() => import('../../../docs/.vitepress/theme/SpotChooser.tsx'))
   fakeClock()
   sky.choose()
   const wrapper = mount(SpotChooser, { attachTo: document.body })
@@ -31,14 +30,14 @@ const mounted = async (phone = false) => {
 }
 
 it.each([
-  ['names the town under the pin above its latitude and longitude', 'Paris',
-    ['PARIS', '48.86° N, 2.29° E']],
+  ['names the town under the pin above its latitude and longitude', 'Paris', ['PARIS', '48.86° N, 2.29° E']],
   ['gives the latitude and longitude where the pin stands on no town', null, ['48.86° N, 2.29° E']]
 ] as const)('%s', async (_, place, lines) => {
   const { sky, wrapper } = await mounted()
-  sky.aim.value          = { place, spot: { latitude: 48.86, longitude: 2.29 } }
+  sky.aim.value = { place, spot: { latitude: 48.86, longitude: 2.29 } }
   await wrapper.vm.$nextTick()
-  const read = wrapper.findAll('p')
+  const read = wrapper
+    .findAll('p')
     .slice(1, 1 + lines.length)
     .map(line => line.text().toUpperCase())
   expect(read).toEqual(lines)
@@ -54,7 +53,7 @@ it.each([
   ]
 ] as const)('%s', async (_, act, leave) => {
   const { sky, wrapper } = await mounted()
-  const left             = vi.spyOn(sky, leave)
+  const left = vi.spyOn(sky, leave)
   await act(wrapper)
   expect(left).toHaveBeenCalled()
 })
@@ -82,8 +81,7 @@ it.each([
 
 it('sets the name under the pin in the heaviest weight of the mono', async () => {
   const { sky, wrapper } = await mounted()
-  sky.aim.value          = { place: 'Paris', spot: { latitude: 48.86, longitude: 2.29 } }
+  sky.aim.value = { place: 'Paris', spot: { latitude: 48.86, longitude: 2.29 } }
   await wrapper.vm.$nextTick()
-  expect(wrapper.get('[aria-live="polite"]').classes())
-    .toEqual(expect.arrayContaining(['font-mono', 'font-extrabold']))
+  expect(wrapper.get('[aria-live="polite"]').classes()).toEqual(expect.arrayContaining(['font-mono', 'font-extrabold']))
 })

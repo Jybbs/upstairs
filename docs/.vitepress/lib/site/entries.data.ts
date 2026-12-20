@@ -7,9 +7,9 @@ import * as sections from './sections.ts'
  * its overview describes itself with.
  */
 interface Entry {
-  about   : string
-  link    : string
-  section : sections.Section
+  about: string
+  link: string
+  section: sections.Section
 }
 
 declare const data: Entry[]
@@ -22,8 +22,9 @@ export { data }
 const overviews = sections.sectionsOf().map(section => `${sections.folderOf(section)}/index.md`)
 
 export default createContentLoader(overviews, {
-  transform: pages => sections.sectionsOf().map(section => {
-    const link = sections.linkOf(section)
-    return { about: pages.find(({ url }) => url === link)!.frontmatter.description as string, link, section }
-  })
+  transform: pages =>
+    sections.sectionsOf().map(section => {
+      const link = sections.linkOf(section)
+      return { about: pages.find(({ url }) => url === link)!.frontmatter.description as string, link, section }
+    })
 })

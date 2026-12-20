@@ -8,13 +8,14 @@ import type { HeadConfig, Plugin, TransformContext } from 'vitepress'
  * from the component, and `head` adds the links to `page`.
  */
 export const preloadOf = (component: string, page: string, sheets: readonly string[] = []) => {
-  const modules        = new Set<string>()
+  const modules = new Set<string>()
   const plugin: Plugin = {
-    applyToEnvironment : ({ name }) => name === 'client',
-    name               : 'upstairs:preload',
+    applyToEnvironment: ({ name }) => name === 'client',
+    name: 'upstairs:preload',
     generateBundle(_, bundle) {
-      const chunk = Object.values(bundle)
-        .find(chunk => chunk.type === 'chunk' && chunk.facadeModuleId?.endsWith(component))
+      const chunk = Object.values(bundle).find(
+        chunk => chunk.type === 'chunk' && chunk.facadeModuleId?.endsWith(component)
+      )
       if (chunk?.type !== 'chunk') this.error(`No chunk of the client bundle builds from ${component}`)
       modules.add(chunk.fileName)
       for (const file of modules) {
@@ -24,9 +25,12 @@ export const preloadOf = (component: string, page: string, sheets: readonly stri
       }
     }
   }
-  const head = ({ page: at, siteData: { base } }: TransformContext): HeadConfig[] => at === page ? [
-    ...[...modules].map((file): HeadConfig => ['link', { href: base + file, rel: 'modulepreload' }]),
-    ...sheets.map((href): HeadConfig => ['link', { as: 'style', href, rel: 'preload' }])
-  ] : []
+  const head = ({ page: at, siteData: { base } }: TransformContext): HeadConfig[] =>
+    at === page
+      ? [
+          ...[...modules].map((file): HeadConfig => ['link', { href: base + file, rel: 'modulepreload' }]),
+          ...sheets.map((href): HeadConfig => ['link', { as: 'style', href, rel: 'preload' }])
+        ]
+      : []
   return { head, plugin }
 }

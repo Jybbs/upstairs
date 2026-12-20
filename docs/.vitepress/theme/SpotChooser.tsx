@@ -1,10 +1,10 @@
-import { useElementSize }                               from '@vueuse/core'
+import { useElementSize } from '@vueuse/core'
 import { defineComponent, onBeforeUnmount, ref, watch } from 'vue'
 
 import { coordinatesOf } from '../lib/orbit/compass.ts'
-import { useChooser }    from '../lib/site/chooser.ts'
-import { usePhone }      from '../lib/site/phone.ts'
-import { sky }           from '../lib/state/sky.ts'
+import { useChooser } from '../lib/site/chooser.ts'
+import { usePhone } from '../lib/site/phone.ts'
+import { sky } from '../lib/state/sky.ts'
 
 /**
  * Sets the sheet of the spot chooser, naming the spot under the pin with a
@@ -14,14 +14,22 @@ import { sky }           from '../lib/state/sky.ts'
 export default defineComponent(
   () => {
     const chooser = useChooser()
-    const phone   = usePhone()
-    const sheet   = ref<HTMLElement>()
+    const phone = usePhone()
+    const sheet = ref<HTMLElement>()
 
     const { height } = useElementSize(sheet, undefined, { box: 'border-box' })
-    watch([height, phone], ([covered, small]) => { sky.raised.value = small ? covered : 0 }, {
-      immediate: true
+    watch(
+      [height, phone],
+      ([covered, small]) => {
+        sky.raised.value = small ? covered : 0
+      },
+      {
+        immediate: true
+      }
+    )
+    onBeforeUnmount(() => {
+      sky.raised.value = 0
     })
-    onBeforeUnmount(() => { sky.raised.value = 0 })
 
     return () => (
       <section
@@ -31,7 +39,9 @@ export default defineComponent(
         hidden={false}
       >
         <div class="h-1 w-10 justify-self-center rounded-full bg-rule" aria-hidden="true" />
-        <p {...chooser.value.getTitleProps()} class="caps text-soft">Choose a spot</p>
+        <p {...chooser.value.getTitleProps()} class="caps text-soft">
+          Choose a spot
+        </p>
         {sky.aim.value && [
           <p class="font-mono text-xl font-extrabold uppercase" aria-live="polite">
             {sky.aim.value.place ?? coordinatesOf(sky.aim.value.spot)}
@@ -44,11 +54,15 @@ export default defineComponent(
             type="button"
             class="caps h-11 basis-full cursor-pointer rounded-full bg-u text-sm! text-page hover:opacity-90"
             onClick={() => sky.land()}
-          >Set the spot here</button>
+          >
+            Set the spot here
+          </button>
           <button
             {...chooser.value.getCloseTriggerProps()}
             class="caps h-11 cursor-pointer rounded-full border border-rule px-4 text-ink hover:border-soft"
-          >Cancel</button>
+          >
+            Cancel
+          </button>
         </div>
       </section>
     )

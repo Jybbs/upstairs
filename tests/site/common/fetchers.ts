@@ -12,13 +12,16 @@ export const LOST = new TypeError('Network connection lost')
  */
 export const stopping = (sent: string, error: Error, init?: ResponseInit) => () => {
   const chunks = sent ? [new TextEncoder().encode(sent)] : []
-  return new Response(new ReadableStream({
-    pull: controller => {
-      const chunk = chunks.shift()
-      if (chunk) controller.enqueue(chunk)
-      else controller.error(error)
-    }
-  }), init)
+  return new Response(
+    new ReadableStream({
+      pull: controller => {
+        const chunk = chunks.shift()
+        if (chunk) controller.enqueue(chunk)
+        else controller.error(error)
+      }
+    }),
+    init
+  )
 }
 
 /**
@@ -26,8 +29,9 @@ export const stopping = (sent: string, error: Error, init?: ResponseInit) => () 
  * `undefined` or `globalThis` throws, before any answer, the `TypeError` the
  * Workers runtime throws for it.
  */
-export const unbound = (answer: Fetch) => vi.fn<Fetch>(function (this: unknown, ...request) {
-  if (this !== undefined && this !== globalThis)
-    throw new TypeError('Illegal invocation: function called with incorrect this reference')
-  return answer(...request)
-})
+export const unbound = (answer: Fetch) =>
+  vi.fn<Fetch>(function (this: unknown, ...request) {
+    if (this !== undefined && this !== globalThis)
+      throw new TypeError('Illegal invocation: function called with incorrect this reference')
+    return answer(...request)
+  })

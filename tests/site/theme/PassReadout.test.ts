@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, mount, type VueWrapper } from '@vue/test-utils'
-import { afterEach, describe, expect, it }           from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { TRACK_STEP, TRACK_WIDTH, type Pass } from '../../../docs/.vitepress/lib/orbit/scan.ts'
-import { passOf }                             from '../common/passes.ts'
-import { lateSky }                            from '../common/sky.ts'
-import { stubMatchMedia }                     from '../common/stubs.ts'
+import { passOf } from '../common/passes.ts'
+import { lateSky } from '../common/sky.ts'
+import { stubMatchMedia } from '../common/stubs.ts'
 
 enableAutoUnmount(afterEach)
 
@@ -24,20 +24,19 @@ const END = /^M[^L]*L[^L]*(L[^L]*Z)?$/
  */
 const mounted = async (seconds: number, changes: Partial<Pass> = {}, drift = 0) => {
   stubMatchMedia(() => false)
-  const { component: Readout, sky } = await lateSky(() =>
-    import('../../../docs/.vitepress/theme/Readout.tsx'))
-  const pass                        = passOf(1, changes)
-  const samples                     = sky.span / TRACK_STEP + 1
-  const track                       = new Float32Array(samples * TRACK_WIDTH)
+  const { component: Readout, sky } = await lateSky(() => import('../../../docs/.vitepress/theme/Readout.tsx'))
+  const pass = passOf(1, changes)
+  const samples = sky.span / TRACK_STEP + 1
+  const track = new Float32Array(samples * TRACK_WIDTH)
   for (let index = 0; index < samples; index++) {
-    const time                    = index * TRACK_STEP
+    const time = index * TRACK_STEP
     const { latitude, longitude } = sky.spot.value
-    const east                    = drift * (time - 600) / 600
+    const east = (drift * (time - 600)) / 600
     track.set([latitude + 5, longitude + east, 60 - Math.abs(time - 600) / 5], index * 3)
   }
   sky.tracks.add([pass], track, Uint32Array.of(0), samples)
   sky.done.value = true
-  sky.at.value   = seconds
+  sky.at.value = seconds
   sky.held.value = pass
   sky.version.value++
   return { sky, wrapper: mount(Readout, { attachTo: document.body }) }
@@ -52,17 +51,28 @@ const readingsOf = (wrapper: VueWrapper) =>
 /**
  * Returns the first point of an outline.
  */
-const startOf = (outline: string) => outline.slice(1)
-  .split('L')[0]
-  .split(' ')
-  .map(Number)
+const startOf = (outline: string) => outline.slice(1).split('L')[0].split(' ').map(Number)
 
 describe('the held pass', () => {
   it.each([
-    ['how far, how high it peaks, and how high it stands while it is up', 600,
-      [['470', 'Km away'], ['60°', 'Peaks'], ['60°', 'Now']]],
-    ['its nearest and that it is down before it rises', 100,
-      [['450', 'Km nearest'], ['60°', 'Peaks'], ['Down', 'Now']]]
+    [
+      'how far, how high it peaks, and how high it stands while it is up',
+      600,
+      [
+        ['470', 'Km away'],
+        ['60°', 'Peaks'],
+        ['60°', 'Now']
+      ]
+    ],
+    [
+      'its nearest and that it is down before it rises',
+      100,
+      [
+        ['450', 'Km nearest'],
+        ['60°', 'Peaks'],
+        ['Down', 'Now']
+      ]
+    ]
   ])('reads %s', async (_, seconds, readings) => {
     const { wrapper } = await mounted(seconds)
     expect(readingsOf(wrapper)).toEqual(readings)
@@ -99,19 +109,25 @@ describe('the held pass', () => {
     ['draws no arrowhead while it is still up as the hour closes', { later: true, setAt: 3600 }, 1]
   ])('%s', async (_, changes, ends) => {
     const { wrapper } = await mounted(600, changes)
-    const marks       = wrapper.findAll('svg path[d]').filter(path => END.test(path.attributes('d')!))
+    const marks = wrapper.findAll('svg path[d]').filter(path => END.test(path.attributes('d')!))
     expect(marks.length).toBe(ends)
   })
 
   it('places the needle in by the height, the rise tick, and the arrowhead on a north-up sky', async () => {
     const { wrapper } = await mounted(600)
-    const plan        = wrapper.get('svg[role="img"]')
-    const needle      = plan.get('line')
-    const ends        = plan.findAll('path[d]')
+    const plan = wrapper.get('svg[role="img"]')
+    const needle = plan.get('line')
+    const ends = plan
+      .findAll('path[d]')
       .map(path => path.attributes('d')!)
       .filter(outline => END.test(outline))
-    expect([[needle.attributes('x2'), needle.attributes('y2')].map(Number), ...ends.map(startOf)])
-      .toEqual([[54, 41], [54, 24], [54, 94.5]].map(point => point.map(value => expect.closeTo(value))))
+    expect([[needle.attributes('x2'), needle.attributes('y2')].map(Number), ...ends.map(startOf)]).toEqual(
+      [
+        [54, 41],
+        [54, 24],
+        [54, 94.5]
+      ].map(point => point.map(value => expect.closeTo(value)))
+    )
   })
 
   it('holds the needle where the satellite rises until it does', async () => {
@@ -124,8 +140,8 @@ describe('the held pass', () => {
 
   it('returns to the count once Escape lets the pinned pass go', async () => {
     const { sky, wrapper } = await mounted(600)
-    sky.held.value         = null
-    sky.pinned.value       = sky.tracks.passes[0]
+    sky.held.value = null
+    sky.pinned.value = sky.tracks.passes[0]
     await wrapper.vm.$nextTick()
     expect(wrapper.find('output').exists()).toBe(false)
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))

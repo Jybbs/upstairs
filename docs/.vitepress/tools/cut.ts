@@ -1,15 +1,15 @@
 import { $ } from 'bun'
 
-import manifest  from '../../../package.json' with { type: 'json' }
+import manifest from '../../../package.json' with { type: 'json' }
 import { FILES } from './repository.ts'
 
 type Outcome = keyof typeof NOTES
 
 interface Release {
-  draft    : boolean
-  id       : number
-  name     : string | null
-  tag_name : string
+  draft: boolean
+  id: number
+  name: string | null
+  tag_name: string
 }
 
 /**
@@ -17,12 +17,11 @@ interface Release {
  * shows as an annotation naming the version on the workflow run's page.
  */
 export const NOTES = {
-  create    : (version: string) => `::notice::Drafted ${version} with generated notes`,
-  published : (version: string) =>
-      `::error::A published release carries ${version}, so run mise bump to move the version `
-    + `in ${FILES.manifest} to the next release`,
-  refresh   : (version: string) =>
-    `::notice::Refreshed the notes, the tag, and the target of the ${version} draft`
+  create: (version: string) => `::notice::Drafted ${version} with generated notes`,
+  published: (version: string) =>
+    `::error::A published release carries ${version}, so run mise bump to move the version ` +
+    `in ${FILES.manifest} to the next release`,
+  refresh: (version: string) => `::notice::Refreshed the notes, the tag, and the target of the ${version} draft`
 }
 
 /**
@@ -47,13 +46,14 @@ export const CODES: Record<Outcome, number> = { create: 0, published: 1, refresh
  *   version : The version the manifest carries at `HEAD`.
  */
 export const outcomeOf = async (
-  read    : () => Promise<Release[]>,
-  create  : () => Promise<unknown>,
-  refresh : (id: number) => Promise<unknown>,
-  version : string
+  read: () => Promise<Release[]>,
+  create: () => Promise<unknown>,
+  refresh: (id: number) => Promise<unknown>,
+  version: string
 ): Promise<Outcome> => {
-  const releases = (await read())
-    .filter(({ draft, name, tag_name }) => tag_name === version || (draft && name === version))
+  const releases = (await read()).filter(
+    ({ draft, name, tag_name }) => tag_name === version || (draft && name === version)
+  )
   if (releases.some(({ draft }) => !draft)) return 'published'
   const [draft] = releases.toSorted((a, b) => b.id - a.id)
   if (!draft) {
@@ -71,9 +71,9 @@ export const outcomeOf = async (
  */
 export class Draft {
   constructor(
-    readonly version     : string,
-    readonly repository? : string,
-    readonly target?     : string
+    readonly version: string,
+    readonly repository?: string,
+    readonly target?: string
   ) {}
 
   /**
@@ -89,8 +89,17 @@ export class Draft {
    */
   get createArgs(): (string | undefined)[] {
     return [
-      'release', 'create', this.version, '--draft', '--generate-notes',
-      '--repo', this.repository, '--target', this.target, '--title', this.version
+      'release',
+      'create',
+      this.version,
+      '--draft',
+      '--generate-notes',
+      '--repo',
+      this.repository,
+      '--target',
+      this.target,
+      '--title',
+      this.version
     ]
   }
 
@@ -99,9 +108,7 @@ export class Draft {
    * release before it up to `target`.
    */
   get notesArgs(): string[] {
-    return [
-      'api', '--method', 'POST', `repos/${this.repository}/releases/generate-notes`, ...this.tagArgs
-    ]
+    return ['api', '--method', 'POST', `repos/${this.repository}/releases/generate-notes`, ...this.tagArgs]
   }
 
   /**
@@ -118,9 +125,9 @@ export class Draft {
    * `send`.
    */
   async refresh(
-    id    : number,
-    notes : (args: string[]) => Promise<{ body: string }>,
-    send  : (args: string[]) => Promise<unknown>
+    id: number,
+    notes: (args: string[]) => Promise<{ body: string }>,
+    send: (args: string[]) => Promise<unknown>
   ): Promise<unknown> {
     return send(this.refreshArgs(id, (await notes(this.notesArgs)).body))
   }
@@ -131,18 +138,29 @@ export class Draft {
    */
   refreshArgs(id: number, body: string): string[] {
     return [
-      'api', '--method', 'PATCH', `repos/${this.repository}/releases/${id}`,
-      '--raw-field', `body=${body}`, ...this.tagArgs, '--silent'
+      'api',
+      '--method',
+      'PATCH',
+      `repos/${this.repository}/releases/${id}`,
+      '--raw-field',
+      `body=${body}`,
+      ...this.tagArgs,
+      '--silent'
     ]
   }
 }
 
 if (import.meta.main) {
-  const draft   = Draft.from(manifest.version, process.env)
-  const read    = async (): Promise<Release[]> =>
+  const draft = Draft.from(manifest.version, process.env)
+  const read = async (): Promise<Release[]> =>
     (await $`gh api --paginate --slurp repos/${draft.repository}/releases`.json()).flat()
-  const create  = () => $`gh ${draft.createArgs}`
-  const refresh = (id: number) => draft.refresh(id, args => $`gh ${args}`.json(), args => $`gh ${args}`)
+  const create = () => $`gh ${draft.createArgs}`
+  const refresh = (id: number) =>
+    draft.refresh(
+      id,
+      args => $`gh ${args}`.json(),
+      args => $`gh ${args}`
+    )
   const outcome = await outcomeOf(read, create, refresh, draft.version)
   console.log(NOTES[outcome](draft.version))
   process.exitCode = CODES[outcome]

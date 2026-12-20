@@ -9,9 +9,9 @@ export const DETENT = { hold: 0.5, pull: 0.7, wheel: 220 } as const
  * A camera the map can take, its center in degrees.
  */
 export interface Step {
-  latitude  : number
-  longitude : number
-  zoom      : number
+  latitude: number
+  longitude: number
+  zoom: number
 }
 
 /**
@@ -27,7 +27,7 @@ type Turned = { step: Step } | { zoom: number } | null
 export class Detents {
   steps: readonly Step[] = []
 
-  private carried              = 0
+  private carried = 0
   private holding: Step | null = null
 
   /**
@@ -35,7 +35,7 @@ export class Detents {
    * of any step the camera held.
    */
   set(steps: readonly Step[]) {
-    this.steps   = steps
+    this.steps = steps
     this.holding = null
   }
 
@@ -47,10 +47,10 @@ export class Detents {
     if (this.holding) {
       this.carried += delta
       if (Math.abs(this.carried) < DETENT.hold) return null
-      delta        = this.carried - Math.sign(this.carried) * DETENT.hold
+      delta = this.carried - Math.sign(this.carried) * DETENT.hold
       this.holding = null
     }
-    const to   = zoom + delta
+    const to = zoom + delta
     const step = this.nearest(zoom, each => (zoom - each.zoom) * (to - each.zoom) < 0)
     if (!step) return { zoom: to }
     this.holding = step
@@ -72,8 +72,8 @@ export class Detents {
    * Returns the step nearest `zoom` within `DETENT.pull` of a zoom level,
    * beside the share of the way toward its center the map moves.
    */
-  pullAt(zoom: number): { share: number, step: Step } | null {
-    const step     = this.nearest(zoom)
+  pullAt(zoom: number): { share: number; step: Step } | null {
+    const step = this.nearest(zoom)
     const distance = step ? Math.abs(zoom - step.zoom) / DETENT.pull : 1
     return step && distance < 1 ? { share: (1 - distance) ** 2, step } : null
   }
@@ -84,7 +84,9 @@ export class Detents {
    */
   private nearest(zoom: number, keep?: (step: Step) => boolean) {
     const away = (step: Step) => Math.abs(step.zoom - zoom)
-    return this.steps.reduce<Step | null>((near, step) =>
-      (!keep || keep(step)) && (!near || away(step) < away(near)) ? step : near, null)
+    return this.steps.reduce<Step | null>(
+      (near, step) => ((!keep || keep(step)) && (!near || away(step) < away(near)) ? step : near),
+      null
+    )
   }
 }

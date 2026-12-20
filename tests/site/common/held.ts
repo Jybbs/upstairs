@@ -1,33 +1,46 @@
-import type { Dirent }                        from 'node:fs'
-import { tmpdir }                             from 'node:os'
+import type { Dirent } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { isAbsolute, relative, resolve, sep } from 'node:path'
-import { fileURLToPath }                      from 'node:url'
-import { callbackify, promisify }             from 'node:util'
+import { fileURLToPath } from 'node:url'
+import { callbackify, promisify } from 'node:util'
 
 import type { GlobScanOptions } from 'bun'
 import { afterAll, expect, vi } from 'vitest'
 
 import { ROOT, declares } from './reads.ts'
 
-type Call  = (...args: never[]) => unknown
+type Call = (...args: never[]) => unknown
 type Found = Buffer | Dirent | string
-type Run   = (args: unknown[]) => [unknown[], unknown]
-type Verb  = 'reads' | 'runs'
+type Run = (args: unknown[]) => [unknown[], unknown]
+type Verb = 'reads' | 'runs'
 
 vi.mock('node:fs', async load => {
-  const fs       = await load<typeof import('node:fs')>()
+  const fs = await load<typeof import('node:fs')>()
   const promises = (await import('node:fs/promises')).default
-  const checked  = {
+  const checked = {
     ...readingAll(fs, [
-      'access', 'accessSync', 'createReadStream', 'exists', 'existsSync', 'lstat', 'lstatSync', 'open',
-      'openSync', 'readFile', 'readFileSync', 'readlink', 'readlinkSync', 'stat', 'statSync'
+      'access',
+      'accessSync',
+      'createReadStream',
+      'exists',
+      'existsSync',
+      'lstat',
+      'lstatSync',
+      'open',
+      'openSync',
+      'readFile',
+      'readFileSync',
+      'readlink',
+      'readlinkSync',
+      'stat',
+      'statSync'
     ]),
     ...readingAll(fs, ['copyFile', 'copyFileSync', 'cp', 'cpSync'], filesUnder),
     ...listingAll(fs, ['opendir', 'opendirSync']),
-    globSync    : finding(fs.globSync, 1),
+    globSync: finding(fs.globSync, 1),
     promises,
-    readdir     : callbackify(promises.readdir),
-    readdirSync : finding(fs.readdirSync, 0),
+    readdir: callbackify(promises.readdir),
+    readdirSync: finding(fs.readdirSync, 0),
 
     glob: callbackify((...args: Parameters<typeof promises.glob>) => Array.fromAsync(promises.glob(...args)))
   }
@@ -35,13 +48,13 @@ vi.mock('node:fs', async load => {
 })
 
 vi.mock('node:fs/promises', async load => {
-  const fs      = await load<typeof import('node:fs/promises')>()
+  const fs = await load<typeof import('node:fs/promises')>()
   const checked = {
     ...readingAll(fs, ['access', 'lstat', 'open', 'readFile', 'readlink', 'stat']),
     ...readingAll(fs, ['copyFile', 'cp'], filesUnder),
     ...listingAll(fs, ['opendir']),
-    glob    : finding(fs.glob, 1),
-    readdir : finding(fs.readdir, 0)
+    glob: finding(fs.glob, 1),
+    readdir: finding(fs.readdir, 0)
   }
   return { ...fs, ...checked, default: { ...fs, ...checked } }
 })
@@ -55,14 +68,14 @@ vi.mock('node:child_process', async load => {
   }
 })
 
-vi.mock('bun', async load => ({ ...await load<typeof import('bun')>(), $: Bun.$, Glob: Bun.Glob }))
+vi.mock('bun', async load => ({ ...(await load<typeof import('bun')>()), $: Bun.$, Glob: Bun.Glob }))
 
 const { $, Glob, file, spawn, spawnSync } = Bun
 Object.assign(
   Bun,
   {
-    $    : shelling($),
-    Glob : class extends Glob {
+    $: shelling($),
+    Glob: class extends Glob {
       override scan(options?: string | GlobScanOptions) {
         return heldEach(super.scan(options), holder(cwdOf(options)))
       }
@@ -114,9 +127,7 @@ function cwdOf(options: unknown): string {
 }
 
 function entryOf(entry: Found): string {
-  return typeof entry === 'object' && 'parentPath' in entry
-    ? resolve(entry.parentPath, entry.name)
-    : String(entry)
+  return typeof entry === 'object' && 'parentPath' in entry ? resolve(entry.parentPath, entry.name) : String(entry)
 }
 
 /**
@@ -152,9 +163,10 @@ function filesNamed(words: unknown[], cwd: string): string[] {
  */
 function filesUnder(path: string, recursive = true): string[] {
   return actual.statSync(path, { throwIfNoEntry: false })?.isDirectory()
-    ? actual.readdirSync(path, { recursive, withFileTypes: true })
-      .filter(entry => entry.isFile())
-      .map(entryOf)
+    ? actual
+        .readdirSync(path, { recursive, withFileTypes: true })
+        .filter(entry => entry.isFile())
+        .map(entryOf)
     : [path]
 }
 
@@ -191,9 +203,7 @@ function heldEach<T>(found: T, held: (entry: Found) => Found): T {
  * of `files`, naming the running test and the file.
  */
 function hold(readers: string[], files: string[], verb: Verb) {
-  const path = files
-    .map(file => relative(ROOT, file))
-    .find(path => !readers.some(reader => declares(path, reader)))
+  const path = files.map(file => relative(ROOT, file)).find(path => !readers.some(reader => declares(path, reader)))
   if (path !== undefined) {
     throw new Error(`${expect.getState().testPath} ${verb} ${path}, which READS gives it no glob for`)
   }
@@ -243,7 +253,8 @@ function listingAll<T extends object>(module: T, names: (keyof T & string)[]): R
     holding(call, 'reads', ([path, options]) => {
       const { recursive = false } = (options ?? {}) as { recursive?: boolean }
       return pathsOf(path).flatMap(folder => filesUnder(folder, recursive))
-    }))
+    })
+  )
 }
 
 /**
@@ -253,8 +264,7 @@ function listingAll<T extends object>(module: T, names: (keyof T & string)[]): R
  */
 function pathsOf(path: unknown, cwd = process.cwd()): string[] {
   const file = resolvedOf(path, cwd)
-  return file !== undefined && within(ROOT, file) && (within(tmpdir(), ROOT) || !within(tmpdir(), file))
-    ? [file] : []
+  return file !== undefined && within(ROOT, file) && (within(tmpdir(), ROOT) || !within(tmpdir(), file)) ? [file] : []
 }
 
 /**
@@ -263,12 +273,13 @@ function pathsOf(path: unknown, cwd = process.cwd()): string[] {
  * files.
  */
 function readingAll<T extends object>(
-  module  : T,
-  names   : (keyof T & string)[],
-  filesOf : (path: string) => string[] = path => [path]
+  module: T,
+  names: (keyof T & string)[],
+  filesOf: (path: string) => string[] = path => [path]
 ): Record<string, unknown> {
   return wrappedAll(module, names, call =>
-    holding(call, 'reads', ([path]) => pathsOf(path).flatMap(file => filesOf(file))))
+    holding(call, 'reads', ([path]) => pathsOf(path).flatMap(file => filesOf(file)))
+  )
 }
 
 /**
@@ -293,11 +304,7 @@ function running<T extends Call>(call: T, runOf: Run): T {
   })
 }
 
-function runningAll<T extends object>(
-  module : T,
-  names  : (keyof T & string)[],
-  runOf  : Run
-): Record<string, unknown> {
+function runningAll<T extends object>(module: T, names: (keyof T & string)[], runOf: Run): Record<string, unknown> {
   return wrappedAll(module, names, call => running(call, runOf))
 }
 
@@ -320,18 +327,19 @@ function shelledOf([strings, ...values]: unknown[]): unknown[] {
  */
 function shelling(shell: typeof Bun.$): typeof Bun.$ {
   let folder: string | undefined
-  const Shell = 'Shell' in shell
-    ? new Proxy(shell.Shell, { construct: (base, args) => shelling(Reflect.construct(base, args)) })
-    : undefined
+  const Shell =
+    'Shell' in shell
+      ? new Proxy(shell.Shell, { construct: (base, args) => shelling(Reflect.construct(base, args)) })
+      : undefined
   const wrapped = new Proxy(((...args: Parameters<typeof shell>) => shell(...args)) as typeof shell, {
-    getPrototypeOf : () => Reflect.getPrototypeOf(shell),
-    has            : (_, key) => Reflect.has(shell, key),
-    set            : (_, key, value) => Reflect.set(shell, key, value),
+    getPrototypeOf: () => Reflect.getPrototypeOf(shell),
+    has: (_, key) => Reflect.has(shell, key),
+    set: (_, key, value) => Reflect.set(shell, key, value),
 
     apply(_, self, args) {
       const readers = callers()
-      const words   = shelledOf(args)
-      const held    = (cwd: string) => hold(readers, filesNamed(words, cwd), 'runs')
+      const words = shelledOf(args)
+      const held = (cwd: string) => hold(readers, filesNamed(words, cwd), 'runs')
       held(cwdOf(folder))
       const command = Reflect.apply(shell, self, args)
       const { cwd } = command
@@ -365,8 +373,8 @@ function sitesOf(): NodeJS.CallSite[] {
   const { prepareStackTrace, stackTraceLimit } = Error
   try {
     Object.assign(Error, {
-      prepareStackTrace : (_: Error, sites: NodeJS.CallSite[]) => sites,
-      stackTraceLimit   : Infinity
+      prepareStackTrace: (_: Error, sites: NodeJS.CallSite[]) => sites,
+      stackTraceLimit: Infinity
     })
     return new Error().stack as unknown as NodeJS.CallSite[]
   } finally {
@@ -392,9 +400,9 @@ function within(folder: string, file: string): boolean {
  * through `wrap`.
  */
 function wrappedAll<T extends object>(
-  module : T,
-  names  : (keyof T & string)[],
-  wrap   : (call: Call) => Call
+  module: T,
+  names: (keyof T & string)[],
+  wrap: (call: Call) => Call
 ): Record<string, unknown> {
   return Object.fromEntries(names.map(name => [name, wrap(module[name] as Call)]))
 }

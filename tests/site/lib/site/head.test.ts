@@ -1,28 +1,31 @@
 import type { TransformContext } from 'vitepress'
-import { describe, expect, it }  from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { CARD }   from '../../../../docs/.vitepress/lib/site/cards.ts'
+import { CARD } from '../../../../docs/.vitepress/lib/site/cards.ts'
 import { headOf } from '../../../../docs/.vitepress/lib/site/head.ts'
 
 const HOMEPAGE = 'https://upstairs.fyi'
-const LINE     = 'Every active satellite above a spot you choose.'
-const PAGES    = [
-  { alt: 'Upstairs', card: 'home',  folder: '',       home: true,  type: 'website' },
-  { alt: 'Guide',    card: 'guide', folder: 'guide/', home: false, type: 'article' },
-  { alt: 'Data',     card: 'data',  folder: 'data/',  home: false, type: 'article' }
+const LINE = 'Every active satellite above a spot you choose.'
+const PAGES = [
+  { alt: 'Upstairs', card: 'home', folder: '', home: true, type: 'website' },
+  { alt: 'Guide', card: 'guide', folder: 'guide/', home: false, type: 'article' },
+  { alt: 'Data', card: 'data', folder: 'data/', home: false, type: 'article' }
 ].map(page => ({ ...page, address: `${HOMEPAGE}/${page.folder}`, page: `${page.folder}index.md` }))
-const contextOf = (page: string, frontmatter: object, isNotFound = false) => ({
-  description : LINE,
-  page        : page,
-  pageData    : { frontmatter, isNotFound },
-  siteData    : { lang: 'en-US', title: 'Upstairs' },
-  title       : 'Guide | Upstairs'
-}) as unknown as TransformContext
+const contextOf = (page: string, frontmatter: object, isNotFound = false) =>
+  ({
+    description: LINE,
+    page: page,
+    pageData: { frontmatter, isNotFound },
+    siteData: { lang: 'en-US', title: 'Upstairs' },
+    title: 'Guide | Upstairs'
+  }) as unknown as TransformContext
 const tagsOf = (head: ReturnType<typeof headOf>) =>
-  Object.fromEntries(head.map(([tag, attributes, content]) => [
-    attributes.property ?? attributes.name ?? attributes.rel ?? attributes.type ?? tag,
-    attributes.content ?? attributes.href ?? content
-  ]))
+  Object.fromEntries(
+    head.map(([tag, attributes, content]) => [
+      attributes.property ?? attributes.name ?? attributes.rel ?? attributes.type ?? tag,
+      attributes.content ?? attributes.href ?? content
+    ])
+  )
 
 describe.each(PAGES)('the head of $page', ({ address, alt, card, home, page, type }) => {
   const tags = tagsOf(headOf(contextOf(page, { isHome: home }), HOMEPAGE))
@@ -49,9 +52,9 @@ describe.each(PAGES)('the head of $page', ({ address, alt, card, home, page, typ
   })
   it(`carries JSON-LD naming it a ${home ? 'WebSite' : 'WebPage'} at its address`, () =>
     expect(JSON.parse(tags['application/ld+json'])).toMatchObject({
-      '@context' : 'https://schema.org',
-      '@type'    : home ? 'WebSite' : 'WebPage',
-      url        : address
+      '@context': 'https://schema.org',
+      '@type': home ? 'WebSite' : 'WebPage',
+      url: address
     }))
 })
 
@@ -59,10 +62,19 @@ describe('the head of the not-found page', () => {
   const tags = tagsOf(headOf(contextOf('404.md', {}, true), HOMEPAGE))
 
   it('leaves the canonical link, the address, and the JSON-LD off', () =>
-    expect(Object.keys(tags))
-      .toEqual(['og:title', 'og:description', 'og:type', 'og:locale', 'og:site_name', 'og:image',
-                'og:image:width', 'og:image:height', 'og:image:type', 'og:image:alt', 'twitter:card',
-                'twitter:image']))
-  it('describes the home card it shows by the site’s name alone', () =>
-    expect(tags['og:image:alt']).toBe('Upstairs'))
+    expect(Object.keys(tags)).toEqual([
+      'og:title',
+      'og:description',
+      'og:type',
+      'og:locale',
+      'og:site_name',
+      'og:image',
+      'og:image:width',
+      'og:image:height',
+      'og:image:type',
+      'og:image:alt',
+      'twitter:card',
+      'twitter:image'
+    ]))
+  it('describes the home card it shows by the site’s name alone', () => expect(tags['og:image:alt']).toBe('Upstairs'))
 })

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import { Netrc } from '../../../docs/.vitepress/catalog/netrc.ts'
 
-const HOST   = 'www.space-track.org'
-const LOGIN  = { identity: 'observer', password: 'orbit-2026' }
+const HOST = 'www.space-track.org'
+const LOGIN = { identity: 'observer', password: 'orbit-2026' }
 const OTHERS = [
   '# urs.earthdata.nasa.gov stays as written',
   'machine urs.earthdata.nasa.gov',
@@ -21,11 +21,17 @@ describe('a saved login', () => {
   it.each([
     ['an entry on one row', `machine ${HOST} login observer password orbit-2026\n`, LOGIN],
     ['an entry across rows', `machine ${HOST}\n  login observer\n  password orbit-2026\n`, LOGIN],
-    ['quoted values', `machine ${HOST} login "observer" password "a \\"b\\"\\tc\\\\"`,
-      { identity: 'observer', password: 'a "b"\tc\\' }],
+    [
+      'quoted values',
+      `machine ${HOST} login "observer" password "a \\"b\\"\\tc\\\\"`,
+      { identity: 'observer', password: 'a "b"\tc\\' }
+    ],
     ['an entry naming no password', `machine ${HOST} login observer`, { identity: 'observer' }],
-    ['a password reading as a keyword', `machine ${HOST} login observer password machine`,
-      { identity: 'observer', password: 'machine' }],
+    [
+      'a password reading as a keyword',
+      `machine ${HOST} login observer password machine`,
+      { identity: 'observer', password: 'machine' }
+    ],
     ['the machine inside a macro alone', OTHERS, {}],
     ['a commented entry alone', `# machine ${HOST} login observer password orbit-2026\n`, {}],
     ['an empty file', '', {}]
@@ -45,27 +51,31 @@ describe('a rewritten file', () => {
     ['a file ending on its last newline', OTHERS, ''],
     ['a file ending without one', OTHERS.trimEnd(), '\n']
   ])('appends the entry to %s, leaving the rest as it was', (_, text, separator) => {
-    expect(Netrc.parse(text).withLogin(HOST, LOGIN))
-      .toBe(`${text}${separator}machine ${HOST} login observer password orbit-2026\n`)
+    expect(Netrc.parse(text).withLogin(HOST, LOGIN)).toBe(
+      `${text}${separator}machine ${HOST} login observer password orbit-2026\n`
+    )
   })
 
   it('replaces the entry in place, leaving every other entry, comment, and macro as it was', () => {
     const entry = `machine ${HOST}\n  login old\n  password stale # kept`
-    const text  = `${OTHERS}${entry}\nmachine example.org login else password other\n`
+    const text = `${OTHERS}${entry}\nmachine example.org login else password other\n`
     expect(Netrc.parse(text).withLogin(HOST, LOGIN)).toBe(
-      `${OTHERS}machine ${HOST} login observer password orbit-2026 # kept\n`
-    + 'machine example.org login else password other\n')
+      `${OTHERS}machine ${HOST} login observer password orbit-2026 # kept\n` +
+        'machine example.org login else password other\n'
+    )
   })
 
-  it.each([
-    'two words', 'a "quoted" part', 'back\\slash', 'tab\tand\nnewline\rreturn', '#leading', ''
-  ])('reads back the password %j as it was written', password => {
-    const written = Netrc.parse(OTHERS).withLogin(HOST, { identity: 'observer', password })
-    expect(Netrc.parse(written).savedFor(HOST)).toEqual({ identity: 'observer', password })
-  })
+  it.each(['two words', 'a "quoted" part', 'back\\slash', 'tab\tand\nnewline\rreturn', '#leading', ''])(
+    'reads back the password %j as it was written',
+    password => {
+      const written = Netrc.parse(OTHERS).withLogin(HOST, { identity: 'observer', password })
+      expect(Netrc.parse(written).savedFor(HOST)).toEqual({ identity: 'observer', password })
+    }
+  )
 
   it('quotes a password opening on a comment mark', () => {
-    expect(Netrc.parse(OTHERS).withLogin(HOST, { identity: 'observer', password: '#leading' }))
-      .toBe(`${OTHERS}machine ${HOST} login observer password "#leading"\n`)
+    expect(Netrc.parse(OTHERS).withLogin(HOST, { identity: 'observer', password: '#leading' })).toBe(
+      `${OTHERS}machine ${HOST} login observer password "#leading"\n`
+    )
   })
 })

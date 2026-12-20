@@ -1,7 +1,7 @@
 import * as scan from '../orbit/scan.ts'
 
 const DOCKED_DEGREES = 1
-const DOCKED_KM      = 5
+const DOCKED_KM = 5
 const DOCKED_SECONDS = 30
 
 /**
@@ -30,10 +30,10 @@ export const secondsOf = (end: number, index: number, points: number, start: num
  */
 export class Tracks {
   passes: scan.Pass[] = []
-  samples             = 0
-  latitude            = 0
-  longitude           = 0
-  elevation           = 0
+  samples = 0
+  latitude = 0
+  longitude = 0
+  elevation = 0
 
   /**
    * Passes flown by a craft docked to an earlier pass, by index.
@@ -45,10 +45,10 @@ export class Tracks {
   readonly attached = new Map<scan.Pass, number>()
 
   private buffers: Float32Array[] = []
-  private offsets: number[]       = []
+  private offsets: number[] = []
 
   clear() {
-    this.passes  = []
+    this.passes = []
     this.buffers = []
     this.offsets = []
     this.docked.clear()
@@ -61,11 +61,14 @@ export class Tracks {
    */
   private hostOf(pass: scan.Pass): scan.Pass | undefined {
     if (pass.kind !== 'crewed') return undefined
-    return this.passes.find((other, index) => other.kind === 'crewed'
-      && !this.docked.has(index)
-      && Math.abs(other.peakAt - pass.peakAt) <= DOCKED_SECONDS
-      && Math.abs(other.peak - pass.peak) <= DOCKED_DEGREES
-      && Math.abs(other.height - pass.height) <= DOCKED_KM)
+    return this.passes.find(
+      (other, index) =>
+        other.kind === 'crewed' &&
+        !this.docked.has(index) &&
+        Math.abs(other.peakAt - pass.peakAt) <= DOCKED_SECONDS &&
+        Math.abs(other.peak - pass.peak) <= DOCKED_DEGREES &&
+        Math.abs(other.height - pass.height) <= DOCKED_KM
+    )
   }
 
   /**
@@ -91,9 +94,9 @@ export class Tracks {
    * model had no place for it.
    */
   sample(pass: number, index: number): boolean {
-    const buffer   = this.buffers[pass]
-    const slot     = this.offsets[pass] + index * scan.TRACK_WIDTH
-    this.latitude  = buffer[slot]
+    const buffer = this.buffers[pass]
+    const slot = this.offsets[pass] + index * scan.TRACK_WIDTH
+    this.latitude = buffer[slot]
     this.longitude = buffer[slot + 1]
     this.elevation = buffer[slot + 2]
     return !Number.isNaN(this.latitude)
@@ -105,15 +108,15 @@ export class Tracks {
    */
   at(pass: number, seconds: number): boolean {
     const position = seconds / scan.TRACK_STEP
-    const index    = Math.min(Math.floor(position), this.samples - 2)
-    const buffer   = this.buffers[pass]
-    const slot     = this.offsets[pass] + index * scan.TRACK_WIDTH
-    const part     = position - index
-    const fromLon  = buffer[slot + 1]
-    let delta      = buffer[slot + scan.TRACK_WIDTH + 1] - fromLon
+    const index = Math.min(Math.floor(position), this.samples - 2)
+    const buffer = this.buffers[pass]
+    const slot = this.offsets[pass] + index * scan.TRACK_WIDTH
+    const part = position - index
+    const fromLon = buffer[slot + 1]
+    let delta = buffer[slot + scan.TRACK_WIDTH + 1] - fromLon
     if (delta > 180) delta -= 360
     else if (delta < -180) delta += 360
-    this.latitude  = buffer[slot] + (buffer[slot + scan.TRACK_WIDTH] - buffer[slot]) * part
+    this.latitude = buffer[slot] + (buffer[slot + scan.TRACK_WIDTH] - buffer[slot]) * part
     this.longitude = fromLon + delta * part
     if (this.longitude > 180) this.longitude -= 360
     else if (this.longitude < -180) this.longitude += 360
@@ -128,7 +131,11 @@ export class Tracks {
    */
   up(pass: number, seconds: number): boolean {
     const { riseAt, setAt } = this.passes[pass]
-    return seconds >= riseAt - scan.TRACK_STEP && seconds < setAt + scan.TRACK_STEP
-      && this.at(pass, seconds) && this.elevation > 0
+    return (
+      seconds >= riseAt - scan.TRACK_STEP &&
+      seconds < setAt + scan.TRACK_STEP &&
+      this.at(pass, seconds) &&
+      this.elevation > 0
+    )
   }
 }

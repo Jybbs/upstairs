@@ -7,11 +7,11 @@ const INSET = 0.92
 /**
  * The shield's outline, its inner rule drawn at `INSET` of it.
  */
-const OUTLINE  = 'M-76 -86H76V10C76 60 30 84 0 96C-30 84 -76 60 -76 10Z'
+const OUTLINE = 'M-76 -86H76V10C76 60 30 84 0 96C-30 84 -76 60 -76 10Z'
 const READINGS = [
-  { href: undefined,                                  label: 'Version', value: data.version, y: -65.5 },
-  { href: `${data.repository}/commit/${data.commit}`, label: 'Commit',  value: data.commit,  y: 22 },
-  { href: `https://docs.rs/sgp4/${data.sgp4}`,        label: 'sgp4',    value: data.sgp4,    y: 54 }
+  { href: undefined, label: 'Version', value: data.version, y: -65.5 },
+  { href: `${data.repository}/commit/${data.commit}`, label: 'Commit', value: data.commit, y: 22 },
+  { href: `https://docs.rs/sgp4/${data.sgp4}`, label: 'sgp4', value: data.sgp4, y: 54 }
 ]
 /**
  * The scale under the version, a tick every 5 units and every fourth one long.
@@ -42,20 +42,17 @@ export default defineComponent(
         return (
           <text key={label} class={['caps', { scroll }]} text-anchor="middle" y={y}>
             <tspan class={['label', scroll ? 'fill-page/82' : 'fill-dim']}>{`${label} `}</tspan>
-            {href
-              ? (
-                <a href={href}>
-                  <tspan
-                    class={[
-                      'value [a:is(:hover,:focus-visible)_&]:underline',
-                      scroll ? 'fill-page font-bold' : 'fill-u'
-                    ]}
-                  >
-                    {value}
-                  </tspan>
-                </a>
-              )
-              : <tspan class="value fill-ink">{value}</tspan>}
+            {href ? (
+              <a href={href}>
+                <tspan
+                  class={['value [a:is(:hover,:focus-visible)_&]:underline', scroll ? 'fill-page font-bold' : 'fill-u']}
+                >
+                  {value}
+                </tspan>
+              </a>
+            ) : (
+              <tspan class="value fill-ink">{value}</tspan>
+            )}
           </text>
         )
       })}

@@ -1,17 +1,19 @@
 // @vitest-environment happy-dom
-import { mount }                     from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { afterEach, expect, it, vi } from 'vitest'
-import { nextTick }                  from 'vue'
+import { nextTick } from 'vue'
 
-import { DAY }      from '../../../docs/.vitepress/lib/orbit/catalog.ts'
+import { DAY } from '../../../docs/.vitepress/lib/orbit/catalog.ts'
 import { freshSky } from '../common/sky.ts'
 
 vi.mock('../../../docs/.vitepress/lib/site/provenance.data.ts', () => import('../common/provenance.ts'))
 
 const FETCHED = Date.parse('2026-11-06T18:53:57Z')
-const HOUR    = DAY / 24
+const HOUR = DAY / 24
 
-afterEach(() => { vi.useRealTimers() })
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 /**
  * Mounts the stamp over a fresh copy of the shared state at `since`
@@ -27,12 +29,19 @@ const mounted = async (count?: number, since = 2 * HOUR) => {
 
 it.each([
   [
-      'opens on the shield, then counts the satellites the catalog holds beside the day and time it was '
-    + 'fetched and how long ago, in UTC and en-US',
+    'opens on the shield, then counts the satellites the catalog holds beside the day and time it was ' +
+      'fetched and how long ago, in UTC and en-US',
     12_345,
-    ['12,345', `${new Intl.DateTimeFormat('en-US', {
-      day: 'numeric', hour: 'numeric', minute: '2-digit', month: 'short', timeZone: 'UTC'
-    }).format(FETCHED)}, 2 hours ago`]
+    [
+      '12,345',
+      `${new Intl.DateTimeFormat('en-US', {
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        month: 'short',
+        timeZone: 'UTC'
+      }).format(FETCHED)}, 2 hours ago`
+    ]
   ],
   ['opens on the shield and holds no count and no time until the catalog loads', undefined, ['', '']]
 ])('%s', async (_, count, readings) => {
@@ -56,7 +65,7 @@ it.each([
 
 it('moves the age on while the page stays open', async () => {
   const { footer, sky } = await mounted(16_904, HOUR)
-  sky.now.value        += HOUR / 1000
+  sky.now.value += HOUR / 1000
   await nextTick()
   expect(footer.findAll('dd')[1].text()).toMatch(/, 2 hours ago$/)
 })

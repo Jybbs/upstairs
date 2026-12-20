@@ -1,5 +1,5 @@
 import * as catalog from '../../../docs/.vitepress/lib/orbit/catalog.ts'
-import full         from '../fixtures/records.json' with { type: 'json' }
+import full from '../fixtures/records.json' with { type: 'json' }
 
 /**
  * A catalog of 5000 records, enough to pass each check on the size of an

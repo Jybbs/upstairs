@@ -15,10 +15,10 @@ export type Env = Record<string, string> & { STAND_IN_CALLS: string }
  * arguments, its exit status, and what it printed.
  */
 export interface TaskRun {
-  calls  : string[][]
-  code   : number
-  stderr : string
-  stdout : string
+  calls: string[][]
+  code: number
+  stderr: string
+  stdout: string
 }
 
 /**
@@ -31,7 +31,10 @@ export const STAND_IN_PATH = [join(import.meta.dirname, 'check'), process.env.PA
  * Each call a stand-in recorded in `file`, as its arguments.
  */
 export const callsIn = async (file: string): Promise<string[][]> =>
-  (await Bun.file(file).text()).split('\n').filter(Boolean).map(call => call.split('\t'))
+  (await Bun.file(file).text())
+    .split('\n')
+    .filter(Boolean)
+    .map(call => call.split('\t'))
 
 /**
  * Runs the task file at `.mise/tasks/<task>` of the worktree from `cwd` under
@@ -40,11 +43,11 @@ export const callsIn = async (file: string): Promise<string[][]> =>
  * call counted, the last repeating.
  */
 export async function runTask(
-  task : string,
-  cwd  : string,
-  env  : Env,
-  args : string[]          = [],
-  exit : number | number[] = 0
+  task: string,
+  cwd: string,
+  env: Env,
+  args: string[] = [],
+  exit: number | number[] = 0
 ): Promise<TaskRun> {
   await Bun.write(env.STAND_IN_CALLS, '')
   const result = await $`${join(ROOT, '.mise/tasks', task)} ${args}`
@@ -53,9 +56,9 @@ export async function runTask(
     .nothrow()
     .quiet()
   return {
-    calls  : await callsIn(env.STAND_IN_CALLS),
-    code   : result.exitCode,
-    stderr : result.stderr.toString(),
-    stdout : result.stdout.toString()
+    calls: await callsIn(env.STAND_IN_CALLS),
+    code: result.exitCode,
+    stderr: result.stderr.toString(),
+    stdout: result.stdout.toString()
   }
 }

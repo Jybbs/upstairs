@@ -1,27 +1,50 @@
 import { chmod, cp, mkdir, rename } from 'node:fs/promises'
 import { dirname, join, relative } from 'node:path'
 
-import { $ }        from 'bun'
+import { $ } from 'bun'
 import { describe } from 'vitest'
 
-import { ROOT }            from '../common/reads.ts'
+import { ROOT } from '../common/reads.ts'
 import { it as scratched } from '../common/scratch.ts'
 import { callsIn, runTask } from '../common/tasks.ts'
 
 const MISE = Bun.which('mise')!
 
 const CHECKED = ['crate:affected', 'lock:mise', 'site:affected', 'site:lint', 'site:typecheck']
-const SKIP    = 'sources up-to-date, skipping'
-const SUITE   = '#!/usr/bin/env bash\n#MISE sources = ["docs/**"]\nmkdir -p .cache/coverage\necho site:test >> "$CALLS"\n'
+const SKIP = 'sources up-to-date, skipping'
+const SUITE = '#!/usr/bin/env bash\n#MISE sources = ["docs/**"]\nmkdir -p .cache/coverage\necho site:test >> "$CALLS"\n'
 
 const SKIPPING = [
-  'catalog:bundle', 'crate:lint', 'crate:notices', 'crate:test', 'lock:check', 'lock:mise', 'repo:audit',
-  'site:check', 'site:coverage', 'site:cruft', 'site:lint', 'site:links', 'site:reel', 'site:test',
+  'catalog:bundle',
+  'crate:lint',
+  'crate:notices',
+  'crate:test',
+  'lock:check',
+  'lock:mise',
+  'repo:audit',
+  'site:check',
+  'site:coverage',
+  'site:cruft',
+  'site:lint',
+  'site:links',
+  'site:reel',
+  'site:test',
   'site:typecheck'
 ]
 const UNSKIPPING = [
-  'catalog:fetch', 'catalog:login', 'catalog:mint', 'catalog:run', 'crate:affected', 'lock:audit',
-  'lock:lift', 'lock:sync', 'repo:labels', 'repo:lint', 'repo:rulesets', 'site:affected', 'site:press'
+  'catalog:fetch',
+  'catalog:login',
+  'catalog:mint',
+  'catalog:run',
+  'crate:affected',
+  'lock:audit',
+  'lock:lift',
+  'lock:sync',
+  'repo:labels',
+  'repo:lint',
+  'repo:rulesets',
+  'site:affected',
+  'site:press'
 ]
 
 /**
@@ -55,7 +78,15 @@ class Project {
   async commit(...flags: string[]): Promise<void> {
     await this.git('add', '--all')
     await this.git(
-      '-c', 'user.email=fresh@upstairs.fyi', '-c', 'user.name=fresh', 'commit', '-m', 'change', '-q', ...flags
+      '-c',
+      'user.email=fresh@upstairs.fyi',
+      '-c',
+      'user.name=fresh',
+      'commit',
+      '-m',
+      'change',
+      '-q',
+      ...flags
     )
   }
 
@@ -66,7 +97,7 @@ class Project {
   /**
    * Runs `site:check` and returns its exit status and what it printed.
    */
-  async check(fail = 0, task = 'site:check'): Promise<{ code: number, out: string }> {
+  async check(fail = 0, task = 'site:check'): Promise<{ code: number; out: string }> {
     await this.write('calls', '')
     const run = await $`${MISE} run ${task}`
       .cwd(this.root)
@@ -90,7 +121,16 @@ class Project {
   async advance(): Promise<void> {
     const tree = (await this.git('rev-parse', 'HEAD^{tree}')).trim()
     const main = await this.git(
-      '-c', 'user.email=fresh@upstairs.fyi', '-c', 'user.name=fresh', 'commit-tree', tree, '-p', 'HEAD', '-m', 'main'
+      '-c',
+      'user.email=fresh@upstairs.fyi',
+      '-c',
+      'user.name=fresh',
+      'commit-tree',
+      tree,
+      '-p',
+      'HEAD',
+      '-m',
+      'main'
     )
     await this.git('update-ref', 'refs/remotes/origin/main', main.trim())
   }
@@ -100,7 +140,8 @@ class Project {
    */
   async coverable(): Promise<void> {
     await Promise.all([
-      this.stand('crate:compile'), this.stand('site:install'),
+      this.stand('crate:compile'),
+      this.stand('site:install'),
       mkdir(join(this.root, '.mise/tasks/site'), { recursive: true })
     ])
     await cp(join(ROOT, '.mise/tasks/site/coverage'), join(this.root, '.mise/tasks/site/coverage'))
@@ -118,11 +159,11 @@ class Project {
 
   private env() {
     return {
-      CALLS                     : join(this.root, 'calls'),
-      GIT_CONFIG_NOSYSTEM       : '1',
-      HOME                      : this.root,
-      MISE_TRUSTED_CONFIG_PATHS : this.root,
-      PATH                      : process.env.PATH ?? ''
+      CALLS: join(this.root, 'calls'),
+      GIT_CONFIG_NOSYSTEM: '1',
+      HOME: this.root,
+      MISE_TRUSTED_CONFIG_PATHS: this.root,
+      PATH: process.env.PATH ?? ''
     }
   }
 
@@ -137,10 +178,9 @@ const it = scratched.extend('project', ({ scratch }) => Project.laid(scratch))
 
 describe.concurrent('site:check', () => {
   it('skips a second run over an unchanged tree', async ({ expect, project }) => {
-    const first  = await project.check()
+    const first = await project.check()
     const second = await project.check()
-    expect([first.code, await project.checked(), second.code, second.out.includes(SKIP)])
-      .toEqual([0, [], 0, true])
+    expect([first.code, await project.checked(), second.code, second.out.includes(SKIP)]).toEqual([0, [], 0, true])
     expect(first.out.includes(SKIP)).toBe(false)
   })
 
@@ -151,7 +191,8 @@ describe.concurrent('site:check', () => {
       await project.write(path, 'edited\n')
       expect((await project.check()).code).toBe(0)
       expect(await project.checked()).toEqual(CHECKED)
-    })
+    }
+  )
 
   it('runs every task again once origin/main names another commit', async ({ expect, project }) => {
     await project.check()
@@ -167,14 +208,14 @@ describe.concurrent('site:check', () => {
       await project.write(path, 'edited\n')
       expect((await project.check()).out).toContain(SKIP)
       expect(await project.checked()).toEqual([])
-    })
+    }
+  )
 
   it('skips a second run where origin/main names no commit', async ({ expect, project }) => {
     await project.git('update-ref', '-d', 'refs/remotes/origin/main')
-    const first  = await project.check()
+    const first = await project.check()
     const second = await project.check()
-    expect([first.code, second.code, await project.checked(), second.out.includes(SKIP)])
-      .toEqual([0, 0, [], true])
+    expect([first.code, second.code, await project.checked(), second.out.includes(SKIP)]).toEqual([0, 0, [], true])
   })
 
   it('runs again after a failed run, which leaves no record of a pass', async ({ expect, project }) => {
@@ -184,11 +225,15 @@ describe.concurrent('site:check', () => {
   })
 })
 
-type Listed = { depends: string[], dir: string, name: string, sources: string[] }
+type Listed = { depends: string[]; dir: string; name: string; sources: string[] }
 
 const named = async (...names: string[]): Promise<Listed[]> => {
   const tasks: Listed[] = JSON.parse(
-    await $`${MISE} tasks ls --hidden --json`.cwd(ROOT).env({ ...process.env, MISE_TRUSTED_CONFIG_PATHS: ROOT }).quiet().text()
+    await $`${MISE} tasks ls --hidden --json`
+      .cwd(ROOT)
+      .env({ ...process.env, MISE_TRUSTED_CONFIG_PATHS: ROOT })
+      .quiet()
+      .text()
   )
   return tasks.filter(task => names.includes(task.name))
 }
@@ -220,12 +265,15 @@ describe.concurrent('site:coverage', () => {
   it('skips while .cache/coverage stands and runs the suite again once it is gone', async ({ expect, project }) => {
     await project.coverable()
     await project.check(0, 'site:coverage')
-    const kept      = await project.check(0, 'site:coverage')
+    const kept = await project.check(0, 'site:coverage')
     const keptCalls = await project.checked()
     await project.gone('.cache/coverage')
     await project.check(0, 'site:coverage')
-    expect([kept.out.includes(SKIP), keptCalls.includes('site:test'), (await project.checked()).includes('site:test')])
-      .toEqual([true, false, true])
+    expect([
+      kept.out.includes(SKIP),
+      keptCalls.includes('site:test'),
+      (await project.checked()).includes('site:test')
+    ]).toEqual([true, false, true])
   })
 })
 
@@ -241,7 +289,9 @@ describe.concurrent('the lints', () => {
 
   it('site:lint denies a disabled test under the Vitest plugin', async ({ expect, scratch }) => {
     const [call] = (await runTask('site/lint', scratch, { STAND_IN_CALLS: join(scratch, 'calls') })).calls
-    expect([call.join(' ').includes('--deny vitest/no-disabled-tests'), call.includes('--vitest-plugin')])
-      .toEqual([true, true])
+    expect([call.join(' ').includes('--deny vitest/no-disabled-tests'), call.includes('--vitest-plugin')]).toEqual([
+      true,
+      true
+    ])
   })
 })

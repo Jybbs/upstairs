@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { mount }      from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 
 import { kindColor } from '../../../docs/.vitepress/lib/site/palette.ts'
-import Icon          from '../../../docs/.vitepress/theme/Icon.tsx'
+import Icon from '../../../docs/.vitepress/theme/Icon.tsx'
 
 it.each([
   ['tints a kind’s mark in the kind’s color', 'crewed', kindColor('crewed')],

@@ -1,17 +1,17 @@
-import { TOML }         from 'bun'
+import { TOML } from 'bun'
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
 import { afterEach, expect, it, vi } from 'vitest'
 
-import loader   from '../../../../docs/.vitepress/lib/site/provenance.data.ts'
+import loader from '../../../../docs/.vitepress/lib/site/provenance.data.ts'
 import manifest from '../../../../package.json' with { type: 'json' }
 
 vi.mock('node:child_process', () => ({ execFileSync: vi.fn(() => 'ec695b9\n') }))
 
-const LOCK   = new URL('../../../../rust/Cargo.lock', import.meta.url)
+const LOCK = new URL('../../../../rust/Cargo.lock', import.meta.url)
 const LOCKED = TOML.parse(readFileSync(LOCK, 'utf8')) as {
-  package: { name: string, version: string }[]
+  package: { name: string; version: string }[]
 }
 
 afterEach(() => vi.unstubAllEnvs())
@@ -19,10 +19,10 @@ afterEach(() => vi.unstubAllEnvs())
 it('reads the manifest version and repository, the commit at HEAD, and the locked sgp4', async () => {
   vi.stubEnv('SHA', undefined)
   expect(await loader.load([])).toEqual({
-    commit     : 'ec695b9',
-    repository : manifest.repository.url,
-    sgp4       : LOCKED.package.find(({ name }) => name === 'sgp4')?.version,
-    version    : manifest.version
+    commit: 'ec695b9',
+    repository: manifest.repository.url,
+    sgp4: LOCKED.package.find(({ name }) => name === 'sgp4')?.version,
+    version: manifest.version
   })
   expect(execFileSync).toHaveBeenCalledWith('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' })
 })

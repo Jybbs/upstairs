@@ -5,7 +5,7 @@
  */
 
 import { timeOf, type Record } from './catalog.ts'
-import { kindOf, type Kind }   from './kinds.ts'
+import { kindOf, type Kind } from './kinds.ts'
 
 /**
  * One pass of a satellite over a spot within a window, with its times in
@@ -13,28 +13,31 @@ import { kindOf, type Kind }   from './kinds.ts'
  * shares.
  */
 export interface Pass extends Satellite {
-  earlier : boolean
-  heading : number | null
-  height  : number
-  key     : string
-  later   : boolean
-  peak    : number
-  peakAt  : number
-  range   : number
-  riseAt  : number
-  riseAz  : number
-  setAt   : number
-  setAz   : number
+  earlier: boolean
+  heading: number | null
+  height: number
+  key: string
+  later: boolean
+  peak: number
+  peakAt: number
+  range: number
+  riseAt: number
+  riseAz: number
+  setAt: number
+  setAz: number
 }
 
 export interface Satellite {
-  epoch : number
-  id    : number
-  kind  : Kind
-  name  : string
+  epoch: number
+  id: number
+  kind: Kind
+  name: string
 }
 
-export interface Spot { latitude: number, longitude: number }
+export interface Spot {
+  latitude: number
+  longitude: number
+}
 
 /**
  * A pass as the WebAssembly module traces it, before it is joined to its
@@ -71,25 +74,25 @@ export const minuteOf = (time: number) => Math.floor(time / 60_000) * 60_000
  */
 export const passOf = (satellite: Satellite, traced: Traced): Pass => ({
   ...satellite,
-  earlier : traced.earlier,
-  heading : traced.heading ?? null,
-  height  : traced.height,
-  key     : `${satellite.id}/${traced.riseAt}`,
-  later   : traced.later,
-  peak    : traced.peak,
-  peakAt  : traced.peakAt,
-  range   : traced.range,
-  riseAt  : traced.riseAt,
-  riseAz  : traced.riseAz,
-  setAt   : traced.setAt,
-  setAz   : traced.setAz
+  earlier: traced.earlier,
+  heading: traced.heading ?? null,
+  height: traced.height,
+  key: `${satellite.id}/${traced.riseAt}`,
+  later: traced.later,
+  peak: traced.peak,
+  peakAt: traced.peakAt,
+  range: traced.range,
+  riseAt: traced.riseAt,
+  riseAz: traced.riseAz,
+  setAt: traced.setAt,
+  setAz: traced.setAz
 })
 
 /**
  * Counts the samples a window of `minutes` takes at `step` seconds apart, both
  * ends included.
  */
-export const samplesFor = (minutes: number, step: number): number => Math.floor(minutes * 60 / step) + 1
+export const samplesFor = (minutes: number, step: number): number => Math.floor((minutes * 60) / step) + 1
 
 /**
  * Reads a whole catalog into the satellites a scan names, in the order of its
@@ -97,8 +100,8 @@ export const samplesFor = (minutes: number, step: number): number => Math.floor(
  */
 export const satellitesOf = (records: readonly Record[]): Satellite[] =>
   records.map(({ EPOCH, NORAD_CAT_ID: id, OBJECT_NAME: name }) => ({
-    epoch : timeOf(EPOCH),
-    id    : id,
-    kind  : kindOf(name),
-    name  : name
+    epoch: timeOf(EPOCH),
+    id: id,
+    kind: kindOf(name),
+    name: name
   }))

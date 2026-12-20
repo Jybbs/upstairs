@@ -10,8 +10,7 @@ import { vi } from 'vitest'
  */
 export const stubSubtle = () => {
   const { subtle } = crypto
-  const equal      = vi.fn((a: ArrayBuffer, b: ArrayBuffer) =>
-    timingSafeEqual(new Uint8Array(a), new Uint8Array(b)))
+  const equal = vi.fn((a: ArrayBuffer, b: ArrayBuffer) => timingSafeEqual(new Uint8Array(a), new Uint8Array(b)))
   vi.stubGlobal('crypto', { subtle: { digest: subtle.digest.bind(subtle), timingSafeEqual: equal } })
   return equal
 }

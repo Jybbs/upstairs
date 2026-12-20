@@ -1,15 +1,20 @@
-import { useEventListener }                  from '@vueuse/core'
-import * as tabs                            from '@zag-js/tabs'
-import { normalizeProps, useMachine }       from '@zag-js/vue'
+import { useEventListener } from '@vueuse/core'
+import * as tabs from '@zag-js/tabs'
+import { normalizeProps, useMachine } from '@zag-js/vue'
 import { computed, defineComponent, onMounted, ref, useId } from 'vue'
 
 import * as seals from '../lib/site/seals.ts'
-import Seal       from './Seal.tsx'
-import Strokes    from './Strokes.tsx'
+import Seal from './Seal.tsx'
+import Strokes from './Strokes.tsx'
 
 type Mark = keyof typeof seals.CHIP_MARKS
 
-const chip = (label: string, mark?: Mark) => <li class="credits-chip caps">{mark && markOf(mark)}{label}</li>
+const chip = (label: string, mark?: Mark) => (
+  <li class="credits-chip caps">
+    {mark && markOf(mark)}
+    {label}
+  </li>
+)
 
 const markOf = (name: Mark) => (
   <svg class="credits-mark" viewBox="0 0 16 16" aria-hidden="true">
@@ -24,13 +29,16 @@ const openMapTiles = (source: seals.Source) => (
       <dt class="caps">Supplies</dt>
       <dd>The schema the map’s tiles follow, served through OpenFreeMap</dd>
       <dt class="caps">Notice</dt>
-      <dd><q>© OpenMapTiles</q></dd>
+      <dd>
+        <q>© OpenMapTiles</q>
+      </dd>
       <dt class="caps">License</dt>
       <dd>
-        <a href="https://creativecommons.org/licenses/by/4.0/">{source.license}</a>,
-        § 3(a)(1) sets the notice
+        <a href="https://creativecommons.org/licenses/by/4.0/">{source.license}</a>, § 3(a)(1) sets the notice
         <br />
-        <a class="credits-address" href="https://openmaptiles.org/">openmaptiles.org</a>
+        <a class="credits-address" href="https://openmaptiles.org/">
+          openmaptiles.org
+        </a>
       </dd>
     </dl>
   </>
@@ -43,23 +51,34 @@ const openStreetMap = (source: seals.Source) => (
       <span class="credits-chip credits-held caps">{source.license}</span>
     </div>
     <p class="credits-lede">
-      Every <strong>lake</strong>, <strong>coastline</strong>, and <strong>border</strong> on the map is drawn
-      from <em>OpenStreetMap</em>’s data, open under a license that requires this credit.
+      Every <strong>lake</strong>, <strong>coastline</strong>, and <strong>border</strong> on the map is drawn from{' '}
+      <em>OpenStreetMap</em>’s data, open under a license that requires this credit.
     </p>
     <dl class="credits-rows">
       <dt class="caps">Supplies</dt>
       <dd>
         <ul class="credits-chips">
-          {chip('Lakes', 'lakes')}{chip('Coastlines', 'coasts')}{chip('Borders', 'borders')}
+          {chip('Lakes', 'lakes')}
+          {chip('Coastlines', 'coasts')}
+          {chip('Borders', 'borders')}
         </ul>
       </dd>
       <dt class="caps">Carried by</dt>
-      <dd><ul class="credits-chips">{chip('OpenFreeMap', 'tiles')}{chip('OpenMapTiles schema')}</ul></dd>
+      <dd>
+        <ul class="credits-chips">
+          {chip('OpenFreeMap', 'tiles')}
+          {chip('OpenMapTiles schema')}
+        </ul>
+      </dd>
       <dt class="caps">Notice</dt>
       <dd>
         <blockquote class="credits-quote">
-          <p><span class="credits-sign">©</span> OpenStreetMap contributors</p>
-          <footer class="caps">Set by ODbL <span class="credits-clause">§ 4.3</span></footer>
+          <p>
+            <span class="credits-sign">©</span> OpenStreetMap contributors
+          </p>
+          <footer class="caps">
+            Set by ODbL <span class="credits-clause">§ 4.3</span>
+          </footer>
         </blockquote>
       </dd>
       <dt class="caps">License</dt>
@@ -86,7 +105,9 @@ const spaceTrack = (source: seals.Source) => (
       <dd>
         None published, only approval to redistribute on the condition that the source is cited
         <br />
-        <a class="credits-address" href="https://www.space-track.org/">space-track.org</a>
+        <a class="credits-address" href="https://www.space-track.org/">
+          space-track.org
+        </a>
       </dd>
     </dl>
   </>
@@ -110,23 +131,25 @@ const terrainTiles = (source: seals.Source) => (
     <ul class="credits-providers">
       {seals.PROVIDERS.map(({ license, notice, region }) => (
         <li>
-          <span class="caps">{region} · {license}</span>
+          <span class="caps">
+            {region} · {license}
+          </span>
           <q>{notice}</q>
         </li>
       ))}
     </ul>
     <p class="credits-free">
-      The United States’ 3DEP and the global GMTED2010 and ETOPO1 data are in the public domain, and SRTM
-      is in the public domain within the United States, its specification asserting copyright outside it.
+      The United States’ 3DEP and the global GMTED2010 and ETOPO1 data are in the public domain, and SRTM is in the
+      public domain within the United States, its specification asserting copyright outside it.
     </p>
   </>
 )
 
 const RECORDS = {
-  omt : openMapTiles,
-  osm : openStreetMap,
-  st  : spaceTrack,
-  tt  : terrainTiles
+  omt: openMapTiles,
+  osm: openStreetMap,
+  st: spaceTrack,
+  tt: terrainTiles
 } satisfies Record<seals.Source['id'], (source: seals.Source) => unknown>
 
 /**
@@ -137,19 +160,24 @@ const RECORDS = {
  */
 export default defineComponent(
   () => {
-    const id      = useId()
-    const chosen  = ref<string>(seals.SOURCES[0].id)
+    const id = useId()
+    const chosen = ref<string>(seals.SOURCES[0].id)
     const anchors = Object.fromEntries(seals.SOURCES.map(source => [source.id, seals.sealAnchorOf(source)]))
-    const service = useMachine(tabs.machine, computed(() => ({
-      id            : id,
-      ids           : {
-        content : (value: string) => `${id}-${value}`,
-        trigger : (value: string) => anchors[value]!
-      },
-      onValueChange : ({ value }: tabs.ValueChangeDetails) => { chosen.value = value },
-      translations  : { listLabel: 'The sources credited' },
-      value         : chosen.value
-    })))
+    const service = useMachine(
+      tabs.machine,
+      computed(() => ({
+        id: id,
+        ids: {
+          content: (value: string) => `${id}-${value}`,
+          trigger: (value: string) => anchors[value]!
+        },
+        onValueChange: ({ value }: tabs.ValueChangeDetails) => {
+          chosen.value = value
+        },
+        translations: { listLabel: 'The sources credited' },
+        value: chosen.value
+      }))
+    )
     const strip = computed(() => tabs.connect(service, normalizeProps))
 
     const follow = () => {

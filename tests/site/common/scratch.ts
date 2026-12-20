@@ -1,6 +1,6 @@
 import { mkdtempDisposable } from 'node:fs/promises'
-import { tmpdir }            from 'node:os'
-import { join }              from 'node:path'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 
 import { test } from 'vitest'
 

@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { followFootnotes } from '../../../../docs/.vitepress/lib/site/landing.ts'
 
-const MARKER = (n: string) => `<sup class="footnote-ref"><a href="#footnote1">1</a>`
-                            + `<a class="footnote-anchor" id="footnote-ref1${n}"></a></sup>`
+const MARKER = (n: string) =>
+  `<sup class="footnote-ref"><a href="#footnote1">1</a>` +
+  `<a class="footnote-anchor" id="footnote-ref1${n}"></a></sup>`
 const RETURN = (n: string) => `<a href="#footnote-ref1${n}" class="footnote-backref">↑</a>`
 
 let page: Document
@@ -28,9 +29,10 @@ beforeEach(() => {
     add(...args)
   })
   page = document.implementation.createHTMLDocument()
-  page.body.innerHTML = `<p>A${MARKER('')} and B${MARKER(':1')}.</p><section class="footnotes"><ol>`
-                      + '<li id="footnote1" class="footnote-item" tabindex="-1">Entry.'
-                      + `<span class="fn-backs">${RETURN('')}${RETURN(':1')}</span></li></ol></section>`
+  page.body.innerHTML =
+    `<p>A${MARKER('')} and B${MARKER(':1')}.</p><section class="footnotes"><ol>` +
+    '<li id="footnote1" class="footnote-item" tabindex="-1">Entry.' +
+    `<span class="fn-backs">${RETURN('')}${RETURN(':1')}</span></li></ol></section>`
   location.hash = '#footnote1'
   followFootnotes(page)
 })
@@ -49,8 +51,9 @@ it('marks the entry the address lands on as the page loads', () => {
 it('marks the entry a marker leads to and the return back to that marker', () => {
   follow('a[href="#footnote1"]:first-child')
   expect(marked()).toEqual(['footnote1'])
-  expect([...page.querySelectorAll('[aria-current]')].map(node => node.getAttribute('href')))
-    .toEqual(['#footnote-ref1'])
+  expect([...page.querySelectorAll('[aria-current]')].map(node => node.getAttribute('href'))).toEqual([
+    '#footnote-ref1'
+  ])
 })
 
 it('marks the marker a return leads to and clears the entry', () => {

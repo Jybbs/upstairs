@@ -8,8 +8,8 @@ export interface Served {
 }
 
 export const HEADERS = {
-  'cache-control' : 'public, max-age=3600, stale-while-revalidate=7200',
-  'content-type'  : 'application/octet-stream'
+  'cache-control': 'public, max-age=3600, stale-while-revalidate=7200',
+  'content-type': 'application/octet-stream'
 }
 
 /**
@@ -17,10 +17,10 @@ export const HEADERS = {
  * with 503 while Workers KV holds none, and every other request with 404.
  */
 export const serve = async (
-  cache   : Pick<Cache, 'match' | 'put'>,
-  env     : Served,
-  request : Request,
-  later   : (promise: Promise<unknown>) => void
+  cache: Pick<Cache, 'match' | 'put'>,
+  env: Served,
+  request: Request,
+  later: (promise: Promise<unknown>) => void
 ): Promise<Response> => {
   if (new URL(request.url).pathname !== `/${FILE}` || request.method !== 'GET')
     return new Response(null, { status: 404 })

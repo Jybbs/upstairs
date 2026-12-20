@@ -1,13 +1,13 @@
 import { computed, defineComponent } from 'vue'
 
 import { BOUNDS, boundOf, slantOf } from '../lib/orbit/compass.ts'
-import type { Pass }                from '../lib/orbit/scan.ts'
-import { kindColor }                from '../lib/site/palette.ts'
-import { sky }                      from '../lib/state/sky.ts'
-import Icon                         from './Icon.tsx'
-import KindTag                      from './KindTag.tsx'
-import PassSky                      from './PassSky.tsx'
-import SatelliteName                from './SatelliteName.tsx'
+import type { Pass } from '../lib/orbit/scan.ts'
+import { kindColor } from '../lib/site/palette.ts'
+import { sky } from '../lib/state/sky.ts'
+import Icon from './Icon.tsx'
+import KindTag from './KindTag.tsx'
+import PassSky from './PassSky.tsx'
+import SatelliteName from './SatelliteName.tsx'
 
 /**
  * Reads the pinned pass: its name and kind, how far it stands, how high it
@@ -17,8 +17,7 @@ import SatelliteName                from './SatelliteName.tsx'
 export default defineComponent(
   (props: { pass: Pass }) => {
     const bound = computed(() => boundOf(props.pass))
-    const ends  = computed(() =>
-      [Math.max(props.pass.riseAt, 0), Math.min(props.pass.setAt, sky.span)] as const)
+    const ends = computed(() => [Math.max(props.pass.riseAt, 0), Math.min(props.pass.setAt, sky.span)] as const)
     const index = computed(() => sky.tracks.passes.indexOf(props.pass))
 
     /**
@@ -26,9 +25,10 @@ export default defineComponent(
      * window, reading its elevation into `sky.tracks`, or null while it is
      * down.
      */
-    const slantAt = (seconds: number) => sky.tracks.at(index.value, seconds) && sky.tracks.elevation >= 0
-      ? slantOf(props.pass.height, sky.tracks.elevation)
-      : null
+    const slantAt = (seconds: number) =>
+      sky.tracks.at(index.value, seconds) && sky.tracks.elevation >= 0
+        ? slantOf(props.pass.height, sky.tracks.elevation)
+        : null
 
     /**
      * The farthest the satellite stands from the spot while it is up in the
@@ -58,20 +58,18 @@ export default defineComponent(
     /**
      * Reads the share of the rail's length a distance from the spot stands at.
      */
-    const railAt  = (range: number) => `${Math.min(range / (farthest.value || 1), 1) * 100}%`
+    const railAt = (range: number) => `${Math.min(range / (farthest.value || 1), 1) * 100}%`
     const nearest = computed(() => railAt(props.pass.range))
 
     return () => (
       <div class="flex flex-col gap-2">
-        <SatelliteName
-          name={props.pass.name}
-          class="text-[22px] leading-tight tracking-tight text-balance text-ink"
-        />
+        <SatelliteName name={props.pass.name} class="text-[22px] leading-tight tracking-tight text-balance text-ink" />
         <p class="flex items-center gap-2">
           <KindTag kind={props.pass.kind} />
           <span class="h-px flex-1 bg-rule" />
           <span class="caps inline-flex items-center gap-1 text-soft">
-            <Icon name={BOUNDS[bound.value].mark} />{BOUNDS[bound.value].label}
+            <Icon name={BOUNDS[bound.value].mark} />
+            {BOUNDS[bound.value].label}
           </span>
         </p>
         <dl
@@ -84,8 +82,7 @@ export default defineComponent(
           <div class="pr-2.5">
             <dt>{now.value ? 'Km away' : 'Km nearest'}</dt>
             <dd>
-              {(now.value ? Math.round(now.value.range / 10) * 10 : Math.round(props.pass.range))
-                .toLocaleString()}
+              {(now.value ? Math.round(now.value.range / 10) * 10 : Math.round(props.pass.range)).toLocaleString()}
             </dd>
           </div>
           <div class="pr-3">

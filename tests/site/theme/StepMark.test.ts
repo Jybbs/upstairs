@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { mount }      from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { expect, it } from 'vitest'
 
 import type { Mark } from '../../../docs/.vitepress/lib/state/words.ts'
-import StepMark      from '../../../docs/.vitepress/theme/StepMark.tsx'
+import StepMark from '../../../docs/.vitepress/theme/StepMark.tsx'
 
 it.each([
   ['fills a disc once the step is done', 'done', ['circle.fill-u']],

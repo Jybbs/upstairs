@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs'
-import { join }         from 'node:path'
+import { join } from 'node:path'
 
-import { mount }                               from '@vue/test-utils'
+import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import * as guide         from '../../../docs/.vitepress/lib/site/guide.ts'
-import GuideFigures       from '../../../docs/.vitepress/theme/GuideFigures.tsx'
+import * as guide from '../../../docs/.vitepress/lib/site/guide.ts'
+import GuideFigures from '../../../docs/.vitepress/theme/GuideFigures.tsx'
 import { stubMatchMedia } from '../common/stubs.ts'
 
 const SHEET = new CSSStyleSheet()
@@ -15,8 +15,7 @@ const SLOTS = Object.fromEntries(guide.PARTS.map(part => [part, () => `Opening o
 const STACK = '.vp-doc :is(.guide-caption > span, .guide-opening)'
 
 const ruleOf = (selector: string, rules = SHEET.cssRules) =>
-  Array.from(rules)
-    .find(rule => rule instanceof CSSStyleRule && rule.selectorText === selector) as CSSStyleRule
+  Array.from(rules).find(rule => rule instanceof CSSStyleRule && rule.selectorText === selector) as CSSStyleRule
 
 /**
  * Mounts the figures in the page, under reduced motion where `reduced` is set,
@@ -45,46 +44,58 @@ describe('the Guide’s figures', () => {
   it.each([
     [undefined, 'map', ['2The Readout', '3Choosing the Spot', '4The Time Strip', '5The Pass List']],
     ['readout', 'readout', ['1The Map', '3Choosing the Spot', '4The Time Strip', '5The Pass List']]
-  ] as const)('with %s chosen, shows the %s on the stage and every other control in the rail',
+  ] as const)(
+    'with %s chosen, shows the %s on the stage and every other control in the rail',
     async (part, shown, rows) => {
       const { wrapper } = await mounted(part)
       expect(wrapper.get('.guide-stage').attributes('aria-label')).toBe(guide.CONTROLS[shown].title)
       expect(wrapper.findAll('.guide-row').map(row => row.text())).toEqual(rows)
-    })
+    }
+  )
 
   it('stacks every opening, leaving all but the chosen one inert', async () => {
     const { wrapper } = await mounted('strip')
-    expect(wrapper.findAll('.guide-opening').map(opening => [opening.text(), opening.attributes('inert')]))
-      .toEqual(guide.PARTS.map((part, at) => [
+    expect(wrapper.findAll('.guide-opening').map(opening => [opening.text(), opening.attributes('inert')])).toEqual(
+      guide.PARTS.map((part, at) => [
         `${at + 1}${guide.CONTROLS[part].title}Opening on ${part}`,
         part === 'strip' ? undefined : ''
-      ]))
+      ])
+    )
   })
 
   it('stacks every caption, leaving all but the chosen one inert', async () => {
     const { wrapper } = await mounted('spot')
-    expect(wrapper.findAll('.guide-caption > span').map(caption => [caption.text(), caption.attributes('inert')]))
-      .toEqual(guide.PARTS.map((part, at) => [
+    expect(
+      wrapper.findAll('.guide-caption > span').map(caption => [caption.text(), caption.attributes('inert')])
+    ).toEqual(
+      guide.PARTS.map((part, at) => [
         `Fig. ${at + 1} · ${guide.CONTROLS[part].caption}`,
         part === 'spot' ? undefined : ''
-      ]))
+      ])
+    )
   })
 
   it.each([
-    { property: 'display',    selector: '.vp-doc .guide-caption', shows: 'lays the captions in a grid',
-      value: 'grid' },
-    { property: 'grid-area',  selector: STACK,                    shows: 'stands each caption and opening in one cell',
-      value: '1 / 1' },
-    { property: 'visibility', selector: `${STACK}[inert]`,        shows: 'hides each caption and opening not chosen',
-      value: 'hidden' }
-  ])('$shows', ({ property, selector, value }) =>
-    expect(ruleOf(selector).style.getPropertyValue(property)).toBe(value))
+    { property: 'display', selector: '.vp-doc .guide-caption', shows: 'lays the captions in a grid', value: 'grid' },
+    { property: 'grid-area', selector: STACK, shows: 'stands each caption and opening in one cell', value: '1 / 1' },
+    {
+      property: 'visibility',
+      selector: `${STACK}[inert]`,
+      shows: 'hides each caption and opening not chosen',
+      value: 'hidden'
+    }
+  ])('$shows', ({ property, selector, value }) => expect(ruleOf(selector).style.getPropertyValue(property)).toBe(value))
 
   it('stops the rail’s transitions under reduced motion', () => {
-    const media = Array.from(SHEET.cssRules).find(rule =>
-      rule instanceof CSSMediaRule && rule.conditionText === '(prefers-reduced-motion: reduce)') as CSSMediaRule
-    expect(ruleOf('.vp-doc :is(.guide-row, .guide-slide-move, .guide-slide-enter-active)', media.cssRules)
-      .style.getPropertyValue('transition')).toBe('none')
+    const media = Array.from(SHEET.cssRules).find(
+      rule => rule instanceof CSSMediaRule && rule.conditionText === '(prefers-reduced-motion: reduce)'
+    ) as CSSMediaRule
+    expect(
+      ruleOf(
+        '.vp-doc :is(.guide-row, .guide-slide-move, .guide-slide-enter-active)',
+        media.cssRules
+      ).style.getPropertyValue('transition')
+    ).toBe('none')
   })
 
   it('focuses the stage once a row is chosen', async () => {
@@ -107,7 +118,12 @@ describe('the Guide’s figures', () => {
 
   it('links each title to its section', async () => {
     const { wrapper } = await mounted()
-    expect(wrapper.findAll('a.guide-title').map(link => link.attributes('href')))
-      .toEqual(['#the-map', '#the-readout', '#choosing-the-spot', '#the-time-strip', '#the-pass-list'])
+    expect(wrapper.findAll('a.guide-title').map(link => link.attributes('href'))).toEqual([
+      '#the-map',
+      '#the-readout',
+      '#choosing-the-spot',
+      '#the-time-strip',
+      '#the-pass-list'
+    ])
   })
 })

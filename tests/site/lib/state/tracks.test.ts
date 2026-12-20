@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { TRACK_WIDTH } from '../../../../docs/.vitepress/lib/orbit/scan.ts'
-import { Tracks }      from '../../../../docs/.vitepress/lib/state/tracks.ts'
-import { passOf }      from '../../common/passes.ts'
+import { Tracks } from '../../../../docs/.vitepress/lib/state/tracks.ts'
+import { passOf } from '../../common/passes.ts'
 
 describe('docked craft', () => {
   it('folds craft flying together into the first, and keeps a separate station apart', () => {
@@ -23,7 +23,7 @@ describe('docked craft', () => {
 describe('reading a track', () => {
   it('interpolates across the antimeridian the short way', () => {
     const tracks = new Tracks()
-    const track  = new Float32Array(2 * TRACK_WIDTH)
+    const track = new Float32Array(2 * TRACK_WIDTH)
     track.set([0, 179, 10, 0, -179, 20])
     tracks.add([passOf(1)], track, Uint32Array.of(0), 2)
     expect(tracks.at(0, 15)).toBe(true)
@@ -33,7 +33,7 @@ describe('reading a track', () => {
 
   it('reads two passes of one satellite from the samples they share', () => {
     const tracks = new Tracks()
-    const track  = Float32Array.of(9, 9, 9, 9, 9, 9, 0, 0, 0, 1, 1, 1)
+    const track = Float32Array.of(9, 9, 9, 9, 9, 9, 0, 0, 0, 1, 1, 1)
     tracks.add([passOf(1), passOf(1, { key: '1/0' })], track, Uint32Array.of(6, 6), 2)
     expect(tracks.sample(1, 1)).toBe(true)
     expect(tracks.latitude).toBe(1)
@@ -43,14 +43,14 @@ describe('reading a track', () => {
 describe('a satellite above the horizon', () => {
   it('leaves a pass out where it stands below the horizon inside its window', () => {
     const tracks = new Tracks()
-    const track  = Float32Array.of(0, 0, -10, 0, 0, 10)
+    const track = Float32Array.of(0, 0, -10, 0, 0, 10)
     tracks.add([passOf(1, { riseAt: 0, setAt: 30 })], track, Uint32Array.of(0), 2)
     expect(tracks.up(0, 0)).toBe(false)
     expect(tracks.up(0, 30)).toBe(true)
   })
 
   const tracks = new Tracks()
-  const track  = new Float32Array(121 * TRACK_WIDTH).fill(10)
+  const track = new Float32Array(121 * TRACK_WIDTH).fill(10)
   tracks.add(
     [passOf(1, { riseAt: 0, setAt: 600 }), passOf(1, { key: '1/1500', riseAt: 1500, setAt: 2100 })],
     track,
@@ -58,10 +58,19 @@ describe('a satellite above the horizon', () => {
     121
   )
 
-  it.each([[0, 0], [0, 629], [1, 1470], [1, 2129]])('places pass %i at %i seconds', (index, seconds) => {
+  it.each([
+    [0, 0],
+    [0, 629],
+    [1, 1470],
+    [1, 2129]
+  ])('places pass %i at %i seconds', (index, seconds) => {
     expect(tracks.up(index, seconds)).toBe(true)
   })
 
-  it.each([[0, 630], [1, 629]])('leaves pass %i out at %i seconds, past its samples', (index, seconds) =>
-    expect(tracks.up(index, seconds)).toBe(false))
+  it.each([
+    [0, 630],
+    [1, 629]
+  ])('leaves pass %i out at %i seconds, past its samples', (index, seconds) =>
+    expect(tracks.up(index, seconds)).toBe(false)
+  )
 })
