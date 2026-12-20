@@ -5,6 +5,7 @@ use std::f64::consts::PI;
 
 use sgp4::chrono::DateTime;
 use sgp4::{iau_epoch_to_sidereal_time, julian_years_since_j2000};
+use wasm_bindgen::JsError;
 
 /// The equatorial radius of the WGS84 ellipsoid, in kilometers.
 const AXIS: f64 = 6378.137;
@@ -55,18 +56,29 @@ pub struct Site {
 
 impl Moment {
     /// Reads the Greenwich sidereal time at a Unix time in milliseconds.
-    pub fn at(time: f64) -> Self {
-        let moment = DateTime::from_timestamp_millis(time as i64).expect("a time chrono can hold");
+    pub fn at(time: f64) -> Option<Self> {
+        if !time.is_finite() {
+            return None;
+        }
+        let moment = DateTime::from_timestamp_millis(time as i64)?;
         let years = julian_years_since_j2000(&moment.naive_utc());
         let (sin, cos) = iau_epoch_to_sidereal_time(years).sin_cos();
-        Self { time, cos, sin }
+        Some(Self { time, cos, sin })
     }
 
     /// Builds the table of moments a window samples, starting at `start` and
     /// spaced `step` seconds apart.
-    pub(crate) fn table(start: f64, samples: usize, step: f64) -> Vec<Self> {
+    pub(crate) fn table(start: f64, samples: usize, step: f64) -> Result<Vec<Self>, JsError> {
+        if !step.is_finite() {
+            return Err(JsError::new("The sample step must be finite"));
+        }
+        let invalid = || JsError::new("The sample time is outside Chrono's range");
+        if samples == 0 {
+            Self::at(start).ok_or_else(invalid)?;
+            return Ok(Vec::new());
+        }
         (0..samples)
-            .map(|sample| Self::at(start + sample as f64 * step * 1000.0))
+            .map(|sample| Self::at(start + sample as f64 * step * 1000.0).ok_or_else(invalid))
             .collect()
     }
 

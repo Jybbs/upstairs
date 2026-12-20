@@ -195,8 +195,12 @@ fn finds_each_highest_point_within_a_hundredth_of_a_degree() {
             let propagator = propagator(&RECORDS[pass.row as usize]).unwrap();
             let elevation = |seconds: f64| {
                 let time = start() + seconds * 1000.0;
-                site.look(Moment::at(time).fixed(propagator.at(time).unwrap()))
-                    .elevation
+                site.look(
+                    Moment::at(time)
+                        .unwrap()
+                        .fixed(propagator.at(time).unwrap()),
+                )
+                .elevation
             };
             let highest = |from: f64, to: f64, step: f64| {
                 let samples = ((to - from) / step).round() as usize;
@@ -277,7 +281,9 @@ fn reads_each_height_and_range_at_the_highest_point() {
             let what = |field: &str| format!("{} from {:?}, {field}", id(pass.row), sky.spot);
             let time = start() + pass.peak_at * 1000.0;
             let propagator = propagator(&RECORDS[pass.row as usize]).unwrap();
-            let fixed = Moment::at(time).fixed(propagator.at(time).unwrap());
+            let fixed = Moment::at(time)
+                .unwrap()
+                .fixed(propagator.at(time).unwrap());
             close(
                 &what("height"),
                 pass.height,
@@ -293,7 +299,11 @@ fn reads_each_height_and_range_at_the_highest_point() {
 /// answers' start.
 fn below(record: &Map<String, Value>, seconds: f64) -> Point {
     let time = start() + seconds * 1000.0;
-    Point::below(Moment::at(time).fixed(propagator(record).unwrap().at(time).unwrap()))
+    Point::below(
+        Moment::at(time)
+            .unwrap()
+            .fixed(propagator(record).unwrap().at(time).unwrap()),
+    )
 }
 
 /// Traces the satellite in `row` over `point` through the track's window,
@@ -307,5 +317,6 @@ fn trace_over(point: Point, from: f64, orbits: &Orbits, row: u32) -> Trace {
         window.samples(),
         window.step,
     )
+    .unwrap()
     .trace(orbits, &[row])
 }

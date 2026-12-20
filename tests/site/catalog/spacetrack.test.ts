@@ -148,6 +148,23 @@ describe('a query', () => {
     expect(fetcher).toHaveBeenCalledTimes(3)
   })
 
+  it.each([
+    ['OBJECT_NAME', false], ['OBJECT_NAME', 7], ['OBJECT_NAME', '   '], ['OBJECT_NAME', 'A\nB'],
+    ['OBJECT_NAME', 'A\rB'], ['EPOCH', 0], ['EPOCH', '2026-02-29T00:00:00.000000'],
+    ['EPOCH', '2026-12-02T24:00:00.000000'], ['EPOCH', '2026-11-06T11:57:30.504672Z'],
+    ['NORAD_CAT_ID', 1.5], ['NORAD_CAT_ID', '1.5'], ['NORAD_CAT_ID', ''], ['BSTAR', true],
+    ['BSTAR', false], ['BSTAR', '  '], ['BSTAR', '0x10'], ['BSTAR', '12x'], ['BSTAR', '1e'],
+    ['BSTAR', []], ['MEAN_MOTION', '1e500'], ['INCLINATION', Infinity], ['ECCENTRICITY', null]
+  ] as const)('rejects a row with %s set to %j', (field, value) => {
+    const records = [...QUERIED, { ...QUERIED[0], [field]: value }]
+    expect(() => spacetrack.queriedOf(records)).toThrow(spacetrack.Unchecked)
+  })
+
+  it('reads a complete signed exponent and a leap day beside numeric fields', () => {
+    const leap = { ...QUERIED[0], BSTAR: '-.123e+2', EPOCH: '2024-02-29T00:00:00.000000' }
+    expect(spacetrack.queriedOf([leap, ...QUERIED])[0]).toMatchObject({ BSTAR: -12.3, EPOCH: leap.EPOCH })
+  })
+
   const expected = (got: string) => `Expected a list of 5000 or more records holding every field, got ${got}`
 
   it.each([

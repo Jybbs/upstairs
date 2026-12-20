@@ -13,7 +13,7 @@ fn places_each_record_where_the_answers_do() {
             .find(|record| record["NORAD_CAT_ID"] == answer.id);
         let time = start() + answer.minutes * 60_000.0;
         let teme = propagator(record.unwrap()).unwrap().at(time).unwrap();
-        let fixed = Moment::at(time).fixed(teme);
+        let fixed = Moment::at(time).unwrap().fixed(teme);
         let point = Point::below(fixed);
         let what = |field: &str| format!("{} at {} minutes, {field}", answer.id, answer.minutes);
         for (axis, (actual, expected)) in teme.into_iter().zip(answer.teme).enumerate() {
@@ -33,5 +33,25 @@ fn places_each_record_where_the_answers_do() {
             close(&what("elevation"), look.elevation, seen.elevation, ANGLE);
             close(&what("range"), look.range, seen.range, DISTANCE);
         }
+    }
+}
+
+#[test]
+fn rejects_times_outside_the_range_of_the_frame() {
+    use sgp4::chrono::{DateTime, Utc};
+
+    let first = DateTime::<Utc>::MIN_UTC.timestamp_millis() as f64;
+    let last = DateTime::<Utc>::MAX_UTC.timestamp_millis() as f64;
+    for time in [first, last] {
+        assert!(Moment::at(time).is_some());
+    }
+    for time in [
+        first - 1.0,
+        last + 1.0,
+        f64::NAN,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    ] {
+        assert!(Moment::at(time).is_none());
     }
 }
