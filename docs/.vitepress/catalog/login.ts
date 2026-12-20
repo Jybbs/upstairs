@@ -4,7 +4,6 @@
  * it as the catalog service's secrets through `wrangler` under `--worker`.
  */
 import { type SpawnSyncOptions, spawnSync } from 'node:child_process'
-import { writeFile }                        from 'node:fs/promises'
 import { homedir }                          from 'node:os'
 import { join }                             from 'node:path'
 import { createInterface }                  from 'node:readline/promises'
@@ -34,6 +33,25 @@ interface Io {
 type Spawn = (command: string, args: string[], options: SpawnSyncOptions) => { status: number | null }
 
 const OPTIONS = { check: { type: 'boolean' }, worker: { type: 'boolean' } } as const
+
+/**
+ * Reads the pair supplied by fnox together. A partial login must never
+ * pick up the other half from a different account in the file.
+ */
+export const savedLogin = async (path: string) => {
+  const identity = process.env[spacetrack.SECRETS.identity]
+  const password = process.env[spacetrack.SECRETS.password]
+  if (identity === undefined && password === undefined) {
+    const saved = (await Netrc.read(path)).savedFor(spacetrack.HOST)
+    if (!saved.identity || !saved.password)
+      throw new spacetrack.Failure(`No Space-Track login is saved in ${path}, so save one through `
+                                 + 'mise run catalog:login')
+    return { identity: saved.identity, password: saved.password }
+  }
+  if (!identity || !password)
+    throw new spacetrack.Failure('Supply both SPACE_TRACK_IDENTITY and SPACE_TRACK_PASSWORD')
+  return { identity, password }
+}
 
 /**
  * Reads a line at a time from a terminal, where a concealed line writes
@@ -97,7 +115,7 @@ export const wrangler = (secrets: { [name: string]: string }, spawn: Spawn = spa
   spawn('bun', ['x', '--no-install', 'wrangler', 'secret', 'bulk', '--config', 'wrangler.json'], {
     cwd   : import.meta.dirname,
     input : JSON.stringify(secrets),
-    stdio : ['pipe', 'inherit', 'inherit']
+    stdio : ['pipe', 'ignore', 'ignore']
   }).status ?? 1
 
 /**
@@ -111,46 +129,44 @@ export const run = async (argv: string[], io: Io) => {
     io.error(line)
     return 1
   }
-  const path  = join(io.home, '.netrc')
-  const netrc = await Netrc.read(path)
-  const saved = netrc.savedFor(spacetrack.HOST)
+  const path = join(io.home, '.netrc')
   try {
     const flags = parseArgs({ args: argv, options: OPTIONS }).values
     if (!flags.check && !flags.worker) {
       if (!io.prompt)
         return fail('No terminal is attached, so run mise run catalog:login in a terminal to '
                   + 'type the Space-Track login.')
+      const netrc    = await Netrc.read(path)
+      const saved    = netrc.savedFor(spacetrack.HOST)
       const identity = await io.prompt.ask('Space-Track username: ', saved.identity)
       const login    = { identity, password: await io.prompt.conceal('Space-Track password: ') }
       if (!await io.spaceTrack.accepts(login))
-        return fail(`Space-Track rejected the login for ${identity}, so check the username and password `
+        return fail('Space-Track rejected the login, so check the username and password '
                   + `at ${spacetrack.ORIGIN} and run mise run catalog:login again.`)
-      await writeFile(path, netrc.withLogin(spacetrack.HOST, login), { mode: 0o600 })
-      io.print(`Logged in to Space-Track as ${identity} and saved the login in ${path}.`)
+      await netrc.save(spacetrack.HOST, login)
+      io.print(`Logged in to Space-Track and saved the login in ${path}.`)
       return 0
     }
-    const { identity, password } = saved
-    if (identity === undefined || password === undefined)
-      return fail(`No Space-Track login is saved in ${path}, so save one through mise run catalog:login.`)
+    const { identity, password } = await savedLogin(path)
     if (flags.check) {
       if (!await io.spaceTrack.accepts({ identity, password }))
-        return fail(`Space-Track rejected the login saved for ${identity}, so renew the account at `
+        return fail('Space-Track rejected the saved login, so renew the account at '
                   + `${spacetrack.ORIGIN} or save a new password through mise run catalog:login.`)
-      io.print(`Space-Track accepted the login saved for ${identity}.`)
+      io.print('Space-Track accepted the saved login.')
     }
     if (flags.worker) {
       if (io.set({ [spacetrack.SECRETS.identity]: identity, [spacetrack.SECRETS.password]: password }) !== 0)
         return fail('Wrangler could not set the catalog service’s secrets, so check its Cloudflare login '
                   + 'through bun x wrangler whoami from docs/ and run the task again.')
-      io.print(`Set the Space-Track login for ${identity} as the catalog service’s secrets.`)
+      io.print('Set the Space-Track login as the catalog service’s secrets.')
     }
     return 0
   } catch (error) {
     if (error instanceof spacetrack.Unavailable)
       return fail(`${error.message}, so check ${spacetrack.ORIGIN} and run the task again once it answers.`)
+    if (error instanceof spacetrack.Failure) return fail(`${error.message}.`)
     if ((error as NodeJS.ErrnoException).code?.startsWith('ERR_PARSE_ARGS'))
-      return fail(`The task takes no ${argv.join(' ')}, so run mise run catalog:login with --check, `
-                + '--worker, both, or neither.')
+      return fail('Run mise run catalog:login with --check, --worker, both, or neither.')
     throw error
   }
 }

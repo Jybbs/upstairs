@@ -16,8 +16,8 @@ import * as catalog     from './catalog.ts'
 import * as scan        from './scan.ts'
 
 export type Answer =
-  | { type: 'loaded', count: number, fetched: number, satellites: scan.Satellite[] }
-  | { type: 'failed', reason: string }
+  | { type: 'loaded', loadId: number, count: number, fetched: number, satellites: scan.Satellite[] }
+  | { type: 'failed', loadId: number, reason: string }
   | { type: 'counts', id: number, counts: Uint16Array, step: number }
   | {
       done    : number
@@ -33,8 +33,8 @@ export type Answer =
   | { type: 'untraced', id: number }
 
 export type Asked =
-  | { type: 'load', url: string, helpers: MessagePort[] }
-  | { type: 'follow', from: MessagePort }
+  | { type: 'load', loadId: number, url: string, helpers: MessagePort[] }
+  | { type: 'follow', loadId: number, from: MessagePort }
   | { type: 'scan', id: number, spot: scan.Spot, start: number, minutes: number }
 
 /**
@@ -52,9 +52,10 @@ const CHUNK                   = 400
 const channel                 = new MessageChannel()
 const waiting: (() => void)[] = []
 
+let current: orbit.Orbits | null                  = null
 let held: { grid: orbit.Grid, key: string } | null = null
-let latest                                         = 0
-let orbits: orbit.Orbits | null                    = null
+let latest                                        = 0
+let loading: AbortController | null                = null
 let satellites: scan.Satellite[]                   = []
 let source: MessagePort | null                     = null
 
@@ -74,11 +75,13 @@ const breathe = () => new Promise<void>(resolve => {
  */
 const drop = () => {
   latest = 0
+  loading?.abort()
+  loading = null
   held?.grid.free()
-  orbits?.free()
+  current?.free()
   source?.close()
   held       = null
-  orbits     = null
+  current    = null
   satellites = []
   source     = null
 }
@@ -88,17 +91,30 @@ const drop = () => {
  * before and posting the count of every row loaded once it holds each share,
  * or why the module failed to load.
  */
-const follow = (from: MessagePort) => {
+const follow = (from: MessagePort, loadId: number) => {
   drop()
-  source         = from
-  const ready    = init().then(() => true, (error: unknown) => {
-    if (source === from) post({ reason: String(error), type: 'failed' })
-    return false
-  })
+  source = from
+  let segments = 0
+  const close = () => {
+    from.close()
+    source = null
+  }
+  const failed = (error: unknown) => {
+    if (source !== from) return
+    close()
+    post({ loadId, reason: String(error), type: 'failed' })
+  }
+  const ready = init().catch(failed)
   from.onmessage = async ({ data: { count, fetched, records } }: MessageEvent<Share>) => {
-    if (!await ready || source !== from) return
-    hold(records)
-    post({ count, fetched, satellites: [], type: 'loaded' })
+    await ready
+    if (source !== from) return
+    try {
+      hold(records)
+      post({ count, fetched, loadId, satellites: [], type: 'loaded' })
+      if (++segments === catalog.SEGMENTS) close()
+    } catch (error) {
+      failed(error)
+    }
   }
 }
 
@@ -108,15 +124,16 @@ const follow = (from: MessagePort) => {
  * when a newer scan has taken over.
  */
 const gridOf = async (orbits: orbit.Orbits, id: number, minutes: number, start: number) => {
-  const key = `${orbits.size}/${start}/${minutes}`
+  const size = orbits.size
+  const key  = `${size}/${start}/${minutes}`
   if (held?.key === key) return held.grid
   held?.grid.free()
   held = null
   const grid = new orbit.Grid(orbits, start, scan.samplesFor(minutes, scan.GRID_STEP), scan.GRID_STEP)
-  for (let row = 0; row < orbits.size; row += CHUNK) {
+  for (let row = 0; row < size; row += CHUNK) {
     grid.fill(orbits, row, row + CHUNK)
     await breathe()
-    if (id !== latest) {
+    if (id !== latest || orbits !== current) {
       grid.free()
       return null
     }
@@ -129,8 +146,8 @@ const gridOf = async (orbits: orbit.Orbits, id: number, minutes: number, start: 
  * Adds `records` to the propagators and satellites held, in order.
  */
 const hold = (records: readonly catalog.Record[]) => {
-  orbits ??= new orbit.Orbits()
-  orbits.extend(records.map(record => record.EPOCH), catalog.elementsOf(records))
+  current ??= new orbit.Orbits()
+  current.extend(records.map(record => record.EPOCH), catalog.elementsOf(records))
   satellites = [...satellites, ...scan.satellitesOf(records)]
 }
 
@@ -139,23 +156,40 @@ const hold = (records: readonly catalog.Record[]) => {
  * rows of each segment that fall to it, holding the first share, and posting
  * every satellite of the segment.
  */
-const load = async (url: string, helpers: MessagePort[]) => {
+const load = async ({ helpers, loadId, url }: Extract<Asked, { type: 'load' }>) => {
   drop()
+  const controller = new AbortController()
+  const { signal } = controller
+  loading = controller
+  const download = catalog.bodyOf(url, signal)
+  signal.addEventListener('abort', () => {
+    for (const port of helpers) port.close()
+    // The body may already have arrived while the module is still starting.
+    void download.then(body => {
+      if (!body.locked) return body.cancel()
+    }).catch(() => {})
+  }, { once: true })
   try {
-    const [body] = await Promise.all([catalog.bodyOf(url), init()])
-    let count    = 0
-    const size   = helpers.length + 1
-    for await (const { fetched, records } of catalog.segmentsOf(body)) {
+    const [body] = await Promise.all([download, init()])
+    if (signal.aborted) return
+    let count  = 0
+    const size = helpers.length + 1
+    for await (const { fetched, records } of catalog.segmentsOf(body, signal)) {
+      if (signal.aborted) return
       const first = count
       count      += records.length
       helpers.forEach((port, index) => port.postMessage(
         { count, fetched, records: shareOf(records, first, index + 1, size) } satisfies Share
       ))
       hold(shareOf(records, first, 0, size))
-      post({ count, fetched, satellites: scan.satellitesOf(records), type: 'loaded' })
+      post({ count, fetched, loadId, satellites: scan.satellitesOf(records), type: 'loaded' })
     }
   } catch (error) {
-    post({ reason: String(error), type: 'failed' })
+    if (signal.aborted) return
+    post({ loadId, reason: String(error), type: 'failed' })
+  } finally {
+    if (loading === controller) loading = null
+    controller.abort()
   }
 }
 
@@ -173,7 +207,7 @@ const post = (answer: Answer, transfer: Transferable[] = []) => self.postMessage
 
 const run = async (orbits: orbit.Orbits, id: number, minutes: number, spot: scan.Spot, start: number) => {
   const grid = await gridOf(orbits, id, minutes, start)
-  if (!grid) return
+  if (!grid || id !== latest || orbits !== current) return
   const sighting          = grid.sight(spot.latitude, spot.longitude)
   const { counts, risen } = sighting
   sighting.free()
@@ -196,7 +230,7 @@ const run = async (orbits: orbit.Orbits, id: number, minutes: number, spot: scan
         [offsets.buffer, track.buffer]
       )
       await breathe()
-      if (id !== latest) return
+      if (id !== latest || orbits !== current) return
     }
     post({ id, type: 'done' })
   } finally {
@@ -213,13 +247,14 @@ const shareOf = <T>(rows: readonly T[], first: number, index: number, size: numb
   rows.filter((_, row) => (first + row) % size === index)
 
 self.onmessage = async ({ data }: MessageEvent<Asked>) => {
-  if (data.type === 'load') return load(data.url, data.helpers)
-  if (data.type === 'follow') return follow(data.from)
+  if (data.type === 'load') return load(data)
+  if (data.type === 'follow') return follow(data.from, data.loadId)
+  const orbits = current
   if (!orbits) return
   latest = data.id
   try {
     await run(orbits, data.id, data.minutes, data.spot, data.start)
   } catch {
-    post({ id: data.id, type: 'untraced' })
+    if (data.id === latest && orbits === current) post({ id: data.id, type: 'untraced' })
   }
 }

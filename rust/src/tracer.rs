@@ -81,12 +81,18 @@ impl Tracer {
     /// Starts tracing over a spot given in degrees, through the window starting
     /// at `start`, a Unix time in milliseconds, with samples `step` seconds apart.
     #[wasm_bindgen(constructor)]
-    pub fn new(latitude: f64, longitude: f64, start: f64, samples: usize, step: f64) -> Tracer {
-        Tracer {
-            moments: Moment::table(start, samples, step),
+    pub fn new(
+        latitude: f64,
+        longitude: f64,
+        start: f64,
+        samples: usize,
+        step: f64,
+    ) -> Result<Tracer, JsError> {
+        Ok(Tracer {
+            moments: Moment::table(start, samples, step)?,
             site: Site::new(latitude, longitude),
             step,
-        }
+        })
     }
 
     /// Returns what the spot sees of the satellite in `row` at every sample,
@@ -222,7 +228,8 @@ impl Tracer {
     /// time in milliseconds beside what the spot sees there, keeping the sample
     /// `at` itself where the search lands lower.
     fn summit(&self, propagator: &Propagator, at: usize, seen: Seen) -> (f64, Seen) {
-        let height = |time: f64| elevation(self.look(propagator, &Moment::at(time)));
+        let look = |time| Moment::at(time).and_then(|moment| self.look(propagator, &moment));
+        let height = |time| elevation(look(time));
         let (before, after) = self.beside(at);
         let mut low = self.moments[before].time;
         let mut high = self.moments[after].time;
@@ -241,7 +248,7 @@ impl Tracer {
             }
         }
         let time = (low + high) / 2.0;
-        let found = self.look(propagator, &Moment::at(time));
+        let found = look(time);
         if elevation(found) > elevation(seen) {
             (time, found)
         } else {

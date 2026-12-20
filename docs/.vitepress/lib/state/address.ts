@@ -31,14 +31,17 @@ export const fragmentOf = (spot: Spot | null, kinds: readonly Kind[] | null): st
  * returning `null` where it holds no latitude and longitude on the globe.
  */
 export const spotIn = (fragment: string): Spot | null => {
-  const [latitude, longitude] = fragment.slice(1).split('?')[0].split(',').map(parseFloat)
+  const pair = /^#([+-]?\d+(?:\.\d+)?),([+-]?\d+(?:\.\d+)?)$/.exec(fragment.split('?', 1)[0])
+  if (!pair) return null
+  const latitude  = Number(pair[1])
+  const longitude = Number(pair[2])
   return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null
 }
 
 /**
  * Reads the kinds shown that a fragment of the page's address lists after
  * `?kinds=`, in the order of `KINDS` and skipping a name `KINDS` lacks,
- * returning `null` where it lists none.
+ * returning `null` where the parameter is absent and an empty list for `?kinds=`.
  */
 export const kindsIn = (fragment: string): Kind[] | null => {
   const listed = new URLSearchParams(fragment.split('?')[1]).get(KINDS_KEY)?.split(',')

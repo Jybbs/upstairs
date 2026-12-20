@@ -8,16 +8,17 @@ const file = new Uint8Array([1, 2, 3])
 const MISROUTED = [['POST', `/${FILE}`], ['GET', '/'], ['POST', '/catalog/resume']] as const
 
 const serving = (stored: Uint8Array | null, cached?: Response) => {
-  const put    = vi.fn(async () => {})
+  const match  = vi.fn(async (_key: Request) => cached)
+  const put    = vi.fn(async (_key: Request) => {})
   const later  = vi.fn()
   const get    = vi.fn(async () => stored?.buffer ?? null)
   const answer = (path: string, init?: RequestInit) => serve(
-    { match: async () => cached, put },
+    { match: match, put },
     { CATALOG: { get } as unknown as Pick<KVNamespace, 'get'> },
     new Request(`https://upstairs.fyi${path}`, init),
     later
   )
-  return { answer, get, later, put }
+  return { answer, get, later, match, put }
 }
 
 describe('serving the catalog', () => {
@@ -36,6 +37,13 @@ describe('serving the catalog', () => {
     expect(response.headers.get('cache-control')).toMatch(/stale-while-revalidate=\d+/)
     expect(put).toHaveBeenCalledOnce()
     expect(later).toHaveBeenCalledOnce()
+  })
+
+  it('looks up and stores every query for the file under the same key', async () => {
+    const { answer, match, put } = serving(file)
+    for (const query of ['', '?retry=1', '?v=2&unused=']) await answer('/' + FILE + query)
+    for (const cache of [match, put])
+      expect(cache.mock.calls.map(([key]) => key.url)).toEqual(Array(3).fill('https://upstairs.fyi/' + FILE))
   })
 
   it('answers 503 before the first catalog is stored', async () => {

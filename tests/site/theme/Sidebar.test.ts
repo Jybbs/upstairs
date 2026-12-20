@@ -21,7 +21,7 @@ vi.mock('../../../docs/.vitepress/theme/PassList.tsx', async () =>
  * `reduced` is set, and returns a reading of the rail and the sidebar.
  */
 const mounted = async (reduced: boolean) => {
-  stubMatchMedia(query => reduced && query.includes('reduce'))
+  const motion = stubMatchMedia(query => reduced && query.includes('reduce'))
   fakeClock()
   const { component: Sidebar, sky } = await freshSky(() =>
     import('../../../docs/.vitepress/theme/Sidebar.tsx'))
@@ -38,7 +38,7 @@ const mounted = async (reduced: boolean) => {
     label    : rail.attributes('aria-label'),
     map      : wrapper.find('[data-map]').exists()
   })
-  return { rail, read, wrapper }
+  return { motion, rail, read, wrapper }
 }
 
 it('stands the card, the list, and the filters in order in the sidebar beside the map', async () => {
@@ -60,6 +60,14 @@ it.each([
     { drawn: true, expanded: 'false', label: 'Show the list of 3 passes', map: true },
     { drawn: false, expanded: 'false', label: 'Show the list of 3 passes', map: true }
   ])
+})
+
+it('finishes a fold immediately when reduced motion turns on', async () => {
+  const { motion, rail, read } = await mounted(false)
+  await rail.trigger('click')
+  motion(true)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(read().drawn).toBe(false)
 })
 
 it('keeps the sidebar drawn until its column has closed', async () => {

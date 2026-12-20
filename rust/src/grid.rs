@@ -27,18 +27,24 @@ impl Grid {
     /// Builds an empty grid for every record of `orbits` over the window starting
     /// at `start`, a Unix time in milliseconds, with samples `step` seconds apart.
     #[wasm_bindgen(constructor)]
-    pub fn new(orbits: &Orbits, start: f64, samples: usize, step: f64) -> Grid {
-        Grid {
-            moments: Moment::table(start, samples, step),
+    pub fn new(orbits: &Orbits, start: f64, samples: usize, step: f64) -> Result<Grid, JsError> {
+        Ok(Grid {
+            moments: Moment::table(start, samples, step)?,
             positions: vec![f32::NAN; orbits.size() * samples * 3],
-        }
+        })
     }
 
     /// Places the satellites in rows `from` up to `to` at every sample, stopping
     /// at the last row the grid was built for even where `orbits` has grown since.
     pub fn fill(&mut self, orbits: &Orbits, from: usize, to: usize) {
         let width = self.moments.len() * 3;
+        if width == 0 {
+            return;
+        }
         let rows = from..to.min(self.positions.len() / width);
+        if rows.is_empty() {
+            return;
+        }
         let slots = self.positions[rows.start * width..rows.end * width].chunks_exact_mut(width);
         for (row, slot) in rows.zip(slots) {
             let Some(propagator) = orbits.get(row) else {
@@ -58,6 +64,9 @@ impl Grid {
         let samples = self.moments.len();
         let mut counts = vec![0u16; samples];
         let mut risen = Vec::new();
+        if samples == 0 {
+            return Sighting { counts, risen };
+        }
         for (row, positions) in self.positions.chunks_exact(samples * 3).enumerate() {
             let mut rises = false;
             for (count, at) in counts.iter_mut().zip(positions.as_chunks::<3>().0) {

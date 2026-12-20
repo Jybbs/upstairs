@@ -716,3 +716,38 @@ describe('the window', () => {
     expect(pinned).toEqual([])
   })
 })
+
+describe('editing one TOML pin', () => {
+  it.for([
+    ['"github:example/tool=foo"', 'github:example/tool=foo'],
+    ["'one.two'", 'one.two'],
+    ['one . "two"', 'one.two'],
+    ['"one.two" . version', 'one.two'],
+    ["one.'two'.version", 'one.two']
+  ] as const)('moves the version at %s', async ([spelling, key], { scratch }) => {
+    const path = join(scratch, 'pins.toml')
+    const text = `other = "1.0"\r\n  ${spelling} = '1.0' # "1.0"\r\n`
+    await Bun.write(path, text)
+    await lift.editLine(path, key, '1.0', '2.0')
+    expect(await Bun.file(path).text()).toBe(text.replace("'1.0'", "'2.0'"))
+  })
+
+  it('edits only the version of an inline table', async ({ scratch }) => {
+    const path = join(scratch, 'pins.toml')
+    const text = 'one = { profile = "1.0", version = "1.0" } # "1.0"'
+    await Bun.write(path, text)
+    await lift.editLine(path, 'one', '1.0', '2.0')
+    expect(await Bun.file(path).text()).toBe(text.replace('version = "1.0"', 'version = "2.0"'))
+  })
+
+  it.for([
+    ['missing', '# one = "1.0"\nother = "1.0"'],
+    ['ambiguous', '[a]\none = "1.0"\n[b]\n"one" = "1.1"'],
+    ['wrong version', 'one = "1.1" # "1.0"']
+  ])('names a key before writing on %s', async ([, text], { scratch }) => {
+    const path = join(scratch, 'pins.toml')
+    await Bun.write(path, text)
+    await expect(lift.editLine(path, 'one', '1.0', '2.0')).rejects.toThrow(/one/)
+    expect(await Bun.file(path).text()).toBe(text)
+  })
+})

@@ -93,6 +93,16 @@ describe('a run of the task', () => {
     expect(ran.lines.join('\n')).not.toContain(HELD)
   })
 
+  it('uses a keychain token in preference to the file and redacts it in the reply', async ({ scratch }) => {
+    vi.stubEnv('RUN_TOKEN', 'private-token')
+    const reply = () => Response.json({ elements: 'stored', token: 'private-token' })
+    const ran   = await runIn(scratch, SAVED, reply)
+    expect(ran.fetcher).toHaveBeenCalledWith(RUN_ADDRESS, {
+      headers: { authorization: 'Bearer private-token' }, method: 'POST'
+    })
+    expect(ran.lines.join()).not.toContain('private-token')
+  })
+
   it('sends a POST to the run path carrying the saved token', async ({ scratch }) => {
     const { fetcher } = await runIn(scratch, SAVED, () => Response.json('early'))
     expect(fetcher).toHaveBeenCalledExactlyOnceWith(RUN_ADDRESS, {

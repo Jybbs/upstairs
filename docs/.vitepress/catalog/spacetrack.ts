@@ -81,18 +81,41 @@ const jsonOf = (answer: Response): Promise<unknown> => answer.json().catch((caus
 })
 
 /**
- * Returns the record the query answered with as `entry`, each number read from
- * the text Space-Track sends it as, or `undefined` where a field is missing or
- * a number reads as none.
+ * Checks the UTC date as well as its spelling, since Date.parse rolls dates
+ * such as February 30 into the next month.
  */
+const epochOf = (value: unknown) => {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{6}$/.test(value)) return
+  const time = Date.parse(value.slice(0, 23) + 'Z')
+  if (Number.isFinite(time) && new Date(time).toISOString().slice(0, 23) === value.slice(0, 23)) return value
+}
+
+/**
+ * Reads a complete decimal, including scientific notation, without coercing
+ * blanks, booleans, or other JSON values to numbers.
+ */
+const numberOf = (value: unknown) => {
+  if (typeof value === 'number') return value
+  if (typeof value === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$/.test(value))
+    return Number(value)
+  return NaN
+}
+
 const recordOf = (entry: unknown) => {
-  const fields = Object(entry) as { [field: string]: unknown }
-  const record = Object.fromEntries(FIELDS.map(field => [
-    field, field === 'OBJECT_NAME' || field === 'EPOCH' ? fields[field] : Number(fields[field] ?? NaN)
-  ]))
-  return Object.values(record).every(value => typeof value === 'string' || Number.isFinite(value))
-    ? record as Record
-    : undefined
+  if (!entry || typeof entry !== 'object') return
+  const fields = entry as { [field: string]: unknown }
+  const name   = fields.OBJECT_NAME
+  if (typeof name !== 'string' || !name.trim() || /[\r\n\u2028\u2029]/.test(name)) return
+  const epoch = epochOf(fields.EPOCH)
+  if (!epoch) return
+  const record: { [field: string]: string | number } = { EPOCH: epoch, OBJECT_NAME: name }
+  for (const field of FIELDS) {
+    if (field === 'OBJECT_NAME' || field === 'EPOCH') continue
+    const value = numberOf(fields[field])
+    if (!Number.isFinite(value) || (field === 'NORAD_CAT_ID' && !Number.isSafeInteger(value))) return
+    record[field] = value
+  }
+  return record as Record
 }
 
 /**
