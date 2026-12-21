@@ -189,6 +189,12 @@ describe('Repository', () => {
     }
   )
 
+  it('provisions the crate lint tools in the independent Warm job', () => {
+    const { crate } = base.workflows.find(workflow => workflow.path.endsWith('.github/workflows/warm.yml'))!.jobs
+    const tools = crate.steps!.find(step => step.uses === PROVISION)!.with!.tools!.split(' ')
+    expect(tools).toEqual(expect.arrayContaining(['ast-grep', 'mr-boxington', 'rust']))
+  })
+
   it('presses only through the link check and deploys that artifact', () => {
     expect(base.rows.flatMap(row => row.task)).not.toEqual(
       expect.arrayContaining([expect.stringMatching(/site:(press|links)/)])

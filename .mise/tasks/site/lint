@@ -21,11 +21,34 @@ language: '"$language"'
 severity: error
 message: Remove the test skip
 rule:
+  kind: call_expression
   any:
-    - pattern: $CASE.runIf($$$)
-    - pattern: $CASE.skipIf($$$)
-    - pattern: $CASE.skip($$$)
-    - pattern: skip($$$)
+    - has:
+        field: function
+        any:
+          - regex: ^skip$
+          - has: { field: property, regex: ^(skip|skipIf|runIf)$ }
+          - has:
+              field: index
+              has: { kind: string_fragment, regex: ^(skip|skipIf|runIf)$ }
+    - all:
+        - has: { field: function, regex: ^(it|test|describe|suite|bench)\b }
+        - has:
+            field: arguments
+            has:
+              kind: object
+              has:
+                any:
+                  - kind: shorthand_property_identifier
+                    regex: ^skip$
+                  - kind: pair
+                    has:
+                      field: key
+                      any:
+                        - regex: ^skip$
+                        - has: { kind: string_fragment, regex: ^skip$ }
+                    not:
+                      has: { field: value, kind: "false" }
 ' tests/site
 done
 bun run oxlint \

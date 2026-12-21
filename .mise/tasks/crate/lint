@@ -20,14 +20,14 @@ severity: error
 message: Remove the ignore attribute from the test
 rule:
   kind: identifier
-  regex: ^ignore$
+  regex: ^(r#)?ignore$
   any:
     - inside: { kind: attribute }
     - all:
         - follows: { regex: "^,$", stopBy: end }
         - inside:
             kind: token_tree
-            follows: { regex: ^cfg_attr$ }
+            follows: { regex: ^(r#)?cfg_attr$, stopBy: end }
 ' rust/src tests/rust
 cargo clippy --all-targets --locked --manifest-path rust/Cargo.toml -- --deny warnings
 cargo fmt --check --manifest-path rust/Cargo.toml

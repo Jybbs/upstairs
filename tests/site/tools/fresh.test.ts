@@ -280,8 +280,11 @@ describe.concurrent('site:coverage', () => {
 describe.concurrent('the lints', () => {
   it.for([
     '#[ignore]',
+    '#[r#ignore]',
     '#[ignore = "reason"]',
     '#[cfg_attr(unix,\n ignore)]',
+    '#[cfg_attr /* rationale */ (test, ignore)]',
+    '#[r#cfg_attr(test, r#ignore)]',
     '#[cfg_attr(unix, cfg_attr(debug_assertions, ignore))]'
   ])('crate:lint rejects %s before Clippy or rustfmt', async (attribute, { expect, scratch }) => {
     await Promise.all([
@@ -306,6 +309,11 @@ describe.concurrent('the lints', () => {
     ['ts', 'it.runIf (flag)'],
     ['ts', 'skip()'],
     ['ts', 'context.skip("reason")'],
+    ['ts', 'context?.skip?.("reason")'],
+    ['ts', 'context["skip"]("reason")'],
+    ['ts', 'test("explicit", { skip: true }, () => {})'],
+    ['ts', 'it("conditional", { "skip": flag }, fn)'],
+    ['ts', 'it.each([1])("conditional", { skip }, fn)'],
     ['tsx', 'describe.skip("group", () => {})']
   ])('site:lint rejects a skip in %s code with %s', async ([extension, source], { expect, scratch }) => {
     await Bun.write(join(scratch, `tests/site/case.test.${extension}`), source)
@@ -313,8 +321,11 @@ describe.concurrent('the lints', () => {
     expect([run.code, run.calls]).toEqual([1, []])
   })
 
-  it('site:lint passes comments and strings to the Vitest plugin', async ({ expect, scratch }) => {
-    await Bun.write(join(scratch, 'tests/site/case.test.ts'), '// it.skipIf(true)\nconst text = "skip()"')
+  it('site:lint accepts examples and enabled tests before the Vitest plugin runs', async ({ expect, scratch }) => {
+    await Bun.write(
+      join(scratch, 'tests/site/case.test.ts'),
+      '// it.skipIf(true)\nconst text = "skip()"\ntest("enabled", { skip: false }, fn)\nquery({ skip: true })'
+    )
     const [call] = (await runTask('site/lint', scratch, { STAND_IN_CALLS: join(scratch, 'calls') })).calls
     expect([call.join(' ').includes('--deny vitest/no-disabled-tests'), call.includes('--vitest-plugin')]).toEqual([
       true,
