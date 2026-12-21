@@ -247,7 +247,7 @@ describe('Repository', () => {
             uses: PROVISION,
             with: {
               tools:
-                'aqua:WebAssembly/binaryen bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen'
+                'aqua:WebAssembly/binaryen ast-grep bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen'
             }
           }
         ]
