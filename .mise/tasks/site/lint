@@ -21,9 +21,13 @@ language: '"$language"'
 severity: error
 message: Remove the test skip
 rule:
-  kind: call_expression
   any:
-    - has:
+    - kind: member_expression
+      all:
+        - has: { field: object, regex: ^(it|test|describe|suite|bench)\b }
+        - has: { field: property, regex: ^(skip|skipIf|runIf)$ }
+    - kind: call_expression
+      has:
         field: function
         any:
           - regex: ^skip$
@@ -31,7 +35,8 @@ rule:
           - has:
               field: index
               has: { kind: string_fragment, regex: ^(skip|skipIf|runIf)$ }
-    - all:
+    - kind: call_expression
+      all:
         - has: { field: function, regex: ^(it|test|describe|suite|bench)\b }
         - has:
             field: arguments

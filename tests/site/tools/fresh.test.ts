@@ -314,6 +314,10 @@ describe.concurrent('the lints', () => {
     ['ts', 'test("explicit", { skip: true }, () => {})'],
     ['ts', 'it("conditional", { "skip": flag }, fn)'],
     ['ts', 'it.each([1])("conditional", { skip }, fn)'],
+    ['ts', 'it.skip.each([1])("table", fn)'],
+    ['ts', 'describe.concurrent.skip.for([1])("table", fn)'],
+    ['ts', 'const run = flag ? it : it.skip'],
+    ['ts', ';(flag ? test.skip : test)("chosen", fn)'],
     ['tsx', 'describe.skip("group", () => {})']
   ])('site:lint rejects a skip in %s code with %s', async ([extension, source], { expect, scratch }) => {
     await Bun.write(join(scratch, `tests/site/case.test.${extension}`), source)

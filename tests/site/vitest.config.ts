@@ -89,7 +89,6 @@ export default defineConfig({
     forceRerunTriggers: [...configDefaults.forceRerunTriggers, ...triggers],
     fsModuleCachePath: join(ROOT, '.cache/vitest'),
     isolate: false,
-    maxWorkers: 4,
     pool: 'threads',
     restoreMocks: true,
     sequence: { shuffle: true },
