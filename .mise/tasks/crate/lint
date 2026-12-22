@@ -23,6 +23,7 @@ rule:
   regex: ^(r#)?ignore$
   any:
     - inside: { kind: attribute }
+    - inside: { kind: token_tree, regex: "^\\[", follows: { regex: "^#$" } }
     - all:
         - follows: { regex: "^,$", stopBy: end }
         - inside:

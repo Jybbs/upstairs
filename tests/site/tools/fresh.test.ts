@@ -295,6 +295,18 @@ describe.concurrent('the lints', () => {
     expect([run.code, run.calls]).toEqual([1, []])
   })
 
+  it('crate:lint rejects an ignored test inside a macro', async ({ expect, scratch }) => {
+    await Promise.all([
+      Bun.write(join(scratch, 'rust/src/lib.rs'), ''),
+      Bun.write(
+        join(scratch, 'tests/rust/answers/main.rs'),
+        'macro_rules! a { ($n:ident) => { #[test] #[ignore] fn $n() {} } }\n'
+      )
+    ])
+    const run = await runTask('crate/lint', scratch, { STAND_IN_CALLS: join(scratch, 'calls') })
+    expect([run.code, run.calls]).toEqual([1, []])
+  })
+
   it('crate:lint accepts ignore examples in documentation and strings', async ({ expect, scratch }) => {
     await Promise.all([
       Bun.write(join(scratch, 'rust/src/lib.rs'), '//! #[ignore]'),
