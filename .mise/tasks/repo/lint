@@ -1,8 +1,10 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "workflows"
-#MISE description = "Validate TOML with Taplo and audit the workflows and the action manifests with zizmor, passing any further arguments to it"
+#MISE description = "Check TOML syntax and formatting with taplo and audit workflows and action manifests with zizmor, passing any further arguments to it"
 
 git ls-files -z -- '*.toml' | xargs -0 taplo lint
+git ls-files -z -- '*.toml' | xargs -0 taplo fmt --check \
+  --option align_entries=true --option array_auto_collapse=false --option column_width=160
 for file in .mise/mise.lock rust/Cargo.lock; do
   taplo lint - < "$file"
 done

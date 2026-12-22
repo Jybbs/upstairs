@@ -278,16 +278,70 @@ describe.concurrent('site:coverage', () => {
 })
 
 describe.concurrent('the lints', () => {
-  it('crate:lint fails on an #[ignore], running neither Clippy nor rustfmt', async ({ expect, scratch }) => {
+  it.for([
+    '#[ignore]',
+    '#[r#ignore]',
+    '#[ignore = "reason"]',
+    '#[cfg_attr(unix,\n ignore)]',
+    '#[cfg_attr /* rationale */ (test, ignore)]',
+    '#[r#cfg_attr(test, r#ignore)]',
+    '#[cfg_attr(unix, cfg_attr(debug_assertions, ignore))]'
+  ])('crate:lint rejects %s before Clippy or rustfmt', async (attribute, { expect, scratch }) => {
     await Promise.all([
       Bun.write(join(scratch, 'rust/src/lib.rs'), ''),
-      Bun.write(join(scratch, 'tests/rust/answers/main.rs'), '#[test]\n#[ignore]\nfn a() {}\n')
+      Bun.write(join(scratch, 'tests/rust/answers/main.rs'), `#[test]\n${attribute}\nfn a() {}\n`)
     ])
     const run = await runTask('crate/lint', scratch, { STAND_IN_CALLS: join(scratch, 'calls') })
     expect([run.code, run.calls]).toEqual([1, []])
   })
 
-  it('site:lint denies a disabled test under the Vitest plugin', async ({ expect, scratch }) => {
+  it('crate:lint rejects an ignored test inside a macro', async ({ expect, scratch }) => {
+    await Promise.all([
+      Bun.write(join(scratch, 'rust/src/lib.rs'), ''),
+      Bun.write(
+        join(scratch, 'tests/rust/answers/main.rs'),
+        'macro_rules! a { ($n:ident) => { #[test] #[ignore] fn $n() {} } }\n'
+      )
+    ])
+    const run = await runTask('crate/lint', scratch, { STAND_IN_CALLS: join(scratch, 'calls') })
+    expect([run.code, run.calls]).toEqual([1, []])
+  })
+
+  it('crate:lint accepts ignore examples in documentation and strings', async ({ expect, scratch }) => {
+    await Promise.all([
+      Bun.write(join(scratch, 'rust/src/lib.rs'), '//! #[ignore]'),
+      Bun.write(join(scratch, 'tests/rust/answers/main.rs'), 'const TEXT: &str = "#[cfg_attr(unix, ignore)]";')
+    ])
+    const run = await runTask('crate/lint', scratch, { STAND_IN_CALLS: join(scratch, 'calls') })
+    expect(run.code).toBe(0)
+  })
+
+  it.for<[string, string]>([
+    ['ts', 'it.skipIf(true)'],
+    ['ts', 'it.runIf (flag)'],
+    ['ts', 'skip()'],
+    ['ts', 'context.skip("reason")'],
+    ['ts', 'context?.skip?.("reason")'],
+    ['ts', 'context["skip"]("reason")'],
+    ['ts', 'test("explicit", { skip: true }, () => {})'],
+    ['ts', 'it("conditional", { "skip": flag }, fn)'],
+    ['ts', 'it.each([1])("conditional", { skip }, fn)'],
+    ['ts', 'it.skip.each([1])("table", fn)'],
+    ['ts', 'describe.concurrent.skip.for([1])("table", fn)'],
+    ['ts', 'const run = flag ? it : it.skip'],
+    ['ts', ';(flag ? test.skip : test)("chosen", fn)'],
+    ['tsx', 'describe.skip("group", () => {})']
+  ])('site:lint rejects a skip in %s code with %s', async ([extension, source], { expect, scratch }) => {
+    await Bun.write(join(scratch, `tests/site/case.test.${extension}`), source)
+    const run = await runTask('site/lint', scratch, { STAND_IN_CALLS: join(scratch, 'calls') })
+    expect([run.code, run.calls]).toEqual([1, []])
+  })
+
+  it('site:lint accepts examples and enabled tests before the Vitest plugin runs', async ({ expect, scratch }) => {
+    await Bun.write(
+      join(scratch, 'tests/site/case.test.ts'),
+      '// it.skipIf(true)\nconst text = "skip()"\ntest("enabled", { skip: false }, fn)\nquery({ skip: true })'
+    )
     const [call] = (await runTask('site/lint', scratch, { STAND_IN_CALLS: join(scratch, 'calls') })).calls
     expect([call.join(' ').includes('--deny vitest/no-disabled-tests'), call.includes('--vitest-plugin')]).toEqual([
       true,

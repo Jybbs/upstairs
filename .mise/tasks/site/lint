@@ -3,6 +3,8 @@
 #MISE depends     = ["site:install"]
 #MISE description = "Check TypeScript formatting with oxfmt and lint with Oxlint, failing on any warning and on a disabled, pending, or conditionally skipped test, and passing any further arguments to it"
 #MISE sources     = [
+#MISE   ".mise/config.toml",
+#MISE   ".mise/mise.lock",
 #MISE   ".oxfmtrc.json",
 #MISE   "bun.lock",
 #MISE   "docs/.vitepress/**",
@@ -12,10 +14,48 @@
 #MISE   "!docs/.vitepress/dist/**"
 #MISE ]
 
-if grep -rnE '\.(runIf|skipIf)\(|\bskip\(\)' tests/site; then
-  echo "site:lint found a case above that skips at run time, which site:test would hide behind a skip" >&2
-  exit 1
-fi
+for language in TypeScript Tsx; do
+  ast-grep scan --inline-rules '
+id: skipped-test
+language: '"$language"'
+severity: error
+message: Remove the test skip
+rule:
+  any:
+    - kind: member_expression
+      all:
+        - has: { field: object, regex: ^(it|test|describe|suite|bench)\b }
+        - has: { field: property, regex: ^(skip|skipIf|runIf)$ }
+    - kind: call_expression
+      has:
+        field: function
+        any:
+          - regex: ^skip$
+          - has: { field: property, regex: ^(skip|skipIf|runIf)$ }
+          - has:
+              field: index
+              has: { kind: string_fragment, regex: ^(skip|skipIf|runIf)$ }
+    - kind: call_expression
+      all:
+        - has: { field: function, regex: ^(it|test|describe|suite|bench)\b }
+        - has:
+            field: arguments
+            has:
+              kind: object
+              has:
+                any:
+                  - kind: shorthand_property_identifier
+                    regex: ^skip$
+                  - kind: pair
+                    has:
+                      field: key
+                      any:
+                        - regex: ^skip$
+                        - has: { kind: string_fragment, regex: ^skip$ }
+                    not:
+                      has: { field: value, kind: "false" }
+' tests/site
+done
 bun run oxlint \
   --allow vitest/no-conditional-expect \
   --allow vitest/no-standalone-expect \

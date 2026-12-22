@@ -11,16 +11,16 @@ hint        = "Run git fetch origin main"
 run         = "git merge-base origin/main HEAD"
 
 [env]
-AUDIT_IGNORE                          = """
+AUDIT_IGNORE = """
 GHSA-fc5q-39xc-vjpf A ReDoS in `picomatch`, which only the build and test tools resolve, with no release fixing it
 """
-AUDIT_UNCHECKED                       = """
+AUDIT_UNCHECKED = """
 rust A core tool that `mise audit` lists as not checked, since OSV.dev holds no advisories for it
 """
-BUN_INSTALL_CACHE_DIR                 = "{{ exec(command='git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo .git') | dirname }}/.store/bun"
+BUN_INSTALL_CACHE_DIR = "{{ exec(command='git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo .git') | dirname }}/.store/bun"
 CARGO_REGISTRY_GLOBAL_MIN_PUBLISH_AGE = "3 days"
-NODE_COMPILE_CACHE                    = "{{config_root}}/.cache/node"
-NPM_CONFIG_IGNORE_SCRIPTS             = "1"
+NODE_COMPILE_CACHE = "{{config_root}}/.cache/node"
+NPM_CONFIG_IGNORE_SCRIPTS = "1"
 
 [settings]
 auto_install        = false
@@ -34,6 +34,7 @@ locked = true
 
 [tools]
 "aqua:WebAssembly/binaryen"        = "133"
+ast-grep                           = "0.51.4"
 bun                                = "1.4.5"
 cargo-deny                         = { os = ["linux", "macos/arm64", "windows"], version = "0.22.0" }
 cargo-nextest                      = "0.9.154"

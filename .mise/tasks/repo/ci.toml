@@ -1,7 +1,7 @@
 ["repo:ci"]
-alias       = "ci"
+alias = "ci"
 description = "Run every check a pull request runs, each one even after another fails, and write the run's report to `.cache/ci/report.json`"
-run         = """
+run = """
 mkdir -p .cache/ci
 mise run --continue-on-error --report-file .cache/ci/report.json \
   catalog:bundle ::: \

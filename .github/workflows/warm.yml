@@ -32,11 +32,12 @@ jobs:
         include:
           - { name: 🔥 Bun,                                                    tools: &bun bun }
           - { name: 🔥 Bun and Rust,                                           tools: bun mr-boxington rust }
-          - { name: 🔥 Deploy,                                                 tools: aqua:WebAssembly/binaryen bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen }
-          - { name: 🔥 Build,                                                  tools: aqua:WebAssembly/binaryen bun jq mr-boxington rust github:wasm-bindgen/wasm-bindgen }
+          - { name: 🔥 Deploy,                                                 tools: aqua:WebAssembly/binaryen ast-grep bun github:EmbarkStudios/cargo-about lychee mr-boxington rust github:wasm-bindgen/wasm-bindgen }
+          - { name: 🔥 Build,                                                  tools: aqua:WebAssembly/binaryen ast-grep bun jq mr-boxington rust github:wasm-bindgen/wasm-bindgen }
           - { name: 🔥 Nextest,                                                tools: cargo-nextest mr-boxington rust }
           - { name: "🔥 Bun, cargo-deny, and Rust",                            tools: bun cargo-deny mr-boxington rust }
-          - { name: 🔥 Rust,                                                   tools: mr-boxington rust }
+          - { name: 🔥 Rust,                                                   tools: ast-grep mr-boxington rust }
+          - { name: 🔥 Oxlint,                                                 tools: ast-grep bun }
           - { name: 🔥 Zizmor,                                                 tools: taplo zizmor }
 
     steps:
@@ -70,7 +71,7 @@ jobs:
 
       - name : Provision
         uses : $/.github/actions/provision
-        with : { mbx: 'true', save: 'true', tools: "aqua:WebAssembly/binaryen bun cargo-nextest mr-boxington rust github:wasm-bindgen/wasm-bindgen" }
+        with : { mbx: 'true', save: 'true', tools: "aqua:WebAssembly/binaryen ast-grep bun cargo-nextest mr-boxington rust github:wasm-bindgen/wasm-bindgen" }
 
       - name : Compile the crate through each task CI runs
         run  : "mise run crate:lint ::: crate:test ::: crate:compile"

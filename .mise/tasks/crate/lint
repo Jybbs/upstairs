@@ -13,9 +13,22 @@
 #MISE   "tests/site/fixtures/**"
 #MISE ]
 
-if grep -rnE --include="*.rs" '#\[(ignore|cfg_attr\(.*\bignore\b)' rust/src tests/rust; then
-  echo "crate:lint found an ignored test above, which crate:test would skip" >&2
-  exit 1
-fi
+ast-grep scan --inline-rules '
+id: ignored-test
+language: Rust
+severity: error
+message: Remove the ignore attribute from the test
+rule:
+  kind: identifier
+  regex: ^(r#)?ignore$
+  any:
+    - inside: { kind: attribute }
+    - inside: { kind: token_tree, regex: "^\\[", follows: { regex: "^#$" } }
+    - all:
+        - follows: { regex: "^,$", stopBy: end }
+        - inside:
+            kind: token_tree
+            follows: { regex: ^(r#)?cfg_attr$, stopBy: end }
+' rust/src tests/rust
 cargo clippy --all-targets --locked --manifest-path rust/Cargo.toml -- --deny warnings
 cargo fmt --check --manifest-path rust/Cargo.toml
