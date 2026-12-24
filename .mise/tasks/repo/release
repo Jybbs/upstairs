@@ -1,0 +1,7 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE alias       = "release"
+#MISE description = "Release the version `package.json` names on `main`, checking it, showing the draft's notes, and publishing only on a person's approval, then numbering the next release under `--next`, or rehearsing under `--dry-run`, with each step as JSON Lines under `--json`"
+#MISE raw         = true
+
+mise run --quiet site:install >&2
+exec bun run --no-orphans .github/scripts/release-project.ts "$@"

@@ -1,6 +1,7 @@
 #!/usr/bin/env -S bash -euo pipefail
 #MISE alias       = "bump"
-#MISE description = "Move `version` in `package.json` to the next minor release, or to the next patch or major one through `--patch` or `--major`, leaving the rest of the manifest as it stands"
+#MISE description = "Move `version` in `package.json` to the next minor release, to the next patch or major one through `--patch` or `--major`, or to the version given, leaving the rest of the manifest as it stands"
+#USAGE arg "[version]" help="The exact version to move to, in place of the next release"
 #USAGE flag "--major" help="Move to the next major release"
 #USAGE flag "--patch" help="Move to the next patch release"
 
@@ -11,5 +12,9 @@ increment=minor
   echo "Pass --major or --patch, not both" >&2
   exit 1
 }
+[[ -z "${usage_version:-}" || "${usage_major:-}${usage_patch:-}" != *true* ]] || {
+  echo "Pass a version or --major or --patch, not both" >&2
+  exit 1
+}
 
-bun pm version --no-git-tag-version "$increment"
+bun pm version --no-git-tag-version "${usage_version:-$increment}"
