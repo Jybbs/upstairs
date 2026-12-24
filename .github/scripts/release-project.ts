@@ -2,8 +2,9 @@
  * What this repository sets for `release.ts`, whose run it starts: the version
  * `package.json` names on `main`, the form a version takes and the bare tag it
  * carries, the draft workflow and its name, the milestone a minor's first
- * release closes, and the words and command of the pull request that numbers
- * the next release, which merges on its own.
+ * release closes and each version bump of that minor takes, no step past
+ * reading the tag back, and the words and command of the pull request that
+ * numbers the next release, which merges on its own.
  */
 import { FILES } from '../../docs/.vitepress/tools/repository.ts'
 import { ghOf, jsonOf } from './gh.ts'
@@ -12,6 +13,7 @@ import * as release from './release.ts'
 export const PROJECT: release.Project = {
   branch: 'main',
   checks: [],
+  confirms: [],
   draftName: 'Draft',
   draftWorkflow: 'draft.yml',
   manifest: FILES.manifest,
@@ -25,6 +27,7 @@ export const PROJECT: release.Project = {
     auto: true,
     command: next => ['mise', 'run', 'bump', next],
     label: '🗜️ build',
+    milestoneOf: next => minorOf(next),
     template: '.github/pull_request_template.md',
 
     body: next =>
@@ -47,8 +50,8 @@ export const PROJECT: release.Project = {
   },
 
   lineOf: version => {
-    const [major, minor, patch] = partsOf(version)
-    return patch === 0 ? `${major}.${minor}` : undefined
+    const [, , patch] = partsOf(version)
+    return patch === 0 ? minorOf(version) : undefined
   },
 
   nextLineOf: version => {
@@ -61,6 +64,11 @@ export const PROJECT: release.Project = {
     return (await jsonOf<release.ListedRelease[][]>(gh, args)).flat()
   }
 }
+
+/**
+ * The minor line `version` belongs to.
+ */
+const minorOf = (version: string) => partsOf(version).slice(0, 2).join('.')
 
 /**
  * The major, minor, and patch numbers of `version`.

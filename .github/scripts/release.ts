@@ -5,7 +5,8 @@
  * `gh`, and a run walks the stages from the first, reading from GitHub what an
  * earlier run finished. The draft publishes only where a person approves its
  * notes and its commit, at a terminal or through `--approve-notes` and
- * `--publish`. Given the next version, the run then files the issue that
+ * `--publish`. Once the tag is read back, the run takes the project's own steps
+ * confirming the release. Given the next version, it then files the issue that
  * numbers it, opens the pull request that closes it from a checkout of its own,
  * and turns on auto-merge where the project allows it, asking before each write
  * whether an earlier run made it. What one repository sets for itself arrives
@@ -58,6 +59,12 @@ export interface Bump {
    * The path of the pull request template.
    */
   template: string
+  /**
+   * The title of the milestone, open or closed, that the issue and the pull
+   * request numbering `next` take, or nothing where they take none. Left out,
+   * they take the open milestone `lineOf` names for `next`.
+   */
+  milestoneOf?: (next: string) => string | undefined
 }
 
 /**
@@ -84,6 +91,16 @@ interface Check {
  */
 export type Confirm = (question: string) => Promise<boolean>
 
+/**
+ * A step of the project's own, taken once the tag is read back, which passes
+ * where `verdict` answers done.
+ */
+export interface Confirmation {
+  pass: string
+  step: string
+  verdict: (shipped: Shipped) => Promise<Verdict>
+}
+
 type End = Step & { exit: number }
 
 interface Found {
@@ -91,6 +108,10 @@ interface Found {
   named: string
   version: string
   published?: ListedRelease
+  /**
+   * Whether `named` has no published release, in a run about an earlier one.
+   */
+  unreleased?: boolean
 }
 
 /**
@@ -156,6 +177,10 @@ export interface Project {
   branch: string
   bump: Bump
   checks: readonly Check[]
+  /**
+   * The steps taken in order once the tag is read back, before the rollover.
+   */
+  confirms: readonly Confirmation[]
   draftName: string
   draftWorkflow: string
   lineOf: (version: string) => string | undefined
@@ -197,6 +222,19 @@ interface Run {
  */
 export type Shell = (command: string[], folder: string) => Promise<Answer>
 
+/**
+ * What the `verdict` of a `Confirmation` is handed: the release that is out,
+ * `gh`, and `run`, which runs a command in a temporary folder that one call of
+ * `verdict` keeps to itself.
+ */
+export interface Shipped {
+  commit: string
+  gh: Gh
+  run: (command: string[]) => Promise<Answer>
+  tag: string
+  version: string
+}
+
 type Stage = 'init' | (typeof STAGES)[number] | 'done'
 
 type State = 'run' | 'pass' | 'skip' | 'wait' | 'ask' | 'block' | 'fail'
@@ -217,11 +255,21 @@ interface Step {
 }
 
 /**
+ * What a `Confirmation` answers. A `waiting` one names what it waits for, and
+ * gives the `runId` of the workflow run to watch where one has started.
+ */
+export type Verdict =
+  | { state: 'done' }
+  | { state: 'failed'; why: string }
+  | { state: 'waiting'; for: string; runId?: number; url?: string }
+
+/**
  * The words ending the name of the branch a bump is made on, after its issue.
  */
 const BUMP_SLUG = 'number-next-release'
 /**
- * `owed` ends a run whose release is out while a later step is not finished.
+ * `owed` ends a run whose release is out where a later step failed or `--next`
+ * was refused.
  */
 const EXITS = {
   asking: 11,
@@ -297,6 +345,8 @@ const lackingOf = (label: string, login: string, pull: Pull, milestone?: Milesto
 const listOf = (items: Item[]) => items.map(({ number, title }) => `- #${number} ${title}`).join('\n')
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+
+const oneLineOf = (text: string) => text.trim().replace(/\s*\n\s*/g, '; ')
 
 /**
  * Reads the arguments of a run, throwing on one it does not take.
@@ -600,17 +650,15 @@ class Release {
   }
 
   private failure(error: unknown): End {
-    const message = messageOf(error)
-    const cause = (this.failed && message.includes(this.failed.stderr) ? this.failed.say : message)
-      .trim()
-      .replace(/\s*\n\s*/g, '; ')
+    const cause = this.causeOf(error)
     const { filing, next, released } = this
-    const later = () =>
-      `${released!.version} is released, and later steps are owed: ${sentenceOf(cause)} ` +
-      `Finish them with ${this.command()}.`
     return {
       exit: released ? EXITS.owed : EXITS.error,
-      say: !released ? cause : filing ? this.owed(released.version, cause, next!) : later(),
+      say: !released
+        ? cause
+        : filing
+          ? this.owed(released.version, cause, next!)
+          : this.later(released.version, cause),
       stage: this.stage,
       state: 'fail',
       step: this.running ?? 'error'
@@ -625,7 +673,7 @@ class Release {
   private async file(version: string, next: string): Promise<End> {
     const { bump, repository } = this.project
     const title = this.titleOf(next)
-    const milestone = await this.openMilestoneOf(next)
+    const milestone = await this.bumpMilestone(next)
 
     this.running = 'issue'
     this.filing = true
@@ -701,8 +749,9 @@ class Release {
 
   /**
    * Finds the release this run is about, which is a published one whose
-   * milestone is still open, or else the version the manifest names on the
-   * release branch.
+   * milestone is still open, or else one published at the commit `--publish`
+   * names where the release branch has moved from it, or else the version the
+   * manifest names on the release branch.
    */
   private async find(): Promise<Found> {
     const [releases, head, milestones] = await Promise.all([
@@ -711,26 +760,32 @@ class Release {
       this.milestones()
     ])
     const named = await this.versionAt(head)
+    const { publish } = this.options
     const { tagPrefix } = this.project
     const versionOf = (tag: string) => tag.slice(tagPrefix.length)
     const shipped = releases.filter(release => !release.draft && release.tag_name.startsWith(tagPrefix))
+    const current = shipped.find(release => release.tag_name === this.tagFor(named))
     const published =
       shipped.find(({ tag_name }) => {
         const line = this.project.lineOf(versionOf(tag_name))
         return milestones.some(({ state, title }) => state === 'open' && title === line)
-      }) ?? shipped.find(release => release.tag_name === this.tagFor(named))
+      }) ??
+      (publish && publish !== head ? await this.shippedAt(publish, shipped) : undefined) ??
+      current
     if (!published) return { head, named, version: named }
     const { tag_name, target_commitish: target } = published
     const version = versionOf(tag_name)
     const commit = SHA.test(target) ? target : ((await this.commitOf(version)) ?? head)
-    return { head: commit, named, published, version }
+    return { head: commit, named, published, unreleased: !current, version }
   }
 
   /**
-   * Reads the tag back and makes the writes that follow publishing.
+   * Reads the tag back, takes the steps confirming the release, and makes the
+   * writes that follow publishing. Where the release branch names a later
+   * version, the last line names the command releasing or finishing it.
    */
   private async finish(found: Found): Promise<End> {
-    const { head, named, published, version } = found
+    const { head, named, published, unreleased, version } = found
     const tag = this.tagFor(version)
     this.stage = 'confirm'
     const tagged = await this.commitOf(version)
@@ -745,7 +800,7 @@ class Release {
       return this.blockedEnd('confirm', 'tag', `${version} is released, but ${astray}.`)
     }
     this.emit(this.passed('confirm', 'tag', `The tag ${tag} is at ${shortOf(tagged)}.`))
-    const held = await this.rollover(found)
+    const held = (await this.confirmed(tagged, version)) ?? (await this.rollover(found))
     if (held) return held
     const { next } = this
     const { dryRun } = this.options
@@ -760,7 +815,10 @@ class Release {
       this.emit(this.passed('rollover', 'bump', say))
       if (!dryRun) return this.done(`${version} is released. ${say}`)
     }
-    return dryRun ? this.rehearsed([]) : this.done(`${version} is released and nothing is left to do.`)
+    if (dryRun) return this.rehearsed([])
+    const numbering = next && Bun.semver.order(next, named) > 0 ? ` --next ${next}` : ''
+    const later = unreleased ? `To release ${named}` : `To finish ${named}, which is released too`
+    return this.done(`${version} is released. ${later}, run mise release${numbering}.`)
   }
 
   private head() {
@@ -824,12 +882,51 @@ class Release {
   }
 
   /**
-   * The open milestone the project's rules give the issue numbering `next`.
+   * Names in one line why `error` was thrown, by the last failed call where
+   * `outputOf` threw `error` for it.
    */
-  private async openMilestoneOf(next: string) {
-    const line = this.project.lineOf(next)
-    const milestone = line ? await this.milestoneOf(line) : undefined
-    return milestone?.state === 'open' ? milestone : undefined
+  private causeOf(error: unknown) {
+    const message = messageOf(error)
+    const threw = this.failed && message.endsWith(` failed with ${this.failed.stderr}`)
+    return oneLineOf(threw ? this.failed!.say : message)
+  }
+
+  /**
+   * Takes each step of `confirms` in order, or only names each in a rehearsal,
+   * and returns the line a run stops on.
+   */
+  private async confirmed(commit: string, version: string): Promise<End | undefined> {
+    if (this.options.dryRun) {
+      this.skipConfirms()
+      return
+    }
+    for (const confirmation of this.project.confirms) {
+      const held = await this.taken(confirmation, commit, version)
+      if (held) return held
+    }
+  }
+
+  /**
+   * The milestone the issue numbering `next` takes, which is the one
+   * `bump.milestoneOf` names, open or closed, or else the open one of its line.
+   * A line says so where `bump.milestoneOf` names one that does not exist.
+   */
+  private async bumpMilestone(next: string) {
+    const own = this.project.bump.milestoneOf
+    const title = own ? own(next) : this.project.lineOf(next)
+    const milestone = title ? await this.milestoneOf(title) : undefined
+    if (own && title && !milestone) {
+      const say = `No milestone ${title} exists, so the version bump takes none.`
+      this.emit({ say, stage: 'rollover', state: 'skip', step: 'issue' })
+    }
+    return own || milestone?.state === 'open' ? milestone : undefined
+  }
+
+  private later(version: string, why: string) {
+    return (
+      `${version} is released, and later steps are owed: ${sentenceOf(why)} ` +
+      `Finish them with ${this.command()}.`
+    )
   }
 
   private owed(version: string, why: string, next: string) {
@@ -858,13 +955,12 @@ class Release {
   }
 
   /**
-   * `say`, adding that the bump is owed where the release branch still names
-   * `version`.
+   * `say`, adding the command that finishes the release, and that the bump is
+   * owed where the release branch still names `version`.
    */
   private bumpOwing(say: string, named: string, version: string, flags?: string[]) {
-    if (named !== version) return say
-    const owing = `${version} is released, and its version bump is still owed`
-    return `${say} ${owing}: finish with ${this.command(flags)}.`
+    const bump = named === version ? ', and its version bump is still owed' : ''
+    return `${say} ${version} is released${bump}: finish with ${this.command(flags)}.`
   }
 
   /**
@@ -948,7 +1044,7 @@ class Release {
     const issue = await this.bumpIssue(next)
     const branch = `${issue?.number ?? '<N>'}/${BUMP_SLUG}`
     const pull = issue && (await this.bumpPull(branch))
-    const milestone = await this.openMilestoneOf(next)
+    const milestone = await this.bumpMilestone(next)
     const carrying = `labeled ${bump.label}${milestone ? ` in milestone ${milestone.title}` : ''}`
     skipped(
       'issue',
@@ -1242,6 +1338,7 @@ class Release {
     this.emit(allowed)
     const publishing = `Would publish the draft of ${version} at ${shortOf(head)}.`
     this.emit({ say: publishing, stage: 'publish', state: 'skip', step: 'draft' })
+    this.skipConfirms()
     const line = this.project.lineOf(version)
     const milestone = await this.milestoneOf(line)
     const items = this.options.deferOpen ? (await this.openItems(version)).length : 0
@@ -1288,7 +1385,9 @@ class Release {
    * found already published takes these writes only once a person says yes or
    * `--publish` names its commit, where moving items also takes
    * `--approve-notes` with the digest of its notes and those items. The run that
-   * publishes moves no item where the open ones differ from those approved.
+   * publishes moves no item where the open ones differ from those approved. A
+   * line stopping on open items lists them, and the command it names carries
+   * their digest.
    */
   private async rollover({ head, named, published, version }: Found): Promise<End | undefined> {
     const line = this.project.lineOf(version)
@@ -1306,6 +1405,10 @@ class Release {
     const items = await this.openItems(version)
     const next = await this.nextMilestone(version)
     const open = plural(items.length, 'open item')
+    const listed = listOf(items)
+    const digest = digestOf(version, published?.body ?? this.body, listed)
+    const show = items.length ? [{ markdown: listed, title: 'Open items deferred' }] : undefined
+    if (items.length) this.approved = digest
     if (items.length && !this.options.deferOpen) {
       return {
         ...this.blockedEnd(
@@ -1313,7 +1416,8 @@ class Release {
           'milestone',
           this.bumpOwing(`Milestone ${line} holds ${open}.`, named, version, ['--defer-open'])
         ),
-        offers: [{ args: ['--defer-open'], say: `Defer ${open} from ${line}.` }]
+        offers: [{ args: ['--defer-open'], say: `Defer ${open} from ${line}.` }],
+        show
       }
     }
     if (this.options.dryRun) {
@@ -1321,20 +1425,24 @@ class Release {
       return
     }
     const target = next ? `to ${next.title}` : 'out of every milestone'
-    const listed = listOf(items)
     if (!published && items.length && listed !== this.deferred) {
       const say = `The open items of milestone ${line} changed while ${version} published, so run again.`
-      return this.blockedEnd('rollover', 'milestone', this.bumpOwing(say, named, version))
+      return { ...this.blockedEnd('rollover', 'milestone', this.bumpOwing(say, named, version)), show }
     }
-    const digest = published && digestOf(version, published.body, listed)
     const unseen = items.length > 0 && this.options.approveNotes !== digest
-    if (digest && (this.options.publish !== head || unseen)) {
+    if (published && (this.options.publish !== head || unseen)) {
       const act = items.length ? `Move ${open} ${target} and close milestone ${line}` : `Close milestone ${line}`
       const refused = await this.refused(
         {
-          approval: [...(items.length ? ['--approve-notes', digest] : []), '--publish', head],
+          approval: [
+            ...(items.length ? ['--approve-notes', digest] : []),
+            '--publish',
+            head,
+            ...(items.length ? ['--defer-open'] : []),
+            ...(this.next ? ['--next', this.next] : [])
+          ],
           say: `${act} for the published ${version}.`,
-          show: items.length ? [{ markdown: listed, title: 'Open items deferred' }] : undefined,
+          show,
           stage: 'rollover',
           state: 'ask',
           step: 'milestone'
@@ -1415,6 +1523,26 @@ class Release {
     return JSON.parse(outputOf(answer, ['gh', ...args])) as T
   }
 
+  /**
+   * The one of `shipped` published at `commit`, which its tag names where it was
+   * published at a branch.
+   */
+  private async shippedAt(commit: string, shipped: ListedRelease[]) {
+    for (const release of shipped) {
+      const version = release.tag_name.slice(this.project.tagPrefix.length)
+      if (!this.project.versionForm.test(version)) continue
+      const target = release.target_commitish
+      if ((SHA.test(target) ? target : await this.commitOf(version)) === commit) return release
+    }
+  }
+
+  private skipConfirms() {
+    for (const { step } of this.project.confirms) {
+      const say = `Would run the ${step} step once the tag is read back.`
+      this.emit({ say, stage: 'confirm', state: 'skip', step })
+    }
+  }
+
   private skipMilestone(say: string) {
     this.emit({ say, stage: 'rollover', state: 'skip', step: 'milestone' })
   }
@@ -1434,12 +1562,71 @@ class Release {
     }
   }
 
+  /**
+   * Takes one step confirming the release, watching each run it waits for at a
+   * terminal or without `--json`, once each, then asking a person whether to
+   * look again, and returns the line a run stops on.
+   */
+  private async taken(confirmation: Confirmation, commit: string, version: string): Promise<End | undefined> {
+    const { pass, step } = confirmation
+    const atOnce = this.options.noWait || (this.options.json && !this.confirm)
+    const watched = new Set<number>()
+    this.emit({ say: `Running the ${step} step.`, stage: 'confirm', state: 'run', step })
+    for (;;) {
+      const verdict = await this.verdictOf(confirmation, commit, version)
+      if (verdict.state === 'done') {
+        this.emit(this.passed('confirm', step, pass))
+        return
+      }
+      if (verdict.state === 'failed') {
+        const why = sentenceOf(oneLineOf(verdict.why))
+        const say =
+          `${version} is released, but the ${step} step failed: ${why} ` +
+          `Once it can pass, finish with ${this.command()}.`
+        return { exit: EXITS.owed, say, stage: 'confirm', state: 'fail', step }
+      }
+      const { for: awaited, runId, url } = verdict
+      const unwatched = runId !== undefined && !watched.has(runId)
+      if (!atOnce && (unwatched || this.asks)) {
+        this.emit({ say: `Waiting for ${awaited}.`, stage: 'confirm', state: 'wait', step, url })
+        if (unwatched) {
+          watched.add(runId)
+          await this.gh(['run', 'watch', String(runId), '--exit-status'])
+          continue
+        }
+        if (await this.asks?.('Look again?')) continue
+      }
+      const owing = `${version} is released, and the ${step} step waits for ${awaited}.`
+      const say = `${owing} Finish with ${this.command()}.`
+      return { ...this.waiting('confirm', step, say), url }
+    }
+  }
+
   private tagFor(version: string) {
     return `${this.project.tagPrefix}${version}`
   }
 
   private titleOf(next: string) {
     return `Number the next release \`${next}\``
+  }
+
+  /**
+   * Asks `confirmation` once, handing it a temporary folder of its own to run
+   * commands in, and answers failed where it throws.
+   */
+  private async verdictOf({ verdict }: Confirmation, commit: string, version: string): Promise<Verdict> {
+    const folder = await realpath(await mkdtemp(join(tmpdir(), 'release-confirm-')))
+    const run = async (command: string[]) => {
+      const [program = '', ...args] = command
+      return this.recorded(program, args, await (this.hands.shell ?? shellOf)(command, folder))
+    }
+    try {
+      return await verdict({ commit, gh: this.called, run, tag: this.tagFor(version), version })
+    } catch (error) {
+      return { state: 'failed', why: this.causeOf(error) }
+    } finally {
+      await rm(folder, { force: true, recursive: true })
+    }
   }
 
   private async versionCheck({ head, version }: Found): Promise<Step> {
@@ -1504,9 +1691,9 @@ class Release {
           : undefined
       const why = (await this.refusal(this.next, version, named)) ?? second
       if (why) {
-        const finish = second ? open!.next : '<version>'
+        this.next = second ? open!.next : undefined
         return published
-          ? { ...this.blocked('preflight', 'next', this.owed(version, why, finish)), exit: EXITS.owed }
+          ? { ...this.blocked('preflight', 'next', this.later(version, why)), exit: EXITS.owed }
           : this.blockedEnd('preflight', 'next', `${why} Nothing was written.`)
       }
       this.emit(this.passed('preflight', 'next', `The next version is ${this.next}.`))
