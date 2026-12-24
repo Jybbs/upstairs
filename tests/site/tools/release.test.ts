@@ -1756,6 +1756,8 @@ describe('PROJECT', () => {
 
   it('takes no step of its own past reading the tag back', () => expect(PROJECT.confirms).toEqual([]))
 
+  it('runs no check of its own ahead of publishing', () => expect(PROJECT.checks).toEqual([]))
+
   it('tags a release by its bare version', () => expect(PROJECT.tagPrefix).toBe(''))
 
   it('names the draft workflow as the repository files it', async () => {
@@ -1775,6 +1777,13 @@ describe('PROJECT', () => {
     expect(await PROJECT.releases(gh)).toEqual([{ tag_name: '0.2.0' }, { tag_name: '0.1.0' }])
   })
 
+  it('writes the text under each heading it fills', () => {
+    expect(PROJECT.bump.sections('0.2.1')).toEqual({
+      'Key Changes': '- Sets `version` in `package.json` to `0.2.1`',
+      'Quick Summary': 'Numbers the next release `0.2.1`, so no change lands under a version already published.'
+    })
+  })
+
   it('fills each heading the pull request template holds for it', async () => {
     const template = await Bun.file(join(ROOT, PROJECT.bump.template)).text()
     const headings = template.split('\n').filter(line => line.startsWith('### '))
@@ -1788,7 +1797,12 @@ describe('PROJECT', () => {
       labels: { name: string }[]
     }
     expect(labels.map(label => label.name)).toContain(PROJECT.bump.label)
-    expect(PROJECT.bump.commit('0.2.1').split('\n')[1]).toBe('')
+  })
+
+  it('commits the bump under a subject and one bullet', () => {
+    expect(PROJECT.bump.commit('0.2.1')).toBe(
+      'chore(build): bump version to 0.2.1\n\n- Move the version in `package.json` to 0.2.1'
+    )
   })
 
   it('opens the issue on two sentences', () => {
@@ -1796,6 +1810,16 @@ describe('PROJECT', () => {
       'The version `main` names has published, so the `🛰️ Draft` workflow fails on every push. ' +
         'Moving the version to `0.2.1` lets it open the next draft.'
     )
+  })
+
+  it('requires the manifest moved and nothing else', () => {
+    expect(PROJECT.bump.body('0.2.1').split('\n').slice(1)).toEqual([
+      '',
+      '### Requirements',
+      '',
+      '1. Move `version` in `package.json` to `0.2.1`',
+      '2. Change nothing else'
+    ])
   })
 
   it('allows the auto-merge the bump turns on', async () => {
