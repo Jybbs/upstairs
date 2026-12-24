@@ -52,7 +52,5 @@ describe('stdoutOf', () => {
 
 describe('jsonOf', () => {
   it('parses the standard output of a call that succeeded', async () =>
-    expect(await jsonOf(async () => github.found([{ headSha: 'a' }]), ['run', 'list'])).toEqual([
-      { headSha: 'a' }
-    ]))
+    expect(await jsonOf(async () => github.found([{ headSha: 'a' }]), ['run', 'list'])).toEqual([{ headSha: 'a' }]))
 })

@@ -4,6 +4,7 @@
 #MISE description = "Type-check the site's TypeScript and TSX components against the DOM, and the catalog service, the preview's Pages Function, and their tests against the Workers runtime"
 #MISE dir         = "{{config_root}}/docs"
 #MISE sources     = [
+#MISE   "../.github/scripts/**",
 #MISE   "../bun.lock",
 #MISE   "../package.json",
 #MISE   "../rust/pkg/*",

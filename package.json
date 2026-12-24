@@ -82,6 +82,7 @@
   },
   "knip": {
     "entry": [
+      ".github/scripts/release.ts",
       "docs/.vitepress/catalog/fetch.ts",
       "docs/.vitepress/catalog/service.ts",
       "docs/.vitepress/lib/site/*.data.ts",

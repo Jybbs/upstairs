@@ -3,5 +3,6 @@
   "semi": false,
   "singleQuote": true,
   "trailingComma": "none",
-  "arrowParens": "avoid"
+  "arrowParens": "avoid",
+  "ignorePatterns": [".github/scripts/gh.ts", ".github/scripts/release.ts"]
 }

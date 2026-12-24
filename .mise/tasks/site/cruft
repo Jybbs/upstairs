@@ -3,6 +3,7 @@
 #MISE depends     = ["crate:compile", "site:install"]
 #MISE description = "Report the unused files, exports, and dependencies knip finds in the site"
 #MISE sources     = [
+#MISE   ".github/scripts/**",
 #MISE   "bun.lock",
 #MISE   "docs/**",
 #MISE   "package.json",

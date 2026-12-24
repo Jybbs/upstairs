@@ -2,7 +2,7 @@ import { mkdtempDisposable } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { test } from 'vitest'
+import { onTestFinished, test } from 'vitest'
 
 /**
  * Runs a case with `scratch`, a folder of its own under the temporary folder,
@@ -13,6 +13,16 @@ export const it = test.extend('scratch', async ({ onTestFinished }) => {
   onTestFinished(() => scratch.remove())
   return scratch.path
 })
+
+/**
+ * Makes a folder under the temporary folder whose name opens on `prefix`,
+ * removed once the running case finishes.
+ */
+export const scratchOf = async (prefix: string) => {
+  const scratch = await mkdtempDisposable(join(tmpdir(), prefix))
+  onTestFinished(() => scratch.remove())
+  return scratch.path
+}
 
 /**
  * Returns `line` with the path of a `.netrc` file written as `~/.netrc`.

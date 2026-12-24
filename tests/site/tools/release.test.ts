@@ -44,14 +44,7 @@ const ISSUE_URL = 'https://github.com/issues/12'
 const PULL_URL = 'https://github.com/pull/13'
 const POSTED = `api --method POST ${API}`
 const MERGE = `pr merge 13 --auto --squash --match-head-commit ${BUMPED}`
-const BUMP_WRITES = [
-  'POST issues',
-  'mise run bump 0.2.1',
-  `push ${BRANCH}`,
-  'POST pulls',
-  'PATCH issues/13',
-  MERGE
-]
+const BUMP_WRITES = ['POST issues', 'mise run bump 0.2.1', `push ${BRANCH}`, 'POST pulls', 'PATCH issues/13', MERGE]
 
 const issueOf = (state = 'open') => ({
   html_url: ISSUE_URL,
@@ -193,9 +186,7 @@ const ghOf =
     }
     if (line === `api ${API}/git/tags/annotated`) return github.found({ object: { sha: HEAD } })
     if (line.startsWith(`run list --commit ${world.head} --limit 100 --json `)) {
-      return github.found(
-        line.endsWith('--workflow draft.yml') ? world.drafting : [...world.drafting, ...world.ci]
-      )
+      return github.found(line.endsWith('--workflow draft.yml') ? world.drafting : [...world.drafting, ...world.ci])
     }
     if (line === 'run watch 7 --exit-status') {
       world.ci = passedCi()
@@ -272,13 +263,7 @@ const shellOf =
  * Runs one release against `world` with `args`, returning its exit code and
  * each line it wrote.
  */
-const run = async (
-  world: World,
-  args: string[] = [],
-  confirm?: release.Confirm,
-  json = true,
-  ask?: release.Ask
-) => {
+const run = async (world: World, args: string[] = [], confirm?: release.Confirm, json = true, ask?: release.Ask) => {
   const written: string[] = []
   world.alertReads = 0
   const root = await scratchOf('release-')
@@ -554,13 +539,7 @@ describe('release', () => {
     const world = worldOf()
     publishByHand(world)
     const { code, last } = await run(world)
-    expect([code, last.stage, last.step, last.state, world.writes]).toEqual([
-      11,
-      'rollover',
-      'milestone',
-      'ask',
-      []
-    ])
+    expect([code, last.stage, last.step, last.state, world.writes]).toEqual([11, 'rollover', 'milestone', 'ask', []])
     expect([(await run(world, last.approval)).code, world.writes]).toEqual([0, [CLOSED]])
   })
 
@@ -792,12 +771,7 @@ describe('release', () => {
     change(world)
     const { code, lines } = await run(world, ['--dry-run'])
     const notes = lines.find(line => line.stage === 'review')
-    expect([code, notes?.show?.[0]?.markdown, notes?.approval, world.writes]).toEqual([
-      exit,
-      'Notes',
-      undefined,
-      []
-    ])
+    expect([code, notes?.show?.[0]?.markdown, notes?.approval, world.writes]).toEqual([exit, 'Notes', undefined, []])
   })
 
   it.each<[string[], string]>([
@@ -1386,9 +1360,9 @@ describe('PROJECT', () => {
   it('tags a release by its bare version', () => expect(PROJECT.tagPrefix).toBe(''))
 
   it('names the draft workflow as the repository files it', async () => {
-    const { name } = Bun.YAML.parse(
-      await Bun.file(join(ROOT, '.github/workflows', PROJECT.draftWorkflow)).text()
-    ) as { name: string }
+    const { name } = Bun.YAML.parse(await Bun.file(join(ROOT, '.github/workflows', PROJECT.draftWorkflow)).text()) as {
+      name: string
+    }
     expect(name).toBe(`🛰️ ${PROJECT.draftName}`)
   })
 
