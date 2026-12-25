@@ -1,0 +1,4 @@
+#!/usr/bin/env -S bash -euo pipefail
+#MISE description = "Write the step's `deploy` output, `true` where pull request `PULL` changes a file a push to `main` deploys on"
+
+bun run docs/.vitepress/tools/changes.ts

@@ -195,6 +195,25 @@ describe('Repository', () => {
     expect(tools).toEqual(expect.arrayContaining(['ast-grep', 'mr-boxington', 'rust']))
   })
 
+  it('runs one workflow per pull request, whose gate waits on the call of Deploy', () => {
+    const pulled = base.workflows.filter(workflow => 'pull_request' in workflow.on)
+    expect(pulled.map(({ path }) => basename(path))).toEqual(['ci.yml'])
+    const { changes, deploy, logbook } = pulled[0].jobs
+    expect(deploy.uses).toBe(`$/${DEPLOY}`)
+    expect([deploy.needs, logbook.needs]).toEqual([['changes'], expect.arrayContaining(['changes', 'deploy'])])
+    expect(changes.steps!.map(step => step.run)).toContain('mise run gha:changes')
+  })
+
+  it('keys the concurrency of Deploy apart from that of the workflow calling it', () => {
+    const { concurrency } = base.workflows.find(workflow => workflow.path.endsWith(DEPLOY))!
+    expect((concurrency as { group: string }).group).not.toContain('github.workflow')
+  })
+
+  it('reports a preview press whose links the sweep checks but no called workflow does', () =>
+    expect(variant(rejob({ uses: undefined }, CI, 'deploy')).problems).toContain(
+      'repo:ci runs site:links, which no row runs'
+    ))
+
   it('presses only through the link check and deploys that artifact', () => {
     expect(base.rows.flatMap(row => row.task)).not.toEqual(
       expect.arrayContaining([expect.stringMatching(/site:(press|links)/)])
@@ -667,8 +686,8 @@ describe('Repository', () => {
     ],
     [
       'a pull_request workflow whose concurrency group string leaves out the draft flag',
-      refit(DEPLOY, { concurrency: 'deploy' }),
-      `${join(ROOT, DEPLOY)} ${CANCELS}`
+      refit(CI, { concurrency: 'ci' }),
+      `${join(ROOT, CI)} ${CANCELS}`
     ],
     [
       'a pull_request workflow whose concurrency group carries the draft flag before its ref',

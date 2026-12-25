@@ -5,6 +5,9 @@ import { describe, expect, it } from 'vitest'
 import { contextOf, logbookOf } from '../../../docs/.vitepress/tools/logbook.ts'
 
 const BRANCH = '20/pull-request-previews'
+const CI = readFileSync(new URL('../../../.github/scripts/summaries/ci.md', import.meta.url), {
+  encoding: 'utf8'
+})
 const COMMIT = '[`abc1234`](https://github.com/Jybbs/upstairs/commit/abc1234def)'
 const DEPLOY = readFileSync(new URL('../../../.github/scripts/summaries/deploy.md', import.meta.url), {
   encoding: 'utf8'
@@ -93,6 +96,27 @@ describe('logbookOf', () => {
     ]
   ])('opens the Deploy summary on %s', (_, jobs, needs, line, absent) => {
     const { summary } = logbookOf(jobs, needs, DEPLOY, { commit: COMMIT, ref: BRANCH, run: RUN })
+    expect(summary).toContain(line)
+    expect(summary).not.toContain(absent)
+  })
+
+  it.each([
+    [
+      'the address of the preview its call of Deploy made',
+      [job('success', '🛰️ Deploy / 🌐 Site')],
+      { deploy: { outputs: { url: PREVIEW }, result: 'success' } },
+      `The preview is live at [${PREVIEW}](${PREVIEW}), built from ${COMMIT} on \`${BRANCH}\`.`,
+      'failed at'
+    ],
+    [
+      'every job that failed, a job of the called workflow included',
+      [job('failure', '📋 Audit'), job('failure', '🛰️ Deploy / 📰 Press')],
+      { check: { result: 'failure' }, deploy: { result: 'failure' } },
+      `\`📋 Audit\` and \`🛰️ Deploy / 📰 Press\` failed at ${COMMIT} on \`${BRANCH}\`.`,
+      'is live at'
+    ]
+  ])('opens the CI summary on %s', (_, jobs, needs, line, absent) => {
+    const { summary } = logbookOf(jobs, needs, CI, { commit: COMMIT, ref: BRANCH, run: RUN })
     expect(summary).toContain(line)
     expect(summary).not.toContain(absent)
   })

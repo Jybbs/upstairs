@@ -7,8 +7,9 @@ env:
   SHA : ${{ github.event.pull_request.head.sha || github.sha }}
 
 on:
-  pull_request:
-    paths: &sources
+  push:
+    branches: [main]
+    paths:
       - .github/actions/provision/**
       - .github/scripts/summaries/deploy.md
       - .github/workflows/deploy.yml
@@ -19,17 +20,19 @@ on:
       - package.json
       - rust/**
       - tests/**
-    types: [opened, synchronize, reopened, ready_for_review]
 
-  push:
-    branches : [main]
-    paths    : *sources
+  workflow_call:
+    outputs:
+      url: { description: The address the site was deployed to, value: "${{ jobs.site.outputs.url }}" }
+    secrets:
+      CLOUDFLARE_ACCOUNT_ID : { required: false }
+      CLOUDFLARE_TOKEN      : { required: false }
 
   workflow_dispatch:
 
 concurrency:
   cancel-in-progress : ${{ github.event_name == 'pull_request' }}
-  group              : ${{ github.workflow }}-${{ github.ref }}-${{ github.event.pull_request.draft }}
+  group              : 🛰️ Deploy-${{ github.ref }}-${{ github.event.pull_request.draft }}
 
 jobs:
   press:
@@ -117,7 +120,7 @@ jobs:
 
   logbook:
     name            : 📓 Logbook
-    if              : always() && !github.event.pull_request.draft
+    if              : always() && github.event_name != 'pull_request'
     needs           : [catalog, press, site]
     permissions     : { actions: read }
     runs-on         : *runner

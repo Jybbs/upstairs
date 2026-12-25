@@ -18,6 +18,7 @@ interface Job {
   needs?: string | string[]
   steps?: Step[]
   strategy?: { matrix?: { include?: Row[] } }
+  uses?: string
 }
 
 interface MiseTask {
@@ -428,6 +429,15 @@ export class Repository {
   }
 
   /**
+   * The workflows of this repository that a job of a `pull_request` workflow
+   * calls.
+   */
+  private get called(): Workflow[] {
+    const uses = jobsOf(this.pulls).flatMap(({ job }) => job.uses?.slice(2) ?? [])
+    return this.workflows.filter(({ path }) => uses.some(called => path.endsWith(called)))
+  }
+
+  /**
    * The workflows every pull request runs, meaning those a `pull_request`
    * triggers with no path filter.
    */
@@ -610,9 +620,9 @@ export class Repository {
   }
 
   private get sweepProblems(): string[] {
-    // Deploy owns the preview build. The local CI sweep still checks its links.
+    // The workflow a pull request calls presses the preview, whose links `repo:ci` checks.
     const tasks = this.rows.flatMap(tasksOf)
-    if (this.pulls.some(workflow => workflow.jobs.press?.steps?.some(step => step.run === 'mise run site:links'))) {
+    if (this.called.some(workflow => workflow.jobs.press?.steps?.some(step => step.run === 'mise run site:links'))) {
       tasks.push('site:links')
     }
     return [
