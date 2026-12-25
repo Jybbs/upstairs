@@ -3,6 +3,7 @@
 #MISE depends     = ["site:install"]
 #MISE description = "Check TypeScript formatting with oxfmt and lint with Oxlint, failing on any warning and on a disabled, pending, or conditionally skipped test, and passing any further arguments to it"
 #MISE sources     = [
+#MISE   ".github/scripts/**",
 #MISE   ".mise/config.toml",
 #MISE   ".mise/mise.lock",
 #MISE   ".oxfmtrc.json",
@@ -66,6 +67,7 @@ bun run oxlint \
   --deny-warnings \
   --vitest-plugin \
   "$@" \
+  .github/scripts \
   docs/.vitepress \
   tests/site
-bun run oxfmt --check 'docs/.vitepress/{catalog,lib,preview,theme,tools}/**/*.{ts,tsx}' 'docs/.vitepress/*.ts' 'tests/site/**/*.{ts,tsx}'
+bun run oxfmt --check '.github/scripts/*.ts' 'docs/.vitepress/{catalog,lib,preview,theme,tools}/**/*.{ts,tsx}' 'docs/.vitepress/*.ts' 'tests/site/**/*.{ts,tsx}'

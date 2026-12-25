@@ -31,8 +31,9 @@ export const READS: Record<string, string[]> = {
   'tests/site/theme/NotFound.test.ts': ['docs/.vitepress/theme/credit.css'],
   'tests/site/theme/style.test.ts': ['docs/.vitepress/theme/style.css'],
   'tests/site/tools/audit.test.ts': ['.mise/tasks/lock/audit', 'docs/.vitepress/tools/audit.ts'],
-  'tests/site/tools/bump.test.ts': ['.mise/tasks/repo/bump'],
+  'tests/site/tools/bump.test.ts': ['.mise/tasks/repo/bump', 'package.json'],
   'tests/site/tools/fresh.test.ts': ['.mise/config.toml', '.mise/tasks/**'],
+  'tests/site/tools/gh.test.ts': ['.github/scripts/gh.ts'],
   'tests/site/tools/install.test.ts': ['.mise/config.toml', '.mise/tasks/site/install'],
   'tests/site/tools/lift.test.ts': [
     '.github/actions/*/action.yml',
@@ -51,6 +52,12 @@ export const READS: Record<string, string[]> = {
   ],
   'tests/site/tools/prune.test.ts': ['.mise/tasks/gha/prune'],
   'tests/site/tools/reel.test.ts': ['.github/reel-*.gif', 'node_modules/maplibre-gl/src/ui/handler_inertia.ts'],
+  'tests/site/tools/release.test.ts': [
+    '.github/{labels.toml,pull_request_template.md,settings.toml}',
+    '.github/workflows/draft.yml',
+    '.mise/tasks/repo/release',
+    'package.json'
+  ],
   'tests/site/tools/served.test.ts': ['tests/site/fixtures/catalog.bin'],
   'tests/site/tools/sync.test.ts': ['tests/site/fixtures/settings.toml'],
 

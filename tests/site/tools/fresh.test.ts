@@ -42,6 +42,7 @@ const UNSKIPPING = [
   'lock:sync',
   'repo:labels',
   'repo:lint',
+  'repo:release',
   'repo:rulesets',
   'site:affected',
   'site:press'
