@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
-import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 
 import type { Pass } from '../../../docs/.vitepress/lib/orbit/scan.ts'
 import type { sky as Sky } from '../../../docs/.vitepress/lib/state/sky.ts'
 import { passOf } from '../common/passes.ts'
 import { addScanned, lateSky } from '../common/sky.ts'
 import { stubMatchMedia } from '../common/stubs.ts'
+
+enableAutoUnmount(afterEach)
 
 /**
  * Sets `sizes` on the element prototype for the running test, putting back
@@ -33,14 +35,16 @@ const sizing = (sizes: PropertyDescriptorMap) => {
  * Mounts the pass list over a fresh copy of the shared state and a stand-in
  * worker, with the window opening at 11:47 PM in New York's time zone, every
  * pass the scan holds listed whatever the map frames, and `passes` in the
- * scan, after `set` has changed what else the state holds.
+ * scan, after `set` has changed what else the state holds. The list mounts in
+ * the page, where the listbox listens on the document for the key press that
+ * shows its highlight.
  */
 const mounted = async (passes: Pass[], set: (sky: typeof Sky) => void = () => {}) => {
   const { component: PassList, sky } = await lateSky(() => import('../../../docs/.vitepress/theme/PassList.tsx'))
   addScanned(sky, passes)
   sky.scope.value = 'sky'
   set(sky)
-  return { sky, wrapper: mount(PassList) }
+  return { sky, wrapper: mount(PassList, { attachTo: document.body }) }
 }
 
 /**
