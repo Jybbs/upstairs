@@ -26,6 +26,7 @@ export const READS: Record<string, string[]> = {
   'tests/site/lib/site/seals.test.ts': ['docs/public/seals/*.svg'],
   'tests/site/lib/site/sections.test.ts': ['docs/*/index.md'],
   'tests/site/lib/site/start.test.ts': ['docs/public/start/*.svg'],
+  'tests/site/reporters.test.ts': ['tests/site/vitest.config.ts'],
   'tests/site/theme/Credits.test.ts': ['docs/data/index.md'],
   'tests/site/theme/GuideFigures.test.ts': ['docs/.vitepress/theme/guide.css'],
   'tests/site/theme/NotFound.test.ts': ['docs/.vitepress/theme/credit.css'],

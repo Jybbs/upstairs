@@ -90,6 +90,9 @@ export default defineConfig({
     fsModuleCachePath: join(ROOT, '.cache/vitest'),
     isolate: false,
     pool: 'threads',
+    reporters: configDefaults.reporters.map(name =>
+      name === 'github-actions' ? [name, { jobSummary: { enabled: false } }] : name
+    ),
     restoreMocks: true,
     sequence: { shuffle: true },
     setupFiles: [join(import.meta.dirname, 'common/held.ts'), join(import.meta.dirname, 'common/fresh.ts')],
