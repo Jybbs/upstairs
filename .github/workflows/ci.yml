@@ -100,10 +100,38 @@ jobs:
         uses              : github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with              : { category: mise-audit, sarif_file: .cache/ci/audit.sarif }
 
+  changes:
+    name            : 🧭 Changes
+    if              : github.event_name == 'pull_request' && !github.event.pull_request.draft
+    outputs         : { deploy: "${{ steps.paths.outputs.deploy }}" }
+    permissions     : { contents: read, pull-requests: read }
+    runs-on         : *runner
+    timeout-minutes : *timeout
+
+    steps:
+      - *checkout
+
+      - name : Provision
+        uses : $/.github/actions/provision
+        with : { tools: *bun }
+
+      - name : Read which paths the pull request changes
+        env  : { GH_TOKEN: "${{ github.token }}", PULL: "${{ github.event.pull_request.number }}" }
+        id   : paths
+        run  : mise run gha:changes
+
+  deploy:
+    name        : 🛰️ Deploy
+    if          : needs.changes.outputs.deploy == 'true' && !github.event.pull_request.draft
+    needs       : [changes]
+    permissions : { actions: read, contents: read }
+    uses        : $/.github/workflows/deploy.yml
+    secrets     : { CLOUDFLARE_ACCOUNT_ID: "${{ secrets.CLOUDFLARE_ACCOUNT_ID }}", CLOUDFLARE_TOKEN: "${{ secrets.CLOUDFLARE_TOKEN }}" }
+
   logbook:
     name            : 📓 Logbook
     if              : always() && !github.event.pull_request.draft
-    needs           : [check, scanning]
+    needs           : [changes, check, deploy, scanning]
     permissions     : { actions: read }
     runs-on         : *runner
     timeout-minutes : *timeout
@@ -116,5 +144,9 @@ jobs:
         with : { tools: *bun }
 
       - name : Write the summary
-        env  : { GH_TOKEN: "${{ github.token }}", NEEDS: "${{ toJSON(needs) }}" }
-        run  : mise run gha:logbook
+        env:
+          GH_TOKEN : ${{ github.token }}
+          NEEDS    : ${{ toJSON(needs) }}
+          REF      : ${{ github.head_ref || github.ref_name }}
+          SHA      : ${{ github.event.pull_request.head.sha || github.sha }}
+        run: mise run gha:logbook
