@@ -198,10 +198,9 @@ describe('Repository', () => {
   it('runs one workflow per pull request, whose gate waits on the call of Deploy', () => {
     const pulled = base.workflows.filter(workflow => 'pull_request' in workflow.on)
     expect(pulled.map(({ path }) => basename(path))).toEqual(['ci.yml'])
-    const { changes, deploy, logbook } = pulled[0].jobs
+    const { deploy, logbook } = pulled[0].jobs
     expect(deploy.uses).toBe(`$/${DEPLOY}`)
     expect([deploy.needs, logbook.needs]).toEqual([['changes'], expect.arrayContaining(['changes', 'deploy'])])
-    expect(changes.steps!.map(step => step.run)).toContain('mise run gha:changes')
   })
 
   it.each<[string, string, string, unknown]>([
@@ -210,6 +209,12 @@ describe('Repository', () => {
       CI,
       'jobs.changes.if',
       `github.event_name == 'pull_request' && ${READY}`
+    ],
+    [
+      'makes that choice in the step its output reads',
+      CI,
+      'jobs.changes.steps',
+      expect.arrayContaining([expect.objectContaining({ id: 'paths', run: 'mise run gha:changes' })])
     ],
     [
       'hands that choice to the jobs needing it',
@@ -245,6 +250,14 @@ describe('Repository', () => {
           run: 'mise run gha:logbook'
         })
       ])
+    ],
+    ['runs its gate whatever the jobs before it did', CI, 'jobs.logbook.if', `always() && ${READY}`],
+    ['deploys on a push to main alone', DEPLOY, 'on.push.branches', ['main']],
+    [
+      'takes the address of the site from the step deploying it',
+      DEPLOY,
+      'jobs.site.outputs.url',
+      '${{ steps.deploy.outputs.url }}'
     ],
     [
       'returns the address of the site to a workflow calling it',
