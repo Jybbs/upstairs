@@ -32,6 +32,7 @@ export const READS: Record<string, string[]> = {
   'tests/site/theme/style.test.ts': ['docs/.vitepress/theme/style.css'],
   'tests/site/tools/audit.test.ts': ['.mise/tasks/lock/audit', 'docs/.vitepress/tools/audit.ts'],
   'tests/site/tools/bump.test.ts': ['.mise/tasks/repo/bump', 'package.json'],
+  'tests/site/tools/changes.test.ts': ['.github/workflows/deploy.yml', 'docs/.vitepress/tools/changes.ts'],
   'tests/site/tools/fresh.test.ts': ['.mise/config.toml', '.mise/tasks/**'],
   'tests/site/tools/gh.test.ts': ['.github/scripts/gh.ts'],
   'tests/site/tools/install.test.ts': ['.mise/config.toml', '.mise/tasks/site/install'],
@@ -42,7 +43,7 @@ export const READS: Record<string, string[]> = {
     'bunfig.toml'
   ],
   'tests/site/tools/lockfile.test.ts': ['docs/.vitepress/tools/lockfile.ts'],
-  'tests/site/tools/logbook.test.ts': ['.github/scripts/summaries/deploy.md'],
+  'tests/site/tools/logbook.test.ts': ['.github/scripts/summaries/{ci,deploy}.md'],
   'tests/site/tools/mise.test.ts': [
     '.mise/config.toml',
     '.mise/tasks/crate/compile',

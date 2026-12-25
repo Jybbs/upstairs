@@ -195,6 +195,96 @@ describe('Repository', () => {
     expect(tools).toEqual(expect.arrayContaining(['ast-grep', 'mr-boxington', 'rust']))
   })
 
+  it('runs one workflow per pull request, whose gate waits on the call of Deploy', () => {
+    const pulled = base.workflows.filter(workflow => 'pull_request' in workflow.on)
+    expect(pulled.map(({ path }) => basename(path))).toEqual(['ci.yml'])
+    const { deploy, logbook } = pulled[0].jobs
+    expect(deploy.uses).toBe(`$/${DEPLOY}`)
+    expect([deploy.needs, logbook.needs]).toEqual([['changes'], expect.arrayContaining(['changes', 'deploy'])])
+  })
+
+  it.each<[string, string, string, unknown]>([
+    [
+      'chooses whether to deploy on a ready pull request alone',
+      CI,
+      'jobs.changes.if',
+      `github.event_name == 'pull_request' && ${READY}`
+    ],
+    [
+      'makes that choice in the step its output reads',
+      CI,
+      'jobs.changes.steps',
+      expect.arrayContaining([expect.objectContaining({ id: 'paths', run: 'mise run gha:changes' })])
+    ],
+    [
+      'hands that choice to the jobs needing it',
+      CI,
+      'jobs.changes.outputs',
+      { deploy: '${{ steps.paths.outputs.deploy }}' }
+    ],
+    [
+      'calls Deploy only where the choice is to deploy',
+      CI,
+      'jobs.deploy.if',
+      `needs.changes.outputs.deploy == 'true' && ${READY}`
+    ],
+    [
+      'passes Deploy both Cloudflare secrets',
+      CI,
+      'jobs.deploy.secrets',
+      {
+        CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}',
+        CLOUDFLARE_TOKEN: '${{ secrets.CLOUDFLARE_TOKEN }}'
+      }
+    ],
+    [
+      'gives its summary the branch and commit of the pull request',
+      CI,
+      'jobs.logbook.steps',
+      expect.arrayContaining([
+        expect.objectContaining({
+          env: expect.objectContaining({
+            REF: '${{ github.head_ref || github.ref_name }}',
+            SHA: '${{ github.event.pull_request.head.sha || github.sha }}'
+          }),
+          run: 'mise run gha:logbook'
+        })
+      ])
+    ],
+    ['runs its gate whatever the jobs before it did', CI, 'jobs.logbook.if', `always() && ${READY}`],
+    ['deploys on a push to main alone', DEPLOY, 'on.push.branches', ['main']],
+    [
+      'takes the address of the site from the step deploying it',
+      DEPLOY,
+      'jobs.site.outputs.url',
+      '${{ steps.deploy.outputs.url }}'
+    ],
+    [
+      'returns the address of the site to a workflow calling it',
+      DEPLOY,
+      'on.workflow_call.outputs.url.value',
+      '${{ jobs.site.outputs.url }}'
+    ],
+    [
+      'leaves its own gate out of a pull request',
+      DEPLOY,
+      'jobs.logbook.if',
+      "always() && github.event_name != 'pull_request'"
+    ]
+  ])('reads a workflow that %s, in %s', (_, file, path, value) =>
+    expect(base.workflows.find(workflow => workflow.path.endsWith(file))).toHaveProperty(path, value)
+  )
+
+  it('keys the concurrency of Deploy apart from that of the workflow calling it', () => {
+    const { concurrency } = base.workflows.find(workflow => workflow.path.endsWith(DEPLOY))!
+    expect((concurrency as { group: string }).group).not.toContain('github.workflow')
+  })
+
+  it('reports a preview press whose links the sweep checks but no called workflow does', () =>
+    expect(variant(rejob({ uses: undefined }, CI, 'deploy')).problems).toContain(
+      'repo:ci runs site:links, which no row runs'
+    ))
+
   it('presses only through the link check and deploys that artifact', () => {
     expect(base.rows.flatMap(row => row.task)).not.toEqual(
       expect.arrayContaining([expect.stringMatching(/site:(press|links)/)])
@@ -667,8 +757,8 @@ describe('Repository', () => {
     ],
     [
       'a pull_request workflow whose concurrency group string leaves out the draft flag',
-      refit(DEPLOY, { concurrency: 'deploy' }),
-      `${join(ROOT, DEPLOY)} ${CANCELS}`
+      refit(CI, { concurrency: 'ci' }),
+      `${join(ROOT, CI)} ${CANCELS}`
     ],
     [
       'a pull_request workflow whose concurrency group carries the draft flag before its ref',
