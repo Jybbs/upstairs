@@ -204,6 +204,64 @@ describe('Repository', () => {
     expect(changes.steps!.map(step => step.run)).toContain('mise run gha:changes')
   })
 
+  it.each<[string, string, string, unknown]>([
+    [
+      'chooses whether to deploy on a ready pull request alone',
+      CI,
+      'jobs.changes.if',
+      `github.event_name == 'pull_request' && ${READY}`
+    ],
+    [
+      'hands that choice to the jobs needing it',
+      CI,
+      'jobs.changes.outputs',
+      { deploy: '${{ steps.paths.outputs.deploy }}' }
+    ],
+    [
+      'calls Deploy only where the choice is to deploy',
+      CI,
+      'jobs.deploy.if',
+      `needs.changes.outputs.deploy == 'true' && ${READY}`
+    ],
+    [
+      'passes Deploy both Cloudflare secrets',
+      CI,
+      'jobs.deploy.secrets',
+      {
+        CLOUDFLARE_ACCOUNT_ID: '${{ secrets.CLOUDFLARE_ACCOUNT_ID }}',
+        CLOUDFLARE_TOKEN: '${{ secrets.CLOUDFLARE_TOKEN }}'
+      }
+    ],
+    [
+      'gives its summary the branch and commit of the pull request',
+      CI,
+      'jobs.logbook.steps',
+      expect.arrayContaining([
+        expect.objectContaining({
+          env: expect.objectContaining({
+            REF: '${{ github.head_ref || github.ref_name }}',
+            SHA: '${{ github.event.pull_request.head.sha || github.sha }}'
+          }),
+          run: 'mise run gha:logbook'
+        })
+      ])
+    ],
+    [
+      'returns the address of the site to a workflow calling it',
+      DEPLOY,
+      'on.workflow_call.outputs.url.value',
+      '${{ jobs.site.outputs.url }}'
+    ],
+    [
+      'leaves its own gate out of a pull request',
+      DEPLOY,
+      'jobs.logbook.if',
+      "always() && github.event_name != 'pull_request'"
+    ]
+  ])('reads a workflow that %s, in %s', (_, file, path, value) =>
+    expect(base.workflows.find(workflow => workflow.path.endsWith(file))).toHaveProperty(path, value)
+  )
+
   it('keys the concurrency of Deploy apart from that of the workflow calling it', () => {
     const { concurrency } = base.workflows.find(workflow => workflow.path.endsWith(DEPLOY))!
     expect((concurrency as { group: string }).group).not.toContain('github.workflow')
