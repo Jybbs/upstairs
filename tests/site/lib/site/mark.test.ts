@@ -92,6 +92,9 @@ describe('the files the repository ships', () => {
       expect(plate).toContain(`role="img" aria-label="${NAMEPLATE.text}"`)
     })
 
+    it('draws in its own scheme’s colors', () =>
+      expect(plate).toContain(`rgb(${Buffer.from(SCHEMES[scheme].u.slice(1), 'hex').join(', ')})`))
+
     it('reads no script, font, or picture from outside its file', () =>
       expect(plate).not.toMatch(/<(?:script|image|foreignObject)|@import|@font-face|href=|url\((?!#)/))
 
