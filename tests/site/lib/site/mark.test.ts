@@ -81,6 +81,10 @@ describe('the files the repository ships', () => {
   describe.each(NAMES)('the nameplate in the %s scheme', scheme => {
     const plate = publicOf(`nameplate-${scheme}.svg`)
     const [moving] = plate.match(/@media \(prefers-reduced-motion:no-preference\)\{(?:[^{}]+\{[^{}]*\})+\}/)!
+    const rules = [...moving.matchAll(/\.(\w+)\{animation:(\w+) ([^}]+)\}/g)]
+    const animations = rules.map(([, target, key, timing]) => ({ key, target, timing }))
+    const loops = [...plate.matchAll(/@keyframes (\w+)\{(.+?\})\}/g)]
+    const keyframes = new Map(loops.map(([, key, body]) => [key, body]))
 
     it('carries the README’s size and text', () => {
       expect(sizeOf(plate).width).toBe(NAMEPLATE.width)
@@ -90,10 +94,34 @@ describe('the files the repository ships', () => {
     it('reads no script, font, or picture from outside its file', () =>
       expect(plate).not.toMatch(/<(?:script|image|foreignObject)|@import|@font-face|href=|url\((?!#)/))
 
-    it('loops every 9 seconds', () =>
-      expect(new Set(moving.match(/animation:[^}]+/g)!.map(rule => rule.replace(/k\w /, '')))).toEqual(
-        new Set(['animation:9000ms linear infinite'])
-      ))
+    it('draws a single two-pixel border without a shadow', () => {
+      const edges = plate.match(/<rect [^>]* stroke="[^"]+"[^>]*>/g)
+      expect(edges).toHaveLength(1)
+      const edge = edges![0]!
+      expect(edge).toContain(`width="${NAMEPLATE.width}" height="${sizeOf(plate).height}"`)
+      expect(edge).toContain('vector-effect="non-scaling-stroke"')
+      expect(edge).toMatch(/stroke="rgb\(/)
+      // Only the inner half of the stroke lies inside the viewport.
+      expect(Number(edge.match(/stroke-width="([\d.]+)"/)?.[1]) / 2).toBe(2)
+      expect(plate).not.toMatch(/filter|shadow/i)
+    })
+
+    it('binds every animation to its drawing, including all six sightline segments', () => {
+      const targets = [...plate.matchAll(/ class="(\w+)"/g)].map(([, target]) => target)
+      const segments = [...plate.matchAll(/<rect [^>]* class="(\w+)"/g)].map(([, target]) => target)
+      expect(new Set(segments).size).toBe(6)
+      expect(animations.map(({ target }) => target).sort()).toEqual(targets.sort())
+    })
+
+    it.each(animations)('loops $target every 9 seconds without a jump', ({ key, timing }) => {
+      expect(timing).toBe('9000ms linear infinite')
+      const frames = [...(keyframes.get(key) ?? '').matchAll(/([^{}]+)\{([^}]+)\}/g)]
+      expect(frames.length).toBeGreaterThan(1)
+      const at = (time: string) =>
+        frames.flatMap(([, times, style]) => (times!.split(',').includes(time) ? [style] : []))
+      expect(at('0%')).toHaveLength(1)
+      expect(at('100%')).toEqual(at('0%'))
+    })
 
     it('stands still where reduced motion is asked for', () =>
       expect(plate.replace(moving, '')).not.toMatch(/animation|<animate|<set/))
