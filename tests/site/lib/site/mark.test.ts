@@ -85,6 +85,7 @@ describe('the files the repository ships', () => {
     const animations = rules.map(([, target, key, timing]) => ({ key, target, timing }))
     const loops = [...plate.matchAll(/@keyframes (\w+)\{(.+?\})\}/g)]
     const keyframes = new Map(loops.map(([, key, body]) => [key, body]))
+    const segments = new Set([...plate.matchAll(/<rect [^>]* class="(\w+)"/g)].map(([, target]) => target))
 
     it('carries the README’s size and text', () => {
       expect(sizeOf(plate).width).toBe(NAMEPLATE.width)
@@ -108,9 +109,17 @@ describe('the files the repository ships', () => {
 
     it('binds every animation to its drawing, including all six sightline segments', () => {
       const targets = [...plate.matchAll(/ class="(\w+)"/g)].map(([, target]) => target)
-      const segments = [...plate.matchAll(/<rect [^>]* class="(\w+)"/g)].map(([, target]) => target)
-      expect(new Set(segments).size).toBe(6)
+      expect(segments.size).toBe(6)
       expect(animations.map(({ target }) => target).sort()).toEqual(targets.sort())
+    })
+
+    it('moves each sightline segment along a distinct path', () => {
+      const paths = animations
+        .filter(({ target }) => segments.has(target))
+        .map(({ key }) => keyframes.get(key)?.match(/matrix\([^)]+\)/g) ?? [])
+        .filter(path => new Set(path).size > 1)
+        .map(path => path.join(''))
+      expect(new Set(paths).size).toBe(segments.size)
     })
 
     it.each(animations)('loops $target every 9 seconds without a jump', ({ key, timing }) => {
