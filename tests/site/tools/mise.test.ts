@@ -1,4 +1,4 @@
-import { cp, mkdir, rename, utimes, writeFile } from 'node:fs/promises'
+import { cp, mkdir, rename, symlink, utimes, writeFile } from 'node:fs/promises'
 import { delimiter, dirname, join } from 'node:path'
 
 import { $ } from 'bun'
@@ -29,8 +29,8 @@ const SOURCES = ['rust/Cargo.lock', 'rust/Cargo.toml', 'rust/src/lib.rs', 'rust/
 
 /**
  * A project in a scratch folder holding the repository's mise config and the
- * task files a case names, run through the real `mise` where the stand-ins
- * answer `mbx` and `wasm-bindgen`.
+ * task files a case names, run through the real `mise`, which `bin/` links to
+ * ahead of the stand-ins for `bun`, `mbx`, `wasm-bindgen`, and `wasm-opt`.
  */
 class Project {
   private constructor(readonly root: string) {}
@@ -41,6 +41,7 @@ class Project {
     )
     await mkdir(join(root, '.mise'), { recursive: true })
     await mkdir(join(root, 'bin'))
+    await symlink(MISE, join(root, 'bin/mise'))
     await writeFile(join(root, 'bin/cargo'), '#!/bin/sh\nexit 127\n', { mode: 0o755 })
     await Promise.all(['.mise/config.toml', ...tasks].map(file => cp(join(ROOT, file), join(root, file))))
     await Promise.all(['.mise/mise.lock', 'calls', ...SOURCES].map(file => writeFile(join(root, file), '')))
@@ -74,7 +75,7 @@ class Project {
       .env({
         HOME: this.root,
         MISE_TRUSTED_CONFIG_PATHS: this.root,
-        PATH: [dirname(MISE), join(this.root, 'bin'), STAND_IN_PATH].join(delimiter),
+        PATH: [join(this.root, 'bin'), STAND_IN_PATH].join(delimiter),
         STAND_IN_CALLS: join(this.root, 'calls'),
         STAND_IN_EXIT: '0'
       })
