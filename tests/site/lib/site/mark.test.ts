@@ -12,6 +12,7 @@ const DRAWINGS = [
   { drawing: 'the word’s drawing over the outline', height: 29.1, outlined: true, u: MARK.word },
   { drawing: 'the 16 px drawing over the outline', height: 29, outlined: true, u: MARK.s16.d }
 ]
+const NAMEPLATE = { text: 'Upstairs. Every active satellite above a spot you choose.', width: 900 }
 const NAMES = Object.keys(SCHEMES) as SchemeName[]
 const WORDS = [
   { drawn: mark.drawnWordOf, word: 'the settled word' },
@@ -47,25 +48,27 @@ describe('the word', () => {
     expect(mark.fadedWordOf(72, '#000000', '#ffffff')).toContain(`<path d="${MARK.tittle}" fill="#ffffff"/>`))
 })
 
-describe('the files the README and the browser read', () => {
+describe('the files the repository ships', () => {
   it('ships the favicon the mark draws', () => expect(publicOf('favicon.svg')).toBe(mark.faviconOf()))
-  it.each(NAMES)('ships the README’s word in the %s scheme', scheme =>
+  it.each(NAMES)('ships the wordmark in the %s scheme', scheme =>
     expect(publicOf(`wordmark-${scheme}.svg`)).toBe(mark.wordmarkOf(scheme))
   )
-  it.each(NAMES)('fades the README’s word in the %s scheme as the cards draw it', scheme => {
+  it.each(NAMES)('fades the wordmark in the %s scheme as the cards draw it', scheme => {
     const word = mark.wordmarkOf(scheme)
     expect(word).toContain(mark.fadedWordOf(sizeOf(word).height, SCHEMES[scheme].ink, SCHEMES[scheme].u))
   })
-  it.each(NAMES)('sets the README’s word in the %s scheme between 480 and 640 px wide', scheme => {
+  it.each(NAMES)('sets the wordmark in the %s scheme between 480 and 640 px wide', scheme => {
     const { width } = sizeOf(mark.wordmarkOf(scheme))
     expect(width).toBeGreaterThanOrEqual(480)
     expect(width).toBeLessThanOrEqual(640)
   })
-  it('sizes the README’s word to the drawing it shows', () => {
-    const { height, width } = sizeOf(mark.wordmarkOf('day'))
-    expect(README).toContain(`alt="upstairs" width="${width}" height="${Math.round(height)}"`)
-  })
-  it('closes the README’s opening block on the word and the badge row', () => {
+  it('opens the README on the nameplate of the scheme its reader takes', () =>
+    expect(README.slice(0, README.indexOf('</picture>'))).toBe(
+      '<div align="center">\n<picture>\n' +
+        '  <source media="(prefers-color-scheme: dark)" srcset="../docs/public/nameplate-night.svg">\n' +
+        `  <img src="../docs/public/nameplate-day.svg" alt="${NAMEPLATE.text}" width="${NAMEPLATE.width}">\n`
+    ))
+  it('closes the README’s opening block on the nameplate and the badge row', () => {
     const block = README.slice(README.indexOf('</picture>') + '</picture>'.length, README.indexOf('</div>'))
     expect(block.split('\n').filter(line => line && !line.startsWith('[!['))).toEqual([])
   })
@@ -74,6 +77,27 @@ describe('the files the README and the browser read', () => {
   it.each(NAMES)('colors the favicon’s U as the %s scheme colors the word’s', scheme =>
     expect(mark.faviconOf()).toContain(`fill:${SCHEMES[scheme].u}`)
   )
+
+  describe.each(NAMES)('the nameplate in the %s scheme', scheme => {
+    const plate = publicOf(`nameplate-${scheme}.svg`)
+    const [moving] = plate.match(/@media \(prefers-reduced-motion:no-preference\)\{(?:[^{}]+\{[^{}]*\})+\}/)!
+
+    it('carries the README’s size and text', () => {
+      expect(sizeOf(plate).width).toBe(NAMEPLATE.width)
+      expect(plate).toContain(`role="img" aria-label="${NAMEPLATE.text}"`)
+    })
+
+    it('reads no script, font, or picture from outside its file', () =>
+      expect(plate).not.toMatch(/<(?:script|image|foreignObject)|@import|@font-face|href=|url\((?!#)/))
+
+    it('loops every 9 seconds', () =>
+      expect(new Set(moving.match(/animation:[^}]+/g)!.map(rule => rule.replace(/k\w /, '')))).toEqual(
+        new Set(['animation:9000ms linear infinite'])
+      ))
+
+    it('stands still where reduced motion is asked for', () =>
+      expect(plate.replace(moving, '')).not.toMatch(/animation|<animate|<set/))
+  })
 
   describe('the touch icon', () => {
     const touch = new Resvg(mark.touchIconOf(), { font: { loadSystemFonts: false } }).render()

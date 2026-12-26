@@ -1,7 +1,7 @@
 <div align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../docs/public/wordmark-night.svg">
-  <img src="../docs/public/wordmark-day.svg" alt="upstairs" width="560" height="138">
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/public/nameplate-night.svg">
+  <img src="../docs/public/nameplate-day.svg" alt="Upstairs. Every active satellite above a spot you choose." width="900">
 </picture>
 
 [![Rust](../docs/public/badges/rust.svg)![version](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2FJybbs%2Fupstairs%2Fmain%2F.mise%2Fconfig.toml&query=%24.tools.rust.version&style=for-the-badge&label=&color=0a4a47)](https://www.rust-lang.org/)
