@@ -2,6 +2,8 @@
 #MISE alias       = "coverage"
 #MISE depends     = ["crate:compile", "repo:base", "site:install"]
 #MISE description = "Run the site's suite under coverage, failing below the thresholds `tests/site/vitest.config.ts` declares"
+#MISE output      = "interleave"
+#MISE outputs     = [".cache/coverage"]
 #MISE sources     = [
 #MISE   ".cache/base/origin-main",
 #MISE   ".github/**",
@@ -18,6 +20,5 @@
 #MISE   "!docs/.vitepress/cache/**",
 #MISE   "!docs/.vitepress/dist/**"
 #MISE ]
-#MISE outputs     = [".cache/coverage"]
 
 mise run --force --skip-deps site:test --coverage "$@"

@@ -12,7 +12,9 @@ const MISE = Bun.which('mise')!
 
 const CHECKED = ['crate:affected', 'lock:mise', 'site:affected', 'site:lint', 'site:typecheck']
 const SKIP = 'sources up-to-date, skipping'
-const SUITE = '#!/usr/bin/env bash\n#MISE sources = ["docs/**"]\nmkdir -p .cache/coverage\necho site:test >> "$CALLS"\n'
+const SUITE =
+  '#!/usr/bin/env bash\n#MISE sources = ["docs/**"]\nmkdir -p .cache/coverage\n' +
+  'echo site:test >> "$CALLS"\necho ::error::fell\n'
 
 const SKIPPING = [
   'catalog:bundle',
@@ -96,11 +98,12 @@ class Project {
   }
 
   /**
-   * Runs `site:check` and returns its exit status and what it printed.
+   * Runs `site:check`, or `mise run` with the `args` given, and returns its
+   * exit status and what it printed.
    */
-  async check(fail = 0, task = 'site:check'): Promise<{ code: number; out: string }> {
+  async check(fail = 0, ...args: string[]): Promise<{ code: number; out: string }> {
     await this.write('calls', '')
-    const run = await $`${MISE} run ${task}`
+    const run = await $`${MISE} run ${args.length ? args : 'site:check'}`
       .cwd(this.root)
       .env({ ...this.env(), FAIL: String(fail) })
       .nothrow()
@@ -263,6 +266,15 @@ describe('the tasks that skip', () => {
 })
 
 describe.concurrent('site:coverage', () => {
+  it.for<[string, string[]]>([
+    ['beside another task', ['--continue-on-error', 'site:coverage', ':::', 'site:typecheck']],
+    ['alone', ['site:coverage']]
+  ])('prints an annotation at the start of its line when run %s', async ([, args], { expect, project }) => {
+    await project.coverable()
+    const { out } = await project.check(0, ...args)
+    expect(out.split('\n').filter(line => line.includes('::error'))).toEqual(['::error::fell'])
+  })
+
   it('skips while .cache/coverage stands and runs the suite again once it is gone', async ({ expect, project }) => {
     await project.coverable()
     await project.check(0, 'site:coverage')
