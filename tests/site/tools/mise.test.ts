@@ -88,6 +88,11 @@ class Project {
 const it = scratched.extend('project', ({ scratch }) => Project.laid(scratch, [COMPILE]))
 
 describe.concurrent('crate:compile', () => {
+  it('runs with its own bin/ first on PATH', async ({ expect, project }) => {
+    await writeFile(join(project.root, 'mise.toml'), `[tasks.which]\nrun = 'command -v mise'\n`)
+    expect((await project.run('which')).stdout.trim()).toBe(join(project.root, 'bin/mise'))
+  })
+
   it('builds the crate once, then skips while its sources hold their contents', async ({ expect, project }) => {
     await project.run('crate:compile')
     await Promise.all(SOURCES.map(file => project.change(file)))
