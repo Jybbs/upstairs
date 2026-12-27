@@ -71,7 +71,7 @@ describe('the files the repository ships', () => {
   it('closes the README’s opening block on the nameplate and a row of three badges', () => {
     const block = README.slice(README.indexOf('</picture>') + '</picture>'.length, README.indexOf('</div>'))
     expect(block.split('\n').filter(line => line && !line.startsWith('[!['))).toEqual([])
-    expect(block.match(/^\[!\[/gm)).toHaveLength(3)
+    expect(Bun.markdown.html(block).match(/<a [^>]*><img /g)).toHaveLength(3)
   })
   it('opens the README’s sections on their emoji in order', () =>
     expect(README.match(/^## \S+/gmu)).toEqual(['## 🛰️', '## 📍', '## ⌨️', '## ©️']))
@@ -97,6 +97,8 @@ describe('the files the repository ships', () => {
         times: times!.split(',')
       }))
 
+    const rgbOf = (color: 'ink' | 'u') => `rgb(${Buffer.from(SCHEMES[scheme][color].slice(1), 'hex').join(', ')})`
+
     /**
      * Sums the degrees a segment turns through one loop, reading each frame’s
      * angle clockwise from straight up, whatever length the frame draws it at.
@@ -112,6 +114,21 @@ describe('the files the repository ships', () => {
       return angles.slice(1).reduce((turn, { angle }, at) => turn + Math.abs(angle - angles[at]!.angle), 0)
     }
 
+    const ink = rgbOf('ink')
+    const u = rgbOf('u')
+    const parts = [
+      { drawn: `d="${MARK.capital}" fill-opacity="0.3" fill="${u}"`, part: 'the outline in the U’s color' },
+      { drawn: `d="${MARK.word}" fill-rule="evenodd" fill="${u}"`, part: 'the U in the U’s color' },
+      { drawn: `<stop offset="0" stop-color="${u}"`, part: 'the fade opening on the U’s color' },
+      { drawn: `<stop offset="1" stop-color="${ink}"`, part: 'the fade closing on ink' },
+      { drawn: `d="${MARK.lowercase}" fill="url(#fade)"`, part: 'the lowercase in the fade' },
+      { drawn: `d="${MARK.tittle}" fill="${u}"`, part: 'the tittle in the U’s color' }
+    ]
+    const sightlines = [...new Set(segments.values())].map(fill => ({
+      fill,
+      turns: turning.filter(({ target }) => segments.get(target) === fill).map(({ key }) => turnOf(key))
+    }))
+
     it('carries the README’s width and text', () => {
       expect(sizeOf(root).width).toBe(NAMEPLATE.width)
       expect(root).toContain(`role="img" aria-label="${NAMEPLATE.text}"`)
@@ -122,9 +139,9 @@ describe('the files the repository ships', () => {
       expect(root).toContain(`viewBox="0 0 ${width} ${height}"`)
     })
 
-    it.each(['ink', 'u'] as const)('sets its word in its own scheme’s %s color', color => {
+    it.each(parts)('draws its word with $part of its own scheme', ({ drawn }) => {
       const [word] = plate.match(/(?<!^)<svg [^>]*>.*?<\/svg>/s)!
-      expect(word).toContain(`rgb(${Buffer.from(SCHEMES[scheme][color].slice(1), 'hex').join(', ')})`)
+      expect(word).toContain(drawn)
     })
 
     it('reads no script, font, or picture from outside its file', () =>
@@ -161,14 +178,17 @@ describe('the files the repository ships', () => {
       expect(Math.max(...opacities)).toBeGreaterThan(0)
     })
 
-    it('turns its three sightlines, each a pair of segments in one color, at three speeds', () => {
-      const turns = [...new Set(segments.values())]
-        .map(fill => turning.filter(({ target }) => segments.get(target) === fill))
-        .map(pair => pair.reduce((turn, { key }) => turn + turnOf(key), 0))
-        .sort((a, b) => a - b)
-      expect(turns).toHaveLength(3)
+    it.each(sightlines)('turns the two segments of the $fill sightline together', ({ turns }) => {
+      expect(turns).toHaveLength(2)
       // Two segments of one sightline differ by under 2 degrees in the frames each samples.
-      expect(Math.min(...turns.slice(1).map((turn, at) => turn - turns[at]!))).toBeGreaterThan(10)
+      expect(Math.abs(turns[0]! - turns[1]!)).toBeLessThan(2)
+    })
+
+    it('turns its three sightlines, each a pair of segments in one color, at three speeds', () => {
+      expect(sightlines).toHaveLength(3)
+      // Zero stands for a sightline that never turns.
+      const speeds = [0, ...sightlines.map(({ turns }) => Math.min(...turns))].sort((a, b) => a - b)
+      expect(Math.min(...speeds.slice(1).map((speed, at) => speed - speeds[at]!))).toBeGreaterThan(10)
     })
 
     it.each(animations)('loops $target every 9 seconds without a jump', ({ key, timing }) => {
