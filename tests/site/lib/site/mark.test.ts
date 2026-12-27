@@ -71,7 +71,7 @@ describe('the files the repository ships', () => {
   it('closes the README’s opening block on the nameplate and a row of three badges', () => {
     const block = README.slice(README.indexOf('</picture>') + '</picture>'.length, README.indexOf('</div>'))
     expect(block.split('\n').filter(line => line && !line.startsWith('[!['))).toEqual([])
-    expect(Bun.markdown.html(block).match(/<a [^>]*><img /g)).toHaveLength(3)
+    expect(Bun.markdown.html(block).match(/<a [^>]*>\s*<img /g)).toHaveLength(3)
   })
   it('opens the README’s sections on their emoji in order', () =>
     expect(README.match(/^## \S+/gmu)).toEqual(['## 🛰️', '## 📍', '## ⌨️', '## ©️']))
@@ -83,6 +83,8 @@ describe('the files the repository ships', () => {
     const plate = publicOf(`nameplate-${scheme}.svg`)
     const [moving] = plate.match(/@media \(prefers-reduced-motion:no-preference\)\{(?:[^{}]+\{[^{}]*\})+\}/)!
     const [root] = plate.match(/^<svg [^>]*>/)!
+    const [word] = plate.match(/(?<!^)<svg [^>]*>.*?<\/svg>/s)!
+    const [fade = ''] = word.match(/<linearGradient id="fade"[^>]*>.*?<\/linearGradient>/s) ?? []
     const rules = [...moving.matchAll(/\.(\w+)\{animation:(\w+) ([^}]+)\}/g)]
     const animations = rules.map(([, target, key, timing]) => ({ key, target, timing }))
     const loops = [...plate.matchAll(/@keyframes (\w+)\{(.+?\})\}/g)]
@@ -91,27 +93,67 @@ describe('the files the repository ships', () => {
     const segments = new Map(rects.map(([, fill, target]) => [target, fill]))
     const turning = animations.filter(({ target }) => segments.has(target))
 
+    /**
+     * Reads the degrees a frame’s style turns a segment clockwise from straight
+     * up, whatever length the frame draws it at.
+     */
+    const angleOf = (style: string) => {
+      const [, x, y] = style.match(/matrix\(([-\d.]+),([-\d.]+)/) ?? []
+      return x === undefined ? undefined : (Math.atan2(Number(x), -Number(y)) * 180) / Math.PI
+    }
+
     const framesOf = (key: string) =>
       [...(keyframes.get(key) ?? '').matchAll(/([^{}]+)\{([^}]+)\}/g)].map(([, times, style]) => ({
         style: style!,
         times: times!.split(',')
       }))
 
+    const opacityOf = (style: string) => {
+      const [, opacity] = style.match(/opacity:([\d.]+)/) ?? []
+      return opacity === undefined ? undefined : Number(opacity)
+    }
+
     const rgbOf = (color: 'ink' | 'u') => `rgb(${Buffer.from(SCHEMES[scheme][color].slice(1), 'hex').join(', ')})`
 
     /**
-     * Sums the degrees a segment turns through one loop, reading each frame’s
-     * angle clockwise from straight up, whatever length the frame draws it at.
+     * Reads the frames of one loop that set a value, each beside its time in
+     * percent and in time order, where `read` returns `undefined` for a style
+     * setting none.
      */
-    const turnOf = (key: string) => {
-      const angles = framesOf(key)
+    const trackOf = (key: string, read: (style: string) => number | undefined) =>
+      framesOf(key)
         .flatMap(({ style, times }) => {
-          const [, x, y] = style.match(/matrix\(([-\d.]+),([-\d.]+)/) ?? []
-          const angle = (Math.atan2(Number(x), -Number(y)) * 180) / Math.PI
-          return x === undefined ? [] : times.map(time => ({ angle, time: Number.parseFloat(time) }))
+          const value = read(style)
+          return value === undefined ? [] : times.map(time => ({ time: Number.parseFloat(time), value }))
         })
         .sort((a, b) => a.time - b.time)
-      return angles.slice(1).reduce((turn, { angle }, at) => turn + Math.abs(angle - angles[at]!.angle), 0)
+
+    /**
+     * Sums the degrees a segment turns through one loop, or with `hidden` off
+     * only the turn between two frames where its opacity is above zero at
+     * either one.
+     */
+    const turnOf = (key: string, hidden = true) => {
+      const angles = trackOf(key, angleOf)
+      const opacities = trackOf(key, opacityOf)
+      const times = [...new Set([...angles, ...opacities].map(({ time }) => time))].sort((a, b) => a - b)
+      return times.slice(1).reduce((turn, to, at) => {
+        const from = times[at]!
+        const seen = hidden || valueAt(opacities, from) > 0 || valueAt(opacities, to) > 0
+        return seen ? turn + Math.abs(valueAt(angles, to) - valueAt(angles, from)) : turn
+      }, 0)
+    }
+
+    /**
+     * Reads a track’s value at a time, linear between the frames on either side
+     * as the loop’s linear timing draws it, and zero where no frame sets one.
+     */
+    const valueAt = (track: ReturnType<typeof trackOf>, time: number) => {
+      const next = track.findIndex(frame => frame.time >= time)
+      const to = track.at(next)
+      const from = track[next - 1] ?? to
+      if (!from || !to || to.time <= from.time) return to?.value ?? 0
+      return from.value + ((to.value - from.value) * (time - from.time)) / (to.time - from.time)
     }
 
     const ink = rgbOf('ink')
@@ -119,8 +161,6 @@ describe('the files the repository ships', () => {
     const parts = [
       { drawn: `d="${MARK.capital}" fill-opacity="0.3" fill="${u}"`, part: 'the outline in the U’s color' },
       { drawn: `d="${MARK.word}" fill-rule="evenodd" fill="${u}"`, part: 'the U in the U’s color' },
-      { drawn: `<stop offset="0" stop-color="${u}"`, part: 'the fade opening on the U’s color' },
-      { drawn: `<stop offset="1" stop-color="${ink}"`, part: 'the fade closing on ink' },
       { drawn: `d="${MARK.lowercase}" fill="url(#fade)"`, part: 'the lowercase in the fade' },
       { drawn: `d="${MARK.tittle}" fill="${u}"`, part: 'the tittle in the U’s color' }
     ]
@@ -128,6 +168,10 @@ describe('the files the repository ships', () => {
       fill,
       turns: turning.filter(({ target }) => segments.get(target) === fill).map(({ key }) => turnOf(key))
     }))
+    const stops = [
+      { drawn: `<stop offset="0" stop-color="${u}"`, stop: 'opening on the U’s color' },
+      { drawn: `<stop offset="1" stop-color="${ink}"`, stop: 'closing on ink' }
+    ]
 
     it('carries the README’s width and text', () => {
       expect(sizeOf(root).width).toBe(NAMEPLATE.width)
@@ -139,10 +183,9 @@ describe('the files the repository ships', () => {
       expect(root).toContain(`viewBox="0 0 ${width} ${height}"`)
     })
 
-    it.each(parts)('draws its word with $part of its own scheme', ({ drawn }) => {
-      const [word] = plate.match(/(?<!^)<svg [^>]*>.*?<\/svg>/s)!
-      expect(word).toContain(drawn)
-    })
+    it.each(parts)('draws its word with $part of its own scheme', ({ drawn }) => expect(word).toContain(drawn))
+
+    it.each(stops)('fills its lowercase from a fade $stop', ({ drawn }) => expect(fade).toContain(drawn))
 
     it('reads no script, font, or picture from outside its file', () =>
       expect(plate).not.toMatch(/<(?:script|image|foreignObject)|@import|@font-face|href=|url\((?!#)/))
@@ -173,9 +216,9 @@ describe('the files the repository ships', () => {
       expect(new Set(paths).size).toBe(segments.size)
     })
 
-    it.each(turning)('brings sightline segment $target into view', ({ key }) => {
-      const opacities = framesOf(key).map(({ style }) => Number(style.match(/opacity:([\d.]+)/)?.[1] ?? 0))
-      expect(Math.max(...opacities)).toBeGreaterThan(0)
+    it.each(turning)('brings sightline segment $target into view and turns it there', ({ key }) => {
+      expect(Math.max(...trackOf(key, opacityOf).map(({ value }) => value))).toBeGreaterThan(0)
+      expect(turnOf(key, false)).toBeGreaterThan(0)
     })
 
     it.each(sightlines)('turns the two segments of the $fill sightline together', ({ turns }) => {
