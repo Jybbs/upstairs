@@ -68,9 +68,10 @@ describe('the files the repository ships', () => {
         '  <source media="(prefers-color-scheme: dark)" srcset="../docs/public/nameplate-night.svg">\n' +
         `  <img src="../docs/public/nameplate-day.svg" alt="${NAMEPLATE.text}" width="${NAMEPLATE.width}">\n`
     ))
-  it('closes the README’s opening block on the nameplate and the badge row', () => {
+  it('closes the README’s opening block on the nameplate and a row of three badges', () => {
     const block = README.slice(README.indexOf('</picture>') + '</picture>'.length, README.indexOf('</div>'))
     expect(block.split('\n').filter(line => line && !line.startsWith('[!['))).toEqual([])
+    expect(block.match(/^\[!\[/gm)).toHaveLength(3)
   })
   it('opens the README’s sections on their emoji in order', () =>
     expect(README.match(/^## \S+/gmu)).toEqual(['## 🛰️', '## 📍', '## ⌨️', '## ©️']))
@@ -81,19 +82,50 @@ describe('the files the repository ships', () => {
   describe.each(NAMES)('the nameplate in the %s scheme', scheme => {
     const plate = publicOf(`nameplate-${scheme}.svg`)
     const [moving] = plate.match(/@media \(prefers-reduced-motion:no-preference\)\{(?:[^{}]+\{[^{}]*\})+\}/)!
+    const [root] = plate.match(/^<svg [^>]*>/)!
     const rules = [...moving.matchAll(/\.(\w+)\{animation:(\w+) ([^}]+)\}/g)]
     const animations = rules.map(([, target, key, timing]) => ({ key, target, timing }))
     const loops = [...plate.matchAll(/@keyframes (\w+)\{(.+?\})\}/g)]
     const keyframes = new Map(loops.map(([, key, body]) => [key, body]))
-    const segments = new Set([...plate.matchAll(/<rect [^>]* class="(\w+)"/g)].map(([, target]) => target))
+    const rects = [...plate.matchAll(/<rect [^>]* fill="([^"]+)"[^>]* class="(\w+)"/g)]
+    const segments = new Map(rects.map(([, fill, target]) => [target, fill]))
+    const turning = animations.filter(({ target }) => segments.has(target))
 
-    it('carries the README’s size and text', () => {
-      expect(sizeOf(plate).width).toBe(NAMEPLATE.width)
-      expect(plate).toContain(`role="img" aria-label="${NAMEPLATE.text}"`)
+    const framesOf = (key: string) =>
+      [...(keyframes.get(key) ?? '').matchAll(/([^{}]+)\{([^}]+)\}/g)].map(([, times, style]) => ({
+        style: style!,
+        times: times!.split(',')
+      }))
+
+    /**
+     * Sums the degrees a segment turns through one loop, reading each frame’s
+     * angle clockwise from straight up, whatever length the frame draws it at.
+     */
+    const turnOf = (key: string) => {
+      const angles = framesOf(key)
+        .flatMap(({ style, times }) => {
+          const [, x, y] = style.match(/matrix\(([-\d.]+),([-\d.]+)/) ?? []
+          const angle = (Math.atan2(Number(x), -Number(y)) * 180) / Math.PI
+          return x === undefined ? [] : times.map(time => ({ angle, time: Number.parseFloat(time) }))
+        })
+        .sort((a, b) => a.time - b.time)
+      return angles.slice(1).reduce((turn, { angle }, at) => turn + Math.abs(angle - angles[at]!.angle), 0)
+    }
+
+    it('carries the README’s width and text', () => {
+      expect(sizeOf(root).width).toBe(NAMEPLATE.width)
+      expect(root).toContain(`role="img" aria-label="${NAMEPLATE.text}"`)
     })
 
-    it('draws in its own scheme’s colors', () =>
-      expect(plate).toContain(`rgb(${Buffer.from(SCHEMES[scheme].u.slice(1), 'hex').join(', ')})`))
+    it('sets its view box on the whole of its own size', () => {
+      const { height, width } = sizeOf(root)
+      expect(root).toContain(`viewBox="0 0 ${width} ${height}"`)
+    })
+
+    it.each(['ink', 'u'] as const)('sets its word in its own scheme’s %s color', color => {
+      const [word] = plate.match(/(?<!^)<svg [^>]*>.*?<\/svg>/s)!
+      expect(word).toContain(`rgb(${Buffer.from(SCHEMES[scheme][color].slice(1), 'hex').join(', ')})`)
+    })
 
     it('reads no script, font, or picture from outside its file', () =>
       expect(plate).not.toMatch(/<(?:script|image|foreignObject)|@import|@font-face|href=|url\((?!#)/))
@@ -102,7 +134,7 @@ describe('the files the repository ships', () => {
       const edges = plate.match(/<rect [^>]* stroke="[^"]+"[^>]*>/g)
       expect(edges).toHaveLength(1)
       const edge = edges![0]!
-      expect(edge).toContain(`width="${NAMEPLATE.width}" height="${sizeOf(plate).height}"`)
+      expect(edge).toContain(`width="${NAMEPLATE.width}" height="${sizeOf(root).height}"`)
       expect(edge).toContain('vector-effect="non-scaling-stroke"')
       expect(edge).toMatch(/stroke="rgb\(/)
       // Only the inner half of the stroke lies inside the viewport.
@@ -117,20 +149,33 @@ describe('the files the repository ships', () => {
     })
 
     it('moves each sightline segment along a distinct path', () => {
-      const paths = animations
-        .filter(({ target }) => segments.has(target))
+      const paths = turning
         .map(({ key }) => keyframes.get(key)?.match(/matrix\([^)]+\)/g) ?? [])
         .filter(path => new Set(path).size > 1)
         .map(path => path.join(''))
       expect(new Set(paths).size).toBe(segments.size)
     })
 
+    it.each(turning)('brings sightline segment $target into view', ({ key }) => {
+      const opacities = framesOf(key).map(({ style }) => Number(style.match(/opacity:([\d.]+)/)?.[1] ?? 0))
+      expect(Math.max(...opacities)).toBeGreaterThan(0)
+    })
+
+    it('turns its three sightlines, each a pair of segments in one color, at three speeds', () => {
+      const turns = [...new Set(segments.values())]
+        .map(fill => turning.filter(({ target }) => segments.get(target) === fill))
+        .map(pair => pair.reduce((turn, { key }) => turn + turnOf(key), 0))
+        .sort((a, b) => a - b)
+      expect(turns).toHaveLength(3)
+      // Two segments of one sightline differ by under 2 degrees in the frames each samples.
+      expect(Math.min(...turns.slice(1).map((turn, at) => turn - turns[at]!))).toBeGreaterThan(10)
+    })
+
     it.each(animations)('loops $target every 9 seconds without a jump', ({ key, timing }) => {
       expect(timing).toBe('9000ms linear infinite')
-      const frames = [...(keyframes.get(key) ?? '').matchAll(/([^{}]+)\{([^}]+)\}/g)]
+      const frames = framesOf(key)
       expect(frames.length).toBeGreaterThan(1)
-      const at = (time: string) =>
-        frames.flatMap(([, times, style]) => (times!.split(',').includes(time) ? [style] : []))
+      const at = (time: string) => frames.flatMap(({ style, times }) => (times.includes(time) ? [style] : []))
       expect(at('0%')).toHaveLength(1)
       expect(at('100%')).toEqual(at('0%'))
     })
