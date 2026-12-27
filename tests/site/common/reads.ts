@@ -20,7 +20,7 @@ export const READS: Record<string, string[]> = {
   'tests/site/lib/orbit/worker.test.ts': ['rust/pkg/orbit_bg.wasm'],
   'tests/site/lib/site/cards.test.ts': ['docs/index.md', 'docs/*/index.md'],
   'tests/site/lib/site/guide.test.ts': ['docs/guide/index.md'],
-  'tests/site/lib/site/mark.test.ts': ['docs/public/{favicon,wordmark-*}.svg'],
+  'tests/site/lib/site/mark.test.ts': ['docs/public/{favicon,nameplate-*,wordmark-*}.svg'],
   'tests/site/lib/site/markdown.test.ts': ['docs/*.md', 'docs/*/*.md'],
   'tests/site/lib/site/provenance.test.ts': ['rust/Cargo.lock'],
   'tests/site/lib/site/seals.test.ts': ['docs/public/seals/*.svg'],
