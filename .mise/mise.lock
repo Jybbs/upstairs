@@ -5,7 +5,7 @@ lockfile_version = 4
 [[tools."aqua:WebAssembly/binaryen"]]
 version = "134.a"
 backend = "aqua:WebAssembly/binaryen"
-specifiers = ["134"]
+specifiers = ["134.a"]
 unsupported_platforms = [
     "linux-arm64",
     "linux-arm64-musl",
