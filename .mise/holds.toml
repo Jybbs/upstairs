@@ -1,1 +1,4 @@
-fontkit = "site:check fails in site:test, where start.test.ts finds the glyph paths fontkit 3 draws for the Method and Data cards differ from the committed cards in both schemes"
+"@fontsource-variable/jetbrains-mono" = "Fontsource 6 replaces the Latin font files and narrows the Latin unicode-range, changing the glyphs each page and start card draws in JetBrains Mono"
+"@fontsource-variable/newsreader"     = "Fontsource 6 replaces the Latin font files and narrows the Latin unicode-range, changing the glyphs each page draws in Newsreader"
+"@fontsource/averia-serif-libre"      = "Fontsource 6 replaces the Latin font files and narrows the Latin unicode-range, changing the glyphs each title and start card draws in Averia Serif Libre"
+fontkit                               = "site:check fails in site:test, where start.test.ts finds the glyph paths fontkit 3 draws for the Method and Data cards differ from the committed cards in both schemes"
