@@ -97,7 +97,7 @@ jobs:
       - name              : Upload the advisory report
         continue-on-error : true
         if                : steps.fetch.outcome == 'success'
-        uses              : github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses              : github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with              : { category: mise-audit, sarif_file: .cache/ci/audit.sarif }
 
   changes:
