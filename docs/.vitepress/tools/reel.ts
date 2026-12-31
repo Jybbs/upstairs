@@ -81,7 +81,7 @@ const idle = (page: Pick<Page, 'waitForFunction'>) =>
 
 /**
  * Milliseconds of page clock past the last move, more than the 160 of
- * `BUFFER_CUTOFF` in maplibre-gl 6.19.0's `handler_inertia.ts`, past which a
+ * `BUFFER_CUTOFF` in maplibre-gl 6.23.1's `handler_inertia.ts`, past which a
  * release drains every recorded move, leaves fewer than the two entries the
  * velocity needs, and so starts no inertia.
  */
