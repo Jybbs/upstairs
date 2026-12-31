@@ -5,9 +5,9 @@
     "": {
       "name": "upstairs",
       "dependencies": {
-        "@fontsource-variable/jetbrains-mono": "5.3.0",
-        "@fontsource-variable/newsreader": "5.3.0",
-        "@fontsource/averia-serif-libre": "5.3.0",
+        "@fontsource-variable/jetbrains-mono": "5.3.1",
+        "@fontsource-variable/newsreader": "5.3.1",
+        "@fontsource/averia-serif-libre": "5.3.1",
         "@vueuse/core": "15.1.0",
         "@zag-js/combobox": "1.49.5",
         "@zag-js/dialog": "1.49.5",
@@ -221,11 +221,11 @@
 
     "@floating-ui/utils": ["@floating-ui/utils@0.2.12", "", {}, "sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww=="],
 
-    "@fontsource-variable/jetbrains-mono": ["@fontsource-variable/jetbrains-mono@5.3.0", "", {}, "sha512-F32xpS2NsGYoQi2ADSkKTgpJj7ozajsGgDJ8woTnqjmIB+dxDIqImjl4pXZVEExu8UFZ2ndhmX18EBS/hdz3Lw=="],
+    "@fontsource-variable/jetbrains-mono": ["@fontsource-variable/jetbrains-mono@5.3.1", "", {}, "sha512-vMT6GZLekHGSS+WxmiIcIiA7rStudDPKVMNezDVonS/8cVB12vyF0bhGAHWWBJuTq4c8VYf36/N+eMLhlPsQBg=="],
 
-    "@fontsource-variable/newsreader": ["@fontsource-variable/newsreader@5.3.0", "", {}, "sha512-rrzYi43qMpbzwuFtf9OkWH8sxAPVPcQQQEwXpPtwaKYeJ8yVg5aLs5kawmo1f2Q1t1M38TLmEKCkGVDsYwgdFw=="],
+    "@fontsource-variable/newsreader": ["@fontsource-variable/newsreader@5.3.1", "", {}, "sha512-4Q0C5ZKVhL2s6H89ZGsbqdSkA7mc4mcbjw1281TLggSU5ukNrCmF4Ut+4FQmirV/uXzqJ8bw68oe6xRs+tDf3A=="],
 
-    "@fontsource/averia-serif-libre": ["@fontsource/averia-serif-libre@5.3.0", "", {}, "sha512-rjZmEKNuUrh1AmjCiikhMwCBO0Ce5is9Y1BhSuo6PY5S9bymdI84TRMO96pUDgBIPpClLivFDp7pUBDWGckEpA=="],
+    "@fontsource/averia-serif-libre": ["@fontsource/averia-serif-libre@5.3.1", "", {}, "sha512-ls8TCCed/YBU3PEh4B14opHcTXW+4S3f4XSa5EeG07aurbiH9JLfYY9VITElhcoHFoqc2YGVbvAgqLHZpgzj2w=="],
 
     "@iconify-json/simple-icons": ["@iconify-json/simple-icons@1.2.102", "", { "dependencies": { "@iconify/types": "*" } }, "sha512-IwbAj1ZI6LBy+qU7sVYxB1wgbSSIDKjY9I0BnnpjfIdlqfXoYnBb80UvYA0WkodUFWfQyL4AjaKMg48fqX8sIw=="],
 
