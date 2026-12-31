@@ -2,3 +2,4 @@
 "@fontsource-variable/newsreader"     = "Fontsource 6 replaces the Latin font files and narrows the Latin unicode-range, changing the glyphs each page draws in Newsreader"
 "@fontsource/averia-serif-libre"      = "Fontsource 6 replaces the Latin font files and narrows the Latin unicode-range, changing the glyphs each title and start card draws in Averia Serif Libre"
 fontkit                               = "site:check fails in site:test, where start.test.ts finds the glyph paths fontkit 3 draws for the Method and Data cards differ from the committed cards in both schemes"
+lychee                                = "lock:sync fails in mise lock, since lychee 0.25.0 ships no macos-arm64 or musl build, the platforms 0.24.2 locks"
